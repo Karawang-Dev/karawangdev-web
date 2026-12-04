@@ -20,6 +20,7 @@ interface EventPayload {
   location?: unknown;
   registration_url?: unknown;
   status?: unknown;
+  is_demo?: unknown;
   partner_id?: unknown;
 }
 
@@ -65,6 +66,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     }
 
     const status = String(body.status ?? 'upcoming').trim().toLowerCase() === 'past' ? 'past' : 'upcoming';
+    const isDemo = body.is_demo === true || body.is_demo === 1 ? 1 : 0;
     const rawPartner = body.partner_id !== null && body.partner_id !== '' ? Number(body.partner_id) : null;
     const partnerId = rawPartner && Number.isInteger(rawPartner) && rawPartner > 0 ? rawPartner : null;
 
@@ -76,6 +78,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       location,
       registrationUrl: cleanHttpUrl(regRaw),
       status,
+      isDemo,
       partnerId,
     });
 

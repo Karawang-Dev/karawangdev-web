@@ -9,6 +9,7 @@ export interface EventItem {
   location: string;
   registration_url: string | null;
   status: string;
+  is_demo: number;
   partner_id: number | null;
   partner_name: string | null;
   partner_slug: string | null;
@@ -207,6 +208,7 @@ export async function getEvents(db: D1Database): Promise<EventItem[]> {
       .prepare(
         `SELECT
            e.id, e.title, e.slug, e.description, e.event_date, e.location, e.registration_url, e.status,
+           COALESCE(e.is_demo, 0) AS is_demo,
            e.partner_id,
            cp.name AS partner_name,
            cp.slug AS partner_slug,
@@ -528,6 +530,7 @@ export interface AdminEventInput {
   location: string;
   registrationUrl: string | null;
   status: 'upcoming' | 'past';
+  isDemo: number;
   partnerId: number | null;
 }
 
@@ -715,7 +718,7 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
     await db
       .prepare(
         `UPDATE events
-         SET title = ?, description = ?, event_date = ?, location = ?, registration_url = ?, status = ?, partner_id = ?
+         SET title = ?, description = ?, event_date = ?, location = ?, registration_url = ?, status = ?, is_demo = ?, partner_id = ?
          WHERE id = ?`
       )
       .bind(
@@ -725,6 +728,7 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
         input.location,
         input.registrationUrl,
         input.status,
+        input.isDemo,
         input.partnerId,
         input.id
       )
@@ -741,8 +745,8 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
 
   await db
     .prepare(
-      `INSERT INTO events (title, slug, description, event_date, location, registration_url, status, partner_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO events (title, slug, description, event_date, location, registration_url, status, is_demo, partner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       input.title,
@@ -752,6 +756,7 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
       input.location,
       input.registrationUrl,
       input.status,
+      input.isDemo,
       input.partnerId
     )
     .run();

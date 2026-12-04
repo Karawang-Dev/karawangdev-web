@@ -52,6 +52,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   const [eventLocation, setEventLocation] = useState('');
   const [eventRegUrl, setEventRegUrl] = useState('');
   const [eventStatus, setEventStatus] = useState<'upcoming' | 'past'>('upcoming');
+  const [eventIsDemo, setEventIsDemo] = useState(false);
   const [eventPartnerId, setEventPartnerId] = useState<string>('');
   const [eventDesc, setEventDesc] = useState('');
 
@@ -141,6 +142,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     setEventLocation('');
     setEventRegUrl('');
     setEventStatus('upcoming');
+    setEventIsDemo(false);
     setEventPartnerId('');
     setEventDesc('');
   }
@@ -152,6 +154,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     setEventLocation(ev.location);
     setEventRegUrl(ev.registration_url || '');
     setEventStatus(ev.status === 'past' ? 'past' : 'upcoming');
+    setEventIsDemo(Number(ev.is_demo) === 1);
     setEventPartnerId(ev.partner_id ? String(ev.partner_id) : '');
     setEventDesc(ev.description);
     setTab('events');
@@ -170,6 +173,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
         location: eventLocation,
         registration_url: eventRegUrl,
         status: eventStatus,
+        is_demo: eventIsDemo,
         partner_id: eventPartnerId || null,
       },
       'save-event',
@@ -635,6 +639,16 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                   className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
                 />
               </div>
+
+              <label className="inline-flex items-center gap-2 font-mono text-xs text-amber-700 dark:text-amber-300">
+                <input
+                  type="checkbox"
+                  checked={eventIsDemo}
+                  onChange={(e) => setEventIsDemo(e.target.checked)}
+                  className="rounded border-zinc-300 accent-amber-500"
+                />
+                Tandai sebagai Contoh / Demo (belum resmi)
+              </label>
             </div>
 
             <button
@@ -664,6 +678,11 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     >
                       {ev.status}
                     </span>
+                    {Number(ev.is_demo) === 1 && (
+                      <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">
+                        DEMO / CONTOH
+                      </span>
+                    )}
                     {ev.partner_name && (
                       <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
                         Partner: {ev.partner_name}

@@ -20,7 +20,8 @@ const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 const partners = db ? await getActivePartners(db) : [];
 
-const upcomingEvents = events.filter((e) => e.status === 'upcoming');
+const upcomingEvents = events.filter((e) => e.status === 'upcoming' && Number(e.is_demo ?? 0) === 0);
+const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length;
 ---
 
 <BaseLayout>
@@ -195,7 +196,13 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
               Ikuti diskusi arsitektur, live coding, dan meetup rutin developer lokal di Karawang.
             </p>
           </div>
-          <p class="mt-6 font-mono text-xs text-zinc-500">{upcomingEvents.length} agenda mendatang</p>
+          <p class="mt-6 font-mono text-xs text-zinc-500">
+            {upcomingEvents.length > 0
+              ? `${upcomingEvents.length} agenda mendatang`
+              : demoEventCount > 0
+                ? '0 agenda resmi · hanya contoh demo'
+                : 'Belum ada jadwal meetup'}
+          </p>
         </a>
       </div>
     </section>

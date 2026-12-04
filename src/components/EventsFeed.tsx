@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ExternalLink, Handshake, MapPin, Sparkles } from 'lucide-react';
+import { AlertTriangle, Calendar, ExternalLink, Handshake, MapPin, Sparkles } from 'lucide-react';
 import type { EventItem } from '../lib/db';
 
 interface EventsFeedProps {
@@ -42,6 +42,10 @@ export default function EventsFeed({ events }: EventsFeedProps) {
 
   const upcoming = filtered.filter((e) => e.status === 'upcoming');
   const past = filtered.filter((e) => e.status !== 'upcoming');
+  const hasDemoEvents = useMemo(
+    () => events.some((e) => Number(e.is_demo) === 1),
+    [events]
+  );
 
   const openPartnerModal = () => {
     window.dispatchEvent(new CustomEvent('partner-apply:open'));
@@ -87,6 +91,24 @@ export default function EventsFeed({ events }: EventsFeedProps) {
         </button>
       </div>
 
+      {/* Demo Disclaimer Banner (Auto-hides once only real events remain) */}
+      {hasDemoEvents && (
+        <div
+          role="note"
+          className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              Catatan: Masih Ada Data Contoh (Demo)
+            </p>
+            <p className="mt-0.5 text-amber-800/90 dark:text-amber-200/90">
+              Agenda bertanda <span className="font-mono font-bold">DEMO / CONTOH</span> di halaman ini hanyalah simulasi placeholder untuk pratinjau katalog, bukan jadwal meetup resmi yang aktif dibuka pendaftarannya.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Upcoming Events */}
       <div className="mt-8 space-y-4">
         {upcoming.length === 0 ? (
@@ -109,6 +131,7 @@ export default function EventsFeed({ events }: EventsFeedProps) {
         ) : (
           upcoming.map((event) => {
             const isPartner = Boolean(event.partner_id);
+            const isDemo = Number(event.is_demo) === 1;
             return (
               <article
                 key={event.id}
@@ -116,6 +139,12 @@ export default function EventsFeed({ events }: EventsFeedProps) {
               >
                 <div className="min-w-0 flex-1">
                   <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                    {isDemo && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300">
+                        <AlertTriangle className="h-3 w-3" />
+                        DEMO // CONTOH AGENDA (BELUM NYATA)
+                      </span>
+                    )}
                     {isPartner ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                         <Handshake className="h-3 w-3" />
@@ -144,16 +173,22 @@ export default function EventsFeed({ events }: EventsFeedProps) {
                     <MapPin className="h-3.5 w-3.5" />
                     {event.location}
                   </p>
-                  {event.registration_url && (
-                    <a
-                      href={event.registration_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 inline-flex items-center gap-1 rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
-                    >
-                      Info &amp; Daftar
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                  {isDemo ? (
+                    <span className="mt-1 inline-flex items-center rounded-full border border-dashed border-amber-500/45 bg-amber-500/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                      Simulasi Demo — Pendaftaran Belum Aktif
+                    </span>
+                  ) : (
+                    event.registration_url && (
+                      <a
+                        href={event.registration_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                      >
+                        Info &amp; Daftar
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )
                   )}
                 </div>
               </article>
@@ -179,6 +214,11 @@ export default function EventsFeed({ events }: EventsFeedProps) {
                     <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                       {event.title}
                     </h3>
+                    {Number(event.is_demo) === 1 && (
+                      <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-amber-800 dark:text-amber-300">
+                        Contoh / Demo
+                      </span>
+                    )}
                     {event.partner_name && (
                       <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-amber-700 dark:text-amber-300">
                         {event.partner_name}
