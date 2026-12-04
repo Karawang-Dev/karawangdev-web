@@ -5,8 +5,9 @@ import Footer from '../components/Footer.astro';
 import KarawangMap from '../components/KarawangMap';
 import Milestones from '../components/Milestones.astro';
 import MemberSpotlight from '../components/MemberSpotlight.astro';
+import CommunityPartners from '../components/CommunityPartners.astro';
 import { getSessionUser } from '../lib/auth';
-import { getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
+import { getActivePartners, getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
@@ -17,6 +18,7 @@ const memberCount = builderMembers.length;
 const events = db ? await getEvents(db) : [];
 const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
+const partners = db ? await getActivePartners(db) : [];
 
 const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 ---
@@ -198,6 +200,9 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
         </a>
       </div>
     </section>
+
+    <!-- 7. Community Partners Strip (Cleanly Above Halftone Footer) -->
+    <CommunityPartners partners={partners} />
   </main>
 
   <Footer />

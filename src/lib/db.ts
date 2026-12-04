@@ -9,6 +9,31 @@ export interface EventItem {
   location: string;
   registration_url: string | null;
   status: string;
+  partner_id: number | null;
+  partner_name: string | null;
+  partner_slug: string | null;
+  partner_logo_url: string | null;
+  partner_website_url: string | null;
+}
+
+export interface CommunityPartner {
+  id: number;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  website_url: string | null;
+  category: string;
+  description: string | null;
+  is_active: number;
+}
+
+export interface PartnerApplicationInput {
+  organizationName: string;
+  contactName: string;
+  contactHandle: string;
+  websiteUrl: string | null;
+  category: string;
+  notes: string;
 }
 
 export interface ProjectItem {
@@ -180,17 +205,60 @@ export async function getEvents(db: D1Database): Promise<EventItem[]> {
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, title, slug, description, event_date, location, registration_url, status
-         FROM events
+        `SELECT
+           e.id, e.title, e.slug, e.description, e.event_date, e.location, e.registration_url, e.status,
+           e.partner_id,
+           cp.name AS partner_name,
+           cp.slug AS partner_slug,
+           cp.logo_url AS partner_logo_url,
+           cp.website_url AS partner_website_url
+         FROM events e
+         LEFT JOIN community_partners cp ON cp.id = e.partner_id
          ORDER BY
-           CASE WHEN status = 'upcoming' THEN 0 ELSE 1 END,
-           event_date ASC`
+           CASE WHEN e.status = 'upcoming' THEN 0 ELSE 1 END,
+           e.event_date ASC`
       )
       .all<EventItem>();
     return results ?? [];
   } catch {
     return [];
   }
+}
+
+export async function getActivePartners(db: D1Database): Promise<CommunityPartner[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, name, slug, logo_url, website_url, category, description, is_active
+         FROM community_partners
+         WHERE is_active = 1
+         ORDER BY id ASC`
+      )
+      .all<CommunityPartner>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createPartnerApplication(
+  db: D1Database,
+  input: PartnerApplicationInput
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO partner_applications (organization_name, contact_name, contact_handle, website_url, category, notes)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      input.organizationName,
+      input.contactName,
+      input.contactHandle,
+      input.websiteUrl,
+      input.category,
+      input.notes
+    )
+    .run();
 }
 
 export async function getActiveProjects(db: D1Database, category: 'official' | 'member' = 'official'): Promise<ProjectItem[]> {

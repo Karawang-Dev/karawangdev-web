@@ -2,96 +2,42 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import EventsFeed from '../components/EventsFeed';
+import CommunityPartners from '../components/CommunityPartners.astro';
 import { getSessionUser } from '../lib/auth';
-import { getEvents } from '../lib/db';
+import { getActivePartners, getEvents } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const events = db ? await getEvents(db) : [];
-const upcomingEvents = events.filter((e) => e.status === 'upcoming');
-const pastEvents = events.filter((e) => e.status !== 'upcoming');
-
-function formatDate(isoDate: string): string {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(isoDate));
-  } catch {
-    return isoDate;
-  }
-}
+const partners = db ? await getActivePartners(db) : [];
 ---
 
-<BaseLayout title="Events — KarawangDev">
+<BaseLayout
+  title="Events & Partner Agenda — KarawangDev"
+  description="Jadwal meetup resmi KarawangDev dan kolaborasi event dari Community Partner teknologi di Karawang."
+>
   <Navbar user={user} activePath="/events" />
 
   <main class="min-h-screen bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
     <div class="mx-auto max-w-6xl px-4 sm:px-8">
-      <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">02 // AGENDA</p>
+      <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+        02 // AGENDA &amp; PARTNER COLLAB
+      </p>
       <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
         <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
           <span class="mask-inner">Meetup &amp; Lab</span>
         </span>
       </h1>
-      <p data-reveal style="--reveal-delay: 190ms" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        Jadwal diskusi teknis, live coding, dan meetup komunitas developer Karawang.
+      <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+        Jadwal diskusi teknis, live coding, dan kolaborasi event bersama Community Partner di Karawang.
       </p>
 
-      <div class="mt-10 space-y-4">
-        {
-          upcomingEvents.length === 0 ? (
-            <div data-reveal style="--reveal-delay: 240ms" class="rounded-2xl border border-dashed border-zinc-300 p-12 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
-              BELUM ADA AGENDA MENDATANG.
-            </div>
-          ) : (
-            upcomingEvents.map((event, idx) => (
-              <div
-                data-reveal
-                style={`--reveal-delay: ${Math.min(idx, 6) * 75 + 220}ms`}
-                class="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-500/40 dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none dark:hover:border-emerald-400/40 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">{event.title}</h2>
-                  <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{event.description}</p>
-                </div>
-                <div class="shrink-0 text-left sm:text-right">
-                  <p class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">{formatDate(event.event_date)}</p>
-                  <p class="mt-1 font-mono text-xs text-zinc-500">{event.location}</p>
-                </div>
-              </div>
-            ))
-          )
-        }
-      </div>
+      <EventsFeed client:only="react" events={events} />
 
-      {
-        pastEvents.length > 0 && (
-          <div class="mt-16">
-            <h2 data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Arsip Event Sebelumnya</h2>
-            <div class="mt-4 space-y-3 opacity-80 dark:opacity-70">
-              {pastEvents.map((event, idx) => (
-                <div
-                  data-reveal
-                  style={`--reveal-delay: ${Math.min(idx, 6) * 60}ms`}
-                  class="flex flex-col justify-between gap-3 rounded-xl border border-zinc-200 bg-white/70 p-5 dark:border-white/5 dark:bg-zinc-950/50 sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <h3 class="text-sm font-semibold text-zinc-800 dark:text-zinc-300">{event.title}</h3>
-                    <p class="mt-0.5 text-xs text-zinc-500">{event.location}</p>
-                  </div>
-                  <p class="font-mono text-xs text-zinc-500">{formatDate(event.event_date)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      }
+      <CommunityPartners partners={partners} compact />
     </div>
   </main>
 
