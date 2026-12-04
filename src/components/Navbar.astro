@@ -1,0 +1,75 @@
+---
+interface Props {
+  user: {
+    username: string;
+    avatarUrl?: string | null;
+  } | null;
+  activePath?: string;
+}
+
+const { user, activePath = '/' } = Astro.props;
+---
+
+<header class="fixed inset-x-0 top-4 z-50 flex justify-center px-3 sm:px-4">
+  <div class="flex w-full max-w-4xl items-center justify-between gap-3 rounded-full border border-white/10 bg-zinc-950/80 px-4 py-2 shadow-2xl backdrop-blur-xl sm:px-6">
+    <a href="/" class="flex shrink-0 items-center gap-2 text-xs font-bold tracking-wider uppercase text-zinc-50">
+      <img src="/logo.webp" alt="Logo KarawangDev" class="h-5 w-5 rounded-full object-contain" width="20" height="20" />
+      <span>KRAWANG.DEV</span>
+    </a>
+
+    <nav aria-label="Navigasi utama" class="flex items-center gap-4 font-mono text-[11px] uppercase tracking-wider sm:gap-6">
+      <a
+        href="/"
+        class:list={[
+          'transition-colors hover:text-emerald-400',
+          activePath === '/' ? 'text-emerald-400 font-semibold' : 'text-zinc-400',
+        ]}
+      >
+        Home
+      </a>
+      <a
+        href="/showcase"
+        class:list={[
+          'transition-colors hover:text-emerald-400',
+          activePath === '/showcase' ? 'text-emerald-400 font-semibold' : 'text-zinc-400',
+        ]}
+      >
+        Showcase
+      </a>
+      <a
+        href="/events"
+        class:list={[
+          'transition-colors hover:text-emerald-400',
+          activePath === '/events' ? 'text-emerald-400 font-semibold' : 'text-zinc-400',
+        ]}
+      >
+        Events
+      </a>
+    </nav>
+
+    <div class="flex shrink-0 items-center gap-2">
+      {
+        user ? (
+          <div class="flex items-center gap-2">
+            <span class="hidden rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300 sm:inline-block">
+              @{user.username}
+            </span>
+            <a
+              href="/api/auth/logout"
+              class="rounded-full border border-zinc-800 px-2.5 py-1 font-mono text-[11px] text-zinc-400 hover:text-zinc-100"
+            >
+              Exit
+            </a>
+          </div>
+        ) : (
+          <a
+            href="/api/auth/login"
+            class="rounded-full bg-emerald-400 px-3 py-1 font-mono text-[11px] font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
+          >
+            Login ↗
+          </a>
+        )
+      }
+    </div>
+  </div>
+</header>

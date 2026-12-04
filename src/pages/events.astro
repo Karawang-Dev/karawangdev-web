@@ -1,0 +1,89 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import { getSessionUser } from '../lib/auth';
+import { getEvents } from '../lib/db';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const events = db ? await getEvents(db) : [];
+const upcomingEvents = events.filter((e) => e.status === 'upcoming');
+const pastEvents = events.filter((e) => e.status !== 'upcoming');
+
+function formatDate(isoDate: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoDate));
+  } catch {
+    return isoDate;
+  }
+}
+---
+
+<BaseLayout title="Events — KarawangDev">
+  <Navbar user={user} activePath="/events" />
+
+  <main class="min-h-screen bg-[#050507] pt-28 pb-24 text-zinc-100">
+    <div class="mx-auto max-w-6xl px-4 sm:px-8">
+      <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">02 // AGENDA</p>
+      <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
+        Meetup &amp; Lab
+      </h1>
+      <p class="mt-2 text-sm text-zinc-400">
+        Jadwal diskusi teknis, live coding, dan meetup komunitas developer Karawang.
+      </p>
+
+      <div class="mt-10 space-y-4">
+        {
+          upcomingEvents.length === 0 ? (
+            <div class="rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
+              BELUM ADA AGENDA MENDATANG.
+            </div>
+          ) : (
+            upcomingEvents.map((event) => (
+              <div class="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 sm:flex-row sm:items-center hover:border-emerald-400/40 transition-colors">
+                <div>
+                  <h2 class="text-lg font-bold text-zinc-100">{event.title}</h2>
+                  <p class="mt-1 text-sm text-zinc-400">{event.description}</p>
+                </div>
+                <div class="shrink-0 text-left sm:text-right">
+                  <p class="font-mono text-xs font-bold text-emerald-400">{formatDate(event.event_date)}</p>
+                  <p class="mt-1 font-mono text-xs text-zinc-500">{event.location}</p>
+                </div>
+              </div>
+            ))
+          )
+        }
+      </div>
+
+      {
+        pastEvents.length > 0 && (
+          <div class="mt-16">
+            <h2 class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Arsip Event Sebelumnya</h2>
+            <div class="mt-4 space-y-3 opacity-70">
+              {pastEvents.map((event) => (
+                <div class="flex flex-col justify-between gap-3 rounded-xl border border-white/5 bg-zinc-950/50 p-5 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 class="text-sm font-semibold text-zinc-300">{event.title}</h3>
+                    <p class="mt-0.5 text-xs text-zinc-500">{event.location}</p>
+                  </div>
+                  <p class="font-mono text-xs text-zinc-500">{formatDate(event.event_date)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      }
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

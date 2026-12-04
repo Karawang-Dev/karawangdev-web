@@ -1,0 +1,128 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import RepoPicker from '../components/RepoPicker';
+import { BorderBeam } from '../components/magicui/border-beam';
+import { FlickeringGrid } from '../components/magicui/flickering-grid';
+import { getSessionUser } from '../lib/auth';
+import { getActiveProjects } from '../lib/db';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const memberProjects = db ? await getActiveProjects(db, 'member') : [];
+---
+
+<BaseLayout title="Showcase — KarawangDev">
+  <Navbar user={user} activePath="/showcase" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#050507] pt-28 pb-24 text-zinc-100">
+    <FlickeringGrid client:only="react" maxOpacity={0.14} className="opacity-60" />
+
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">01 // SHOWCASE</p>
+          <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
+            Karya Anggota
+          </h1>
+          <p class="mt-2 text-sm text-zinc-400">
+            Pilih repository GitHub Anda dan pamerkan langsung ke komunitas KarawangDev.
+          </p>
+        </div>
+      </div>
+
+      {
+        user ? (
+          <div class="relative rounded-xl">
+            <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />
+            <BorderBeam client:only="react" size={120} duration={8} />
+          </div>
+        ) : (
+          <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 backdrop-blur sm:flex-row sm:items-center">
+            <p class="text-sm text-zinc-400">
+              Login dengan GitHub untuk memilih repository dan langsung memamerkannya di sini.
+            </p>
+            <a
+              href="/api/auth/login"
+              class="inline-flex shrink-0 items-center rounded-full bg-emerald-400 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
+            >
+              Login with GitHub →
+            </a>
+          </div>
+        )
+      }
+
+      {
+        memberProjects.length === 0 ? (
+          <div class="mt-10 rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
+            BELUM ADA PROJECT YANG DIPAMERKAN.
+          </div>
+        ) : (
+          <div class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {memberProjects.map((project) => {
+              const tags = project.tech_stack
+                ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
+                : [];
+              return (
+                <article class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/90 p-6 transition-transform duration-200 hover:border-emerald-400/50">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="font-mono text-base font-bold text-zinc-50 group-hover:text-emerald-400 transition-colors">
+                        {project.name}
+                      </h2>
+                      {project.author_username && (
+                        <span class="rounded-full border border-white/10 px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                          @{project.author_username}
+                        </span>
+                      )}
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
+                  </div>
+                  <div class="mt-6">
+                    {tags.length > 0 && (
+                      <div class="mb-4 flex flex-wrap gap-1.5">
+                        {tags.slice(0, 4).map((tag) => (
+                          <span class="rounded bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <a
+                      href={project.repo_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-400 hover:underline"
+                    >
+                      Open Repo ↗
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      }
+    </div>
+  </main>
+
+  <Footer />
+
+  <script>
+    document.querySelectorAll('.tilt-card').forEach((card) => {
+      const el = card as HTMLElement;
+      el.addEventListener('mousemove', (e) => {
+        const rect = el.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        el.style.transform = `perspective(800px) rotateX(${-y * 8}deg) rotateY(${x * 8}deg) scale(1.02)`;
+      });
+      el.addEventListener('mouseleave', () => {
+        el.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)';
+      });
+    });
+  </script>
+</BaseLayout>

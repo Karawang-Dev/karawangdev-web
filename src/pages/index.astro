@@ -1,8 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import RepoPicker from '../components/RepoPicker';
-import { BorderBeam } from '../components/magicui/border-beam';
-import { FlickeringGrid } from '../components/magicui/flickering-grid';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
 
@@ -16,62 +15,10 @@ const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 
 const upcomingEvents = events.filter((e) => e.status === 'upcoming');
-
-function formatDate(isoDate: string): string {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(isoDate));
-  } catch {
-    return isoDate;
-  }
-}
 ---
 
 <BaseLayout>
-  <!-- Floating Glassmorphic Dock Header (Experimental) -->
-  <header class="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-    <div class="flex items-center gap-4 rounded-full border border-white/10 bg-zinc-950/70 px-4 py-2 shadow-2xl backdrop-blur-xl sm:gap-6 sm:px-6">
-      <a href="/" class="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-zinc-50">
-        <img src="/logo.webp" alt="Logo KarawangDev" class="h-5 w-5 rounded-full object-contain" width="20" height="20" />
-        <span>KRAWANG.DEV</span>
-      </a>
-
-      <nav aria-label="Navigasi utama" class="hidden items-center gap-5 font-mono text-[11px] uppercase tracking-wider text-zinc-400 md:flex">
-        <a href="#member-projects" class="hover:text-emerald-400 transition-colors">Showcase</a>
-        <a href="#events" class="hover:text-emerald-400 transition-colors">Agenda</a>
-      </nav>
-
-      <div class="flex items-center gap-2">
-        {
-          user ? (
-            <div class="flex items-center gap-2">
-              <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
-                @{user.username}
-              </span>
-              <a
-                href="/api/auth/logout"
-                class="rounded-full border border-zinc-800 px-2.5 py-1 font-mono text-[11px] text-zinc-400 hover:text-zinc-100"
-              >
-                Exit
-              </a>
-            </div>
-          ) : (
-            <a
-              href="/api/auth/login"
-              class="rounded-full bg-emerald-400 px-3.5 py-1 font-mono text-[11px] font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
-            >
-              GitHub Login ↗
-            </a>
-          )
-        }
-      </div>
-    </div>
-  </header>
+  <Navbar user={user} activePath="/" />
 
   <main class="relative overflow-hidden bg-[#050507] text-zinc-100">
     <!-- 1. Full-Viewport Experimental Hero with Interactive Aurora Mesh Canvas -->
@@ -84,7 +31,7 @@ function formatDate(isoDate: string): string {
           <span>EXPERIMENTAL COLLECTIVE // -6.30°S 107.30°E</span>
         </div>
 
-        <h1 class="text-[clamp(3.2rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-50">
+        <h1 class="text-[clamp(3rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-50">
           <span class="scramble-text block" data-value="KARAWANG">KARAWANG</span>
           <span class="scramble-text block text-emerald-400" data-value="BUILDERS.">BUILDERS.</span>
         </h1>
@@ -94,26 +41,20 @@ function formatDate(isoDate: string): string {
             Bukan sekadar komunitas. Ini laboratorium terbuka untuk engineer, hacker, dan kreator di Karawang yang membangun software nyata.
           </p>
 
-          <div class="flex flex-wrap items-center gap-4 md:col-span-6 md:justify-end">
-            {
-              user ? (
-                <a
-                  href="#member-projects"
-                  class="magnetic-btn inline-flex items-center gap-3 rounded-full bg-zinc-50 px-7 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-transform duration-150 hover:bg-emerald-400"
-                >
-                  <span>Pamerkan Repo</span>
-                  <span>→</span>
-                </a>
-              ) : (
-                <a
-                  href="/api/auth/login"
-                  class="magnetic-btn inline-flex items-center gap-3 rounded-full bg-zinc-50 px-7 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-transform duration-150 hover:bg-emerald-400"
-                >
-                  <span>Gabung Kolektif</span>
-                  <span>→</span>
-                </a>
-              )
-            }
+          <div class="flex flex-wrap items-center gap-3 md:col-span-6 md:justify-end">
+            <a
+              href="/showcase"
+              class="inline-flex items-center gap-3 rounded-full bg-zinc-50 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-colors hover:bg-emerald-400"
+            >
+              <span>{user ? 'Pamerkan Repo' : 'Lihat Showcase'}</span>
+              <span>→</span>
+            </a>
+            <a
+              href="/events"
+              class="inline-flex items-center rounded-full border border-white/15 bg-zinc-950/70 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-200 backdrop-blur transition-colors hover:border-emerald-400/50 hover:text-emerald-400"
+            >
+              Agenda Meetup
+            </a>
           </div>
         </div>
       </div>
@@ -158,134 +99,45 @@ function formatDate(isoDate: string): string {
       }
     </style>
 
-    <!-- 3. Showcase Project Anggota (3D Tilt Cards + Magic UI FlickeringGrid + RepoPicker) -->
-    <section id="member-projects" class="relative overflow-hidden py-24">
-      <FlickeringGrid client:only="react" maxOpacity={0.14} className="opacity-60" />
-      <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <!-- 3. Quick Navigation Hub -->
+    <section class="py-20">
+      <div class="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 sm:px-8 md:grid-cols-2">
+        <a
+          href="/showcase"
+          class="group flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/80 p-8 transition-colors hover:border-emerald-400/50"
+        >
           <div>
             <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">01 // SHOWCASE</p>
-            <h2 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
-              Karya Anggota
+            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-50 group-hover:text-emerald-400 transition-colors">
+              Karya Anggota →
             </h2>
+            <p class="mt-2 text-sm text-zinc-400">
+              Jelajahi project open-source anggota atau pilih langsung repository GitHub Anda untuk dipamerkan.
+            </p>
           </div>
-        </div>
+          <p class="mt-6 font-mono text-xs text-zinc-500">{memberProjects.length} project dipamerkan</p>
+        </a>
 
-        {
-          user ? (
-            <div class="relative rounded-xl">
-              <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />
-              <BorderBeam client:only="react" size={120} duration={8} />
-            </div>
-          ) : (
-            <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 backdrop-blur sm:flex-row sm:items-center">
-              <p class="text-sm text-zinc-400">
-                Login dengan GitHub untuk memilih repository dan langsung memamerkannya di sini.
-              </p>
-              <a
-                href="/api/auth/login"
-                class="inline-flex shrink-0 items-center rounded-full bg-emerald-400 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
-              >
-                Login with GitHub →
-              </a>
-            </div>
-          )
-        }
-
-        {
-          memberProjects.length === 0 ? (
-            <div class="mt-10 rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
-              BELUM ADA PROJECT YANG DIPAMERKAN.
-            </div>
-          ) : (
-            <div class="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {memberProjects.map((project) => {
-                const tags = project.tech_stack
-                  ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
-                  : [];
-                return (
-                  <article class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/90 p-6 transition-transform duration-200 hover:border-emerald-400/50">
-                    <div>
-                      <div class="flex items-center justify-between gap-2">
-                        <h3 class="font-mono text-base font-bold text-zinc-50 group-hover:text-emerald-400 transition-colors">
-                          {project.name}
-                        </h3>
-                        {project.author_username && (
-                          <span class="rounded-full border border-white/10 px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                            @{project.author_username}
-                          </span>
-                        )}
-                      </div>
-                      <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
-                    </div>
-                    <div class="mt-6">
-                      {tags.length > 0 && (
-                        <div class="mb-4 flex flex-wrap gap-1.5">
-                          {tags.slice(0, 4).map((tag) => (
-                            <span class="rounded bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <a
-                        href={project.repo_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-400 hover:underline"
-                      >
-                        Open Repo ↗
-                      </a>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )
-        }
-      </div>
-    </section>
-
-    <!-- 4. Agenda & Meetup -->
-    <section id="events" class="border-t border-white/10 py-24">
-      <div class="mx-auto max-w-6xl px-4 sm:px-8">
-        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">02 // AGENDA</p>
-        <h2 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
-          Meetup &amp; Lab
-        </h2>
-
-        {
-          upcomingEvents.length === 0 ? (
-            <div class="mt-8 rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
-              BELUM ADA AGENDA MENDATANG.
-            </div>
-          ) : (
-            <div class="mt-8 space-y-3">
-              {upcomingEvents.map((event) => (
-                <div class="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 sm:flex-row sm:items-center hover:border-emerald-400/40 transition-colors">
-                  <div>
-                    <h3 class="text-lg font-bold text-zinc-100">{event.title}</h3>
-                    <p class="mt-1 text-sm text-zinc-400">{event.description}</p>
-                  </div>
-                  <div class="shrink-0 text-left sm:text-right">
-                    <p class="font-mono text-xs font-bold text-emerald-400">{formatDate(event.event_date)}</p>
-                    <p class="mt-1 font-mono text-xs text-zinc-500">{event.location}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )
-        }
+        <a
+          href="/events"
+          class="group flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/80 p-8 transition-colors hover:border-emerald-400/50"
+        >
+          <div>
+            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">02 // AGENDA</p>
+            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-50 group-hover:text-emerald-400 transition-colors">
+              Meetup &amp; Lab →
+            </h2>
+            <p class="mt-2 text-sm text-zinc-400">
+              Ikuti diskusi arsitektur, live coding, dan meetup rutin developer lokal di Karawang.
+            </p>
+          </div>
+          <p class="mt-6 font-mono text-xs text-zinc-500">{upcomingEvents.length} agenda mendatang</p>
+        </a>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-white/10 bg-[#050507] py-10">
-    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 font-mono text-xs text-zinc-500 sm:flex-row sm:px-8">
-      <p>KARAWANGDEV // EXPERIMENTAL COLLECTIVE</p>
-      <p>ASTRO + CLOUDFLARE D1</p>
-    </div>
-  </footer>
+  <Footer />
 
   <script>
     // 1. Interactive Aurora / Fluid Mesh Canvas
@@ -314,7 +166,6 @@ function formatDate(isoDate: string): string {
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        // Draw dynamic flowing energy ribbons
         for (let i = 0; i < 3; i++) {
           ctx.beginPath();
           const yBase = h * (0.35 + i * 0.18);
@@ -346,7 +197,7 @@ function formatDate(isoDate: string): string {
         const interval = setInterval(() => {
           el.textContent = target
             .split('')
-            .map((c, idx) => (idx < iter ? target[idx] : chars[Math.floor(Math.random() * chars.length)]))
+            .map((_, idx) => (idx < iter ? target[idx] : chars[Math.floor(Math.random() * chars.length)]))
             .join('');
           if (iter >= target.length) clearInterval(interval);
           iter += 1 / 2;
@@ -354,20 +205,6 @@ function formatDate(isoDate: string): string {
       };
       scramble();
       el.addEventListener('mouseenter', scramble);
-    });
-
-    // 3. 3D Perspective Tilt on Showcase Cards
-    document.querySelectorAll('.tilt-card').forEach((card) => {
-      const el = card as HTMLElement;
-      el.addEventListener('mousemove', (e) => {
-        const rect = el.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width - 0.5;
-        const y = (e.clientY - rect.top) / rect.height - 0.5;
-        el.style.transform = `perspective(800px) rotateX(${-y * 8}deg) rotateY(${x * 8}deg) scale(1.02)`;
-      });
-      el.addEventListener('mouseleave', () => {
-        el.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)';
-      });
     });
   </script>
 </BaseLayout>
