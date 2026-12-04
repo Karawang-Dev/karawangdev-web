@@ -13,7 +13,6 @@ const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 
 const upcomingEvents = events.filter((e) => e.status === 'upcoming');
-const pastEvents = events.filter((e) => e.status !== 'upcoming');
 
 function formatDate(isoDate: string): string {
   try {
@@ -32,55 +31,37 @@ function formatDate(isoDate: string): string {
 
 <BaseLayout>
   <!-- Header -->
-  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-      <a
-        href="/"
-        class="flex items-center gap-2.5 text-lg font-bold tracking-tight text-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-md px-1"
-      >
-        <img
-          src="/logo.webp"
-          alt="Logo KarawangDev"
-          class="h-8 w-8 rounded-md object-contain"
-          width="32"
-          height="32"
-        />
+  <header class="sticky top-0 z-40 border-b border-zinc-800 bg-[#09090b]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <a href="/" class="flex items-center gap-2.5 text-base font-semibold tracking-tight text-zinc-50">
+        <img src="/logo.webp" alt="Logo KarawangDev" class="h-7 w-7 object-contain" width="28" height="28" />
         <span>KarawangDev</span>
       </a>
 
-      <nav aria-label="Navigasi utama" class="hidden items-center gap-6 text-sm font-medium text-zinc-400 md:flex">
-        <a href="#events" class="hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1">
-          Event
-        </a>
-        <a href="#projects" class="hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1">
-          Project
-        </a>
-        <a href="#komunitas" class="hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1">
-          Komunitas
-        </a>
+      <nav aria-label="Navigasi utama" class="hidden items-center gap-6 text-sm text-zinc-400 md:flex">
+        <a href="#member-projects" class="hover:text-zinc-50 transition-colors">Showcase</a>
+        <a href="#events" class="hover:text-zinc-50 transition-colors">Event</a>
       </nav>
 
       <div class="flex items-center gap-3">
         {
           user ? (
             <div class="flex items-center gap-3">
-              <div class="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5">
+              <div class="flex items-center gap-2 border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs">
                 {user.avatarUrl && (
                   <img
                     src={user.avatarUrl}
-                    alt={`Avatar ${user.username}`}
-                    class="h-6 w-6 rounded-full border border-zinc-700"
-                    width="24"
-                    height="24"
+                    alt={user.username}
+                    class="h-4 w-4 rounded-full object-cover"
+                    width="16"
+                    height="16"
                   />
                 )}
-                <span class="font-mono text-xs font-medium text-zinc-200">
-                  @{user.username}
-                </span>
+                <span class="font-mono text-zinc-200">@{user.username}</span>
               </div>
               <a
                 href="/api/auth/logout"
-                class="inline-flex min-h-[40px] items-center rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 hover:border-zinc-600 hover:text-zinc-100 transition-colors"
               >
                 Keluar
               </a>
@@ -88,7 +69,7 @@ function formatDate(isoDate: string): string {
           ) : (
             <a
               href="/api/auth/login"
-              class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              class="bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
             >
               Login with GitHub
             </a>
@@ -99,7 +80,7 @@ function formatDate(isoDate: string): string {
   </header>
 
   <main class="bg-[#09090b]">
-    <!-- Hero (Swiss Brutalist-Minimal) -->
+    <!-- 1. Hero -->
     <section class="border-b border-zinc-800 py-20 md:py-28">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <p class="font-mono text-xs uppercase tracking-[0.15em] text-emerald-400">
@@ -131,10 +112,10 @@ function formatDate(isoDate: string): string {
             )
           }
           <a
-            href="#member-projects"
+            href="#events"
             class="inline-flex min-h-[44px] items-center border border-zinc-800 bg-zinc-950 px-5 py-2.5 text-sm font-medium text-zinc-300 hover:border-zinc-600 hover:text-zinc-50 transition-colors"
           >
-            Lihat Showcase
+            Lihat Agenda
           </a>
         </div>
 
@@ -156,345 +137,194 @@ function formatDate(isoDate: string): string {
       </div>
     </section>
 
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-
-    <!-- Events Section -->
-    <section id="events" class="py-16 border-b border-zinc-800/80">
-      <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 class="text-2xl font-semibold tracking-tight text-zinc-50 md:text-3xl">
-            Agenda &amp; Event Komunitas
-          </h2>
-          <p class="mt-2 text-sm text-zinc-400">
-            Jadwal meetup, workshop teknis, dan sesi berbagi bersama praktisi lokal.
-          </p>
-        </div>
-      </div>
-
-      {
-        events.length === 0 ? (
-          <div class="mt-8 rounded-xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-sm text-zinc-400">
-            Belum ada data event. Jalankan migrasi dan seed Cloudflare D1 untuk menampilkan agenda.
+    <!-- 2. Showcase Project Anggota -->
+    <section id="member-projects" class="border-b border-zinc-800 py-20">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">01 // SHOWCASE</p>
+            <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+              Karya Anggota KarawangDev
+            </h2>
           </div>
-        ) : (
-          <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            {upcomingEvents.map((event) => (
-              <article class="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-400">
-                      Upcoming
-                    </span>
-                    <time class="font-mono text-xs text-zinc-400" datetime={event.event_date}>
-                      {formatDate(event.event_date)}
-                    </time>
-                  </div>
-                  <h3 class="mt-4 text-lg font-semibold text-zinc-50">{event.title}</h3>
-                  <p class="mt-2 text-sm leading-relaxed text-zinc-400">{event.description}</p>
-                </div>
+          <p class="text-sm text-zinc-400">Dipilih langsung dari repository GitHub anggota.</p>
+        </div>
 
-                <div class="mt-6 flex items-center justify-between border-t border-zinc-800 pt-4 text-xs">
-                  <span class="text-zinc-400">{event.location}</span>
-                  {event.registration_url && (
-                    <a
-                      href={event.registration_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="font-semibold text-emerald-400 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1"
-                    >
-                      Detail &amp; Daftar
-                    </a>
+        {
+          user ? (
+            <form
+              id="showcase-form"
+              action="/api/projects"
+              method="POST"
+              class="mt-8 border border-zinc-800 bg-zinc-950 p-6"
+            >
+              <div class="flex flex-col gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3">
+                  {user.avatarUrl && (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.username}
+                      class="h-9 w-9 rounded-full border border-zinc-700 object-cover"
+                    />
                   )}
-                </div>
-              </article>
-            ))}
-
-            {pastEvents.map((event) => (
-              <article class="flex flex-col justify-between rounded-xl border border-zinc-800/70 bg-zinc-900/40 p-6">
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-medium text-zinc-400">
-                      Selesai
-                    </span>
-                    <time class="font-mono text-xs text-zinc-500" datetime={event.event_date}>
-                      {formatDate(event.event_date)}
-                    </time>
-                  </div>
-                  <h3 class="mt-4 text-lg font-semibold text-zinc-200">{event.title}</h3>
-                  <p class="mt-2 text-sm leading-relaxed text-zinc-400">{event.description}</p>
-                </div>
-
-                <div class="mt-6 border-t border-zinc-800/70 pt-4 text-xs text-zinc-500">
-                  {event.location}
-                </div>
-              </article>
-            ))}
-          </div>
-        )
-      }
-    </section>
-
-    <!-- Official Projects Section -->
-    <section id="projects" class="py-16 border-b border-zinc-800/80">
-      <div>
-        <h2 class="text-2xl font-semibold tracking-tight text-zinc-50 md:text-3xl">
-          Project Utama KarawangDev
-        </h2>
-        <p class="mt-2 text-sm text-zinc-400">
-          Inisiatif open-source utama yang dikelola langsung oleh komunitas KarawangDev.
-        </p>
-      </div>
-
-      {
-        officialProjects.length === 0 ? (
-          <div class="mt-8 rounded-xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-sm text-zinc-400">
-            Belum ada data project utama di database.
-          </div>
-        ) : (
-          <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {officialProjects.map((project) => {
-              const tags = project.tech_stack
-                ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
-                : [];
-              return (
-                <article class="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-6">
                   <div>
-                    <div class="flex items-center justify-between">
-                      <h3 class="font-mono text-lg font-semibold text-zinc-50">{project.name}</h3>
-                      <span class="h-2 w-2 rounded-full bg-emerald-500" title="Aktif" aria-label="Status aktif"></span>
-                    </div>
-                    <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
-                    {tags.length > 0 && (
-                      <div class="mt-4 flex flex-wrap gap-2">
-                        {tags.map((tag) => (
-                          <span class="rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-xs text-zinc-300">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    <h3 class="text-sm font-semibold text-zinc-100">Pamerkan Project Anda</h3>
+                    <p class="text-xs text-zinc-400">
+                      Pilih repository dari <span class="font-mono text-emerald-400">@{user.username}</span>
+                    </p>
                   </div>
-
-                  <div class="mt-6 border-t border-zinc-800 pt-4">
-                    <a
-                      href={project.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex items-center text-sm font-medium text-emerald-400 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1"
-                    >
-                      Buka Repositori GitHub
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )
-      }
-    </section>
-
-    <!-- Member Showcase Projects Section -->
-    <section id="member-projects" class="py-16 border-b border-zinc-800/80">
-      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 class="text-2xl font-semibold tracking-tight text-zinc-50 md:text-3xl">
-            Showcase Project Anggota
-          </h2>
-          <p class="mt-2 text-sm text-zinc-400">
-            Karya dan eksperimen yang dipamerkan langsung oleh anggota terdaftar KarawangDev.
-          </p>
-        </div>
-      </div>
-
-      {
-        user ? (
-          <form
-            id="showcase-form"
-            action="/api/projects"
-            method="POST"
-            class="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 shadow-xl"
-          >
-            <div class="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex items-center gap-3">
-                {user.avatarUrl && (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.username}
-                    class="h-10 w-10 rounded-full border border-zinc-700 object-cover"
-                  />
-                )}
-                <div>
-                  <h3 class="text-base font-semibold text-zinc-100">
-                    Pamerkan Project Anda
-                  </h3>
-                  <p class="text-xs text-zinc-400">
-                    Pilih langsung repository GitHub dari <span class="font-mono text-emerald-400">@{user.username}</span>
-                  </p>
                 </div>
-              </div>
-              <div class="relative w-full sm:w-64">
                 <input
                   id="github-repo-search"
                   type="search"
                   placeholder="Cari repository..."
-                  class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                  class="w-full border border-zinc-800 bg-[#09090b] px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:outline-none sm:w-64"
                 />
               </div>
-            </div>
 
-            <div
-              id="github-repo-picker"
-              data-username={user.username}
-              class="mt-5 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2"
-            >
-              <div class="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-10 text-center">
-                <p class="text-xs text-zinc-400">Memuat daftar repository GitHub Anda...</p>
-              </div>
-            </div>
-
-            <input id="project-repo" name="repo_url" type="hidden" required />
-            <input id="project-name" name="name" type="hidden" required />
-            <input id="project-desc" name="description" type="hidden" required />
-            <input id="project-tech" name="tech_stack" type="hidden" />
-
-            <div class="mt-5 flex flex-col gap-3 border-t border-zinc-800/80 pt-5 sm:flex-row sm:items-end sm:justify-between">
-              <div class="flex-1">
-                <label for="project-live-url" class="block text-xs font-medium text-zinc-400">
-                  Live Demo / Preview URL <span class="text-zinc-600">(opsional)</span>
-                </label>
-                <input
-                  id="project-live-url"
-                  name="live_url"
-                  type="url"
-                  placeholder="https://project-anda.pages.dev"
-                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-              <button
-                id="publish-project-btn"
-                type="submit"
-                disabled
-                class="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-lg bg-emerald-500 px-6 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+              <div
+                id="github-repo-picker"
+                data-username={user.username}
+                class="mt-5 grid max-h-[380px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2"
               >
-                Publikasikan Project
-              </button>
+                <div class="col-span-full border border-dashed border-zinc-800 py-10 text-center text-xs text-zinc-500">
+                  Memuat daftar repository GitHub Anda...
+                </div>
+              </div>
+
+              <input id="project-repo" name="repo_url" type="hidden" required />
+              <input id="project-name" name="name" type="hidden" required />
+              <input id="project-desc" name="description" type="hidden" required />
+              <input id="project-tech" name="tech_stack" type="hidden" />
+
+              <div class="mt-5 flex flex-col gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:items-end sm:justify-between">
+                <div class="flex-1">
+                  <label for="project-live-url" class="block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                    Live Demo URL <span class="text-zinc-600">(opsional)</span>
+                  </label>
+                  <input
+                    id="project-live-url"
+                    name="live_url"
+                    type="url"
+                    placeholder="https://project-anda.pages.dev"
+                    class="mt-1.5 w-full border border-zinc-800 bg-[#09090b] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <button
+                  id="publish-project-btn"
+                  type="submit"
+                  disabled
+                  class="inline-flex min-h-[42px] shrink-0 items-center justify-center bg-emerald-500 px-6 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Publikasikan Project
+                </button>
+              </div>
+              <p id="repo-fetch-status" class="mt-2 hidden text-xs"></p>
+            </form>
+          ) : (
+            <div class="mt-8 flex flex-col items-start justify-between gap-4 border border-zinc-800 bg-zinc-950 p-6 sm:flex-row sm:items-center">
+              <p class="text-sm text-zinc-400">
+                Ingin memamerkan repository Anda? Login dengan GitHub terlebih dahulu.
+              </p>
+              <a
+                href="/api/auth/login"
+                class="inline-flex min-h-[40px] shrink-0 items-center border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-100 hover:border-emerald-500 hover:text-emerald-400 transition-colors"
+              >
+                Login with GitHub
+              </a>
             </div>
-            <p id="repo-fetch-status" class="mt-2 hidden text-xs"></p>
-          </form>
-        ) : (
-          <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 sm:flex-row sm:items-center">
-            <p class="text-sm text-zinc-400">
-              Ingin memamerkan project Anda di sini? Login dengan akun GitHub Anda terlebih dahulu.
-            </p>
-            <a
-              href="/api/auth/login"
-              class="inline-flex min-h-[40px] shrink-0 items-center rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-100 hover:border-emerald-500 hover:text-emerald-400 transition-colors"
-            >
-              Login with GitHub
-            </a>
-          </div>
-        )
-      }
+          )
+        }
 
-      {
-        memberProjects.length === 0 ? (
-          <div class="mt-6 rounded-xl border border-zinc-800/70 bg-zinc-900/30 p-8 text-center text-sm text-zinc-500">
-            Belum ada project anggota yang dipamerkan. Jadilah yang pertama setelah login.
-          </div>
-        ) : (
-          <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {memberProjects.map((project) => {
-              const tags = project.tech_stack
-                ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
-                : [];
-              return (
-                <article class="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-                  <div>
-                    <div class="flex items-center justify-between gap-2">
-                      <h3 class="font-mono text-lg font-semibold text-zinc-50">{project.name}</h3>
-                      {project.author_username && (
-                        <span class="font-mono text-xs text-zinc-400">@{project.author_username}</span>
-                      )}
-                    </div>
-                    <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
-                    {tags.length > 0 && (
-                      <div class="mt-4 flex flex-wrap gap-2">
-                        {tags.map((tag) => (
-                          <span class="rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-xs text-zinc-300">
-                            {tag}
-                          </span>
-                        ))}
+        {
+          memberProjects.length === 0 ? (
+            <div class="mt-8 border border-dashed border-zinc-800 p-10 text-center text-sm text-zinc-500">
+              Belum ada project anggota yang dipamerkan.
+            </div>
+          ) : (
+            <div class="mt-8 grid grid-cols-1 border-l border-t border-zinc-800 md:grid-cols-2 lg:grid-cols-3">
+              {memberProjects.map((project) => {
+                const tags = project.tech_stack
+                  ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
+                  : [];
+                return (
+                  <article class="flex flex-col justify-between border-b border-r border-zinc-800 bg-[#09090b] p-6 hover:bg-zinc-950 transition-colors">
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-mono text-base font-semibold text-zinc-50">{project.name}</h3>
+                        {project.author_username && (
+                          <span class="font-mono text-xs text-zinc-500">@{project.author_username}</span>
+                        )}
                       </div>
-                    )}
-                  </div>
-
-                  <div class="mt-6 border-t border-zinc-800 pt-4">
-                    <a
-                      href={project.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex items-center text-sm font-medium text-emerald-400 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded px-1"
-                    >
-                      Buka Repositori GitHub
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )
-      }
-    </section>
-
-    <!-- Community Channels -->
-    <section id="komunitas" class="py-16">
-      <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 md:p-10">
-        <div class="max-w-2xl">
-          <h2 class="text-2xl font-semibold tracking-tight text-zinc-50">
-            Terhubung dengan KarawangDev
-          </h2>
-          <p class="mt-3 text-sm leading-relaxed text-zinc-400">
-            Ikuti diskusi harian, ajukan ide topik meetup, atau mulai berkontribusi pada repositori terbuka kami melalui kanal resmi berikut.
-          </p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <a
-              href="https://github.com/KarawangDev"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex min-h-[44px] items-center rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-500 hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            >
-              GitHub Organization
-            </a>
-            <a
-              href="/api/auth/login"
-              class="inline-flex min-h-[44px] items-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            >
-              Daftar Anggota via GitHub
-            </a>
-          </div>
-        </div>
+                      <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
+                    </div>
+                    <div class="mt-6">
+                      {tags.length > 0 && (
+                        <div class="mb-4 flex flex-wrap gap-1.5">
+                          {tags.slice(0, 4).map((tag) => (
+                            <span class="border border-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <a
+                        href={project.repo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center font-mono text-xs font-medium text-emerald-400 hover:underline"
+                      >
+                        Lihat Repository ↗
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        }
       </div>
     </section>
-    </div>
+
+    <!-- 3. Event Komunitas -->
+    <section id="events" class="border-b border-zinc-800 py-20">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">02 // AGENDA</p>
+        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+          Meetup &amp; Event Komunitas
+        </h2>
+
+        {
+          upcomingEvents.length === 0 ? (
+            <div class="mt-8 border border-dashed border-zinc-800 p-10 text-center text-sm text-zinc-500">
+              Belum ada agenda event mendatang.
+            </div>
+          ) : (
+            <div class="mt-8 border-t border-zinc-800">
+              {upcomingEvents.map((event) => (
+                <div class="flex flex-col justify-between gap-4 border-b border-zinc-800 py-5 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 class="text-base font-semibold text-zinc-100">{event.title}</h3>
+                    <p class="mt-1 text-sm text-zinc-400">{event.description}</p>
+                  </div>
+                  <div class="shrink-0 text-left sm:text-right">
+                    <p class="font-mono text-xs text-emerald-400">{formatDate(event.event_date)}</p>
+                    <p class="mt-0.5 text-xs text-zinc-500">{event.location}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        }
+      </div>
+    </section>
   </main>
 
-  <footer class="border-t border-zinc-800/80 bg-zinc-950 py-10">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div class="mb-8 overflow-x-auto rounded-xl border border-zinc-800/70 bg-zinc-900/30 p-4">
-        <pre
-          aria-hidden="true"
-          class="mx-auto w-fit select-none font-mono text-[10px] leading-[1.35] text-emerald-500/60 sm:text-xs"
-        >{`        /\\          _.._                                  [||]   [||]
-       /  \\   /\\   /    \\      KARAWANG_DEV // -6.30°S   |  |___|  |___
-  /\\  /    \\ /  \\_/      \\_______________________________|              |
-_/  \\/      \\   ||  ||  ||   ~~~  ~~~  ~~~  ~~~  ~~~  ~~~|  INDUSTRI &  |
-  /\\  SAWAH  \\  ||  ||  ||  /___\\/___\\/___\\/___\\/___\\/___\\  OPEN SOURCE |
-_/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}</pre>
-      </div>
-      <div class="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 sm:flex-row">
-        <p>KarawangDev — Komunitas Developer Karawang.</p>
-        <p class="font-mono">Built with Astro &amp; Cloudflare D1</p>
-      </div>
+  <!-- Footer -->
+  <footer class="bg-[#09090b] py-10">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6 lg:px-8">
+      <p>KarawangDev — Komunitas Developer Karawang.</p>
+      <p class="font-mono">Built with Astro &amp; Cloudflare D1</p>
     </div>
   </footer>
 
@@ -534,6 +364,12 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
     let myRepos: RepoItem[] = [];
     let selectedRepoUrl = '';
 
+    function setStatus(message: string, isError = false) {
+      if (!statusEl) return;
+      statusEl.textContent = message;
+      statusEl.className = `mt-2 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
+    }
+
     function renderRepoCards(filter = '') {
       if (!repoPicker) return;
       const q = filter.trim().toLowerCase();
@@ -548,7 +384,7 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
 
       if (filtered.length === 0) {
         repoPicker.innerHTML =
-          '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Tidak ada repository yang cocok.</p>';
+          '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Tidak ada repository yang cocok.</p>';
         return;
       }
 
@@ -557,10 +393,10 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
         const isSelected = selectedRepoUrl === repo.repo_url;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `group flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
+        btn.className = `group flex flex-col justify-between border p-4 text-left transition-colors ${
           isSelected
-            ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40'
-            : 'border-zinc-800 bg-zinc-950/80 hover:border-zinc-700 hover:bg-zinc-900'
+            ? 'border-emerald-500 bg-emerald-500/10'
+            : 'border-zinc-800 bg-[#09090b] hover:border-zinc-600'
         }`;
 
         const topRow = document.createElement('div');
@@ -574,17 +410,15 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
         title.textContent = repo.name;
 
         const visBadge = document.createElement('span');
-        visBadge.className = 'shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-medium text-zinc-400';
+        visBadge.className = 'shrink-0 border border-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500';
         visBadge.textContent = 'Public';
 
         titleWrap.appendChild(title);
         titleWrap.appendChild(visBadge);
 
         const selectBadge = document.createElement('span');
-        selectBadge.className = `shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-          isSelected
-            ? 'bg-emerald-500 text-zinc-950'
-            : 'bg-zinc-800/90 text-zinc-400 group-hover:text-zinc-200'
+        selectBadge.className = `shrink-0 px-2 py-0.5 font-mono text-[10px] font-semibold ${
+          isSelected ? 'bg-emerald-500 text-zinc-950' : 'bg-zinc-900 text-zinc-400 group-hover:text-zinc-200'
         }`;
         selectBadge.textContent = isSelected ? '✓ Dipilih' : 'Pilih';
 
@@ -609,7 +443,7 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
           const langWrap = document.createElement('span');
           langWrap.className = 'inline-flex items-center gap-1.5 font-medium text-zinc-300';
           const dot = document.createElement('span');
-          dot.className = 'h-2.5 w-2.5 rounded-full';
+          dot.className = 'h-2 w-2 rounded-full';
           dot.style.backgroundColor = LANG_COLORS[primaryLang] || '#10b981';
           langWrap.appendChild(dot);
           langWrap.appendChild(document.createTextNode(primaryLang));
@@ -618,16 +452,9 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
 
         if (repo.stars > 0) {
           const starsWrap = document.createElement('span');
-          starsWrap.className = 'inline-flex items-center gap-1 text-zinc-400';
+          starsWrap.className = 'font-mono text-zinc-400';
           starsWrap.textContent = `★ ${repo.stars}`;
           metaRow.appendChild(starsWrap);
-        }
-
-        for (const topic of techList.slice(1, 4)) {
-          const pill = document.createElement('span');
-          pill.className = 'rounded-full bg-zinc-800/80 px-2 py-0.5 font-mono text-[10px] text-zinc-300';
-          pill.textContent = topic;
-          metaRow.appendChild(pill);
         }
 
         btn.appendChild(metaRow);
@@ -662,7 +489,7 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
           );
           if (!ghRes.ok) {
             repoPicker.innerHTML =
-              '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo (gunakan URL manual di bawah).</p>';
+              '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
             return;
           }
           const ghRepos = (await ghRes.json()) as Array<{
@@ -694,14 +521,14 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
             });
         } else {
           repoPicker.innerHTML =
-            '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo (gunakan URL manual di bawah).</p>';
+            '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
           return;
         }
 
         renderRepoCards();
       } catch {
         repoPicker.innerHTML =
-          '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
+          '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
       }
     }
 
@@ -711,100 +538,6 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
 
     if (repoPicker) {
       loadMyRepos();
-    }
-
-    function setStatus(message: string, isError = false) {
-      if (!statusEl) return;
-      statusEl.textContent = message;
-      statusEl.className = `mt-1.5 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
-    }
-
-    // Interactive 3D Particle Globe
-    const globeCanvas = document.getElementById('hero-3d-globe') as HTMLCanvasElement | null;
-    if (globeCanvas) {
-      const ctx = globeCanvas.getContext('2d');
-      let angleY = 0;
-      let angleX = 0.25;
-      let targetVelY = 0.005;
-
-      const resizeGlobe = () => {
-        const rect = globeCanvas.getBoundingClientRect();
-        globeCanvas.width = rect.width * window.devicePixelRatio;
-        globeCanvas.height = rect.height * window.devicePixelRatio;
-      };
-      resizeGlobe();
-      window.addEventListener('resize', resizeGlobe);
-
-      globeCanvas.addEventListener('mousemove', (e) => {
-        const rect = globeCanvas.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width - 0.5;
-        targetVelY = 0.003 + nx * 0.025;
-      });
-      globeCanvas.addEventListener('mouseleave', () => {
-        targetVelY = 0.005;
-      });
-
-      const points: Array<{ lat: number; lon: number }> = [];
-      for (let lat = -80; lat <= 80; lat += 12) {
-        const rad = (lat * Math.PI) / 180;
-        const count = Math.max(6, Math.round(Math.cos(rad) * 28));
-        for (let i = 0; i < count; i++) {
-          points.push({ lat: rad, lon: (i / count) * Math.PI * 2 });
-        }
-      }
-
-      const renderGlobe = () => {
-        if (!ctx) return;
-        const w = globeCanvas.width;
-        const h = globeCanvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        const cx = w / 2;
-        const cy = h / 2;
-        const r = Math.min(w, h) * 0.38;
-
-        for (const pt of points) {
-          const x0 = Math.cos(pt.lat) * Math.cos(pt.lon + angleY);
-          const y0 = Math.sin(pt.lat);
-          const z0 = Math.cos(pt.lat) * Math.sin(pt.lon + angleY);
-
-          const y1 = y0 * Math.cos(angleX) - z0 * Math.sin(angleX);
-          const z1 = y0 * Math.sin(angleX) + z0 * Math.cos(angleX);
-
-          if (z1 > -0.2) {
-            const alpha = Math.max(0.08, (z1 + 1) * 0.45);
-            const size = (z1 + 1.5) * (window.devicePixelRatio * 1.1);
-            ctx.fillStyle = z1 > 0.55 ? `rgba(16, 185, 129, ${alpha})` : `rgba(244, 244, 245, ${alpha * 0.7})`;
-            ctx.beginPath();
-            ctx.arc(cx + x0 * r, cy + y1 * r, size, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        angleY += targetVelY;
-        requestAnimationFrame(renderGlobe);
-      };
-      renderGlobe();
-    }
-
-    // Scroll-reveal presentation slides
-    const revealEls = document.querySelectorAll('.reveal-slide');
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('opacity-100', 'translate-y-0');
-              entry.target.classList.remove('opacity-0', 'translate-y-6');
-            }
-          }
-        },
-        { threshold: 0.12 }
-      );
-      revealEls.forEach((el) => {
-        el.classList.add('transition-all', 'duration-700', 'opacity-0', 'translate-y-6');
-        observer.observe(el);
-      });
     }
   </script>
 </BaseLayout>
