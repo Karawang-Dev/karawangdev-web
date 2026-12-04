@@ -4,7 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import KarawangMap from '../components/KarawangMap';
 import Milestones from '../components/Milestones.astro';
-import MemberSpotlight from '../components/MemberSpotlight';
+import MemberSpotlight from '../components/MemberSpotlight.astro';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
 
@@ -132,9 +132,8 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
     <!-- 4. KarawangDev Milestones (Chronology) -->
     <Milestones />
 
-    <!-- 5. Rotating Member Spotlight & Join CTA -->
+    <!-- 5. Simple Sliding Member Avatar Strip & Join CTA -->
     <MemberSpotlight
-      client:only="react"
       members={builderMembers}
       totalMemberCount={memberCount}
       viewerUsername={user?.username ?? null}

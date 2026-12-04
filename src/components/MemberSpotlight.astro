@@ -1,0 +1,137 @@
+---
+import type { BuilderLeaderboardEntry } from '../lib/db';
+import { formatMemberCode, formatMemberNumber } from '../lib/member';
+
+interface Props {
+  members: BuilderLeaderboardEntry[];
+  totalMemberCount: number;
+  viewerUsername?: string | null;
+  viewerId?: number | null;
+}
+
+const { members, totalMemberCount, viewerUsername, viewerId } = Astro.props;
+
+type RosterTile =
+  | { kind: 'member'; id: number; username: string; name: string; avatarUrl: string; role: string }
+  | { kind: 'invite'; nextId: number };
+
+const baseTiles: RosterTile[] = members.slice(0, 18).map((m) => ({
+  kind: 'member',
+  id: m.id,
+  username: m.username,
+  name: m.name || m.username,
+  avatarUrl: m.avatar_url || `https://github.com/${m.username}.png`,
+  role: m.role || m.zone || 'Karawang',
+}));
+
+// Keep at least 6 visual tiles in the strip so the sliding track stays balanced cleanly
+let slotCursor = totalMemberCount + 1;
+while (baseTiles.length < 6) {
+  baseTiles.push({ kind: 'invite', nextId: slotCursor++ });
+}
+const stripTiles = [...baseTiles, ...baseTiles];
+const nextCode = formatMemberCode(totalMemberCount + 1);
+---
+
+<section class="border-t border-zinc-200 py-20 dark:border-white/10">
+  <div class="mx-auto max-w-6xl px-4 sm:px-8">
+    <div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+      <div>
+        <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          ROSTER // ANGGOTA
+        </p>
+        <h2 data-reveal style="--reveal-delay: 70ms" class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+          Developer di KarawangDev.
+        </h2>
+      </div>
+      <a
+        href="/leaderboard"
+        data-reveal
+        style="--reveal-delay: 120ms"
+        class="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+      >
+        Lihat Semua ({totalMemberCount}) →
+      </a>
+    </div>
+  </div>
+
+  <!-- Simple Horizontal Sliding Avatar Strip -->
+  <div
+    class="group relative mt-10 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+  >
+    <div class="flex w-max animate-[marquee_28s_linear_infinite] gap-4 px-4 group-hover:[animation-play-state:paused] motion-reduce:animate-none">
+      {stripTiles.map((tile, idx) =>
+        tile.kind === 'member' ? (
+          <a
+            href={`/u/${tile.username}`}
+            aria-hidden={idx >= baseTiles.length ? 'true' : undefined}
+            tabindex={idx >= baseTiles.length ? -1 : undefined}
+            class="flex w-56 shrink-0 items-center gap-3.5 rounded-2xl border border-zinc-200 bg-white/95 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/60"
+          >
+            <img
+              src={tile.avatarUrl}
+              alt={tile.name}
+              width="48"
+              height="48"
+              loading="lazy"
+              class="h-12 w-12 shrink-0 rounded-full border border-zinc-200 object-cover dark:border-white/15"
+            />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="truncate text-sm font-bold text-zinc-950 dark:text-zinc-50">
+                  {tile.name}
+                </span>
+              </div>
+              <p class="truncate font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                @{tile.username} · {formatMemberNumber(tile.id)}
+              </p>
+            </div>
+          </a>
+        ) : (
+          <a
+            href={viewerUsername ? `/u/${viewerUsername}` : '/api/auth/login'}
+            aria-hidden={idx >= baseTiles.length ? 'true' : undefined}
+            tabindex={idx >= baseTiles.length ? -1 : undefined}
+            class="flex w-52 shrink-0 items-center gap-3.5 rounded-2xl border border-dashed border-zinc-300 bg-white/50 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 dark:border-white/15 dark:bg-zinc-950/40 dark:hover:border-emerald-400/50"
+          >
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-emerald-500/50 bg-emerald-500/10 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              {formatMemberNumber(tile.nextId)}
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                Slot Terbuka
+              </p>
+              <p class="truncate font-mono text-[11px] text-zinc-500">
+                Klaim nomor ini →
+              </p>
+            </div>
+          </a>
+        )
+      )}
+    </div>
+  </div>
+
+  <!-- Simple Join CTA -->
+  <div class="mx-auto mt-10 flex max-w-6xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-8">
+    <p class="text-sm text-zinc-600 dark:text-zinc-400">
+      Mau muncul di daftar &amp; dapat serial badge <span class="font-mono font-bold text-zinc-900 dark:text-zinc-100">{nextCode}</span>?
+    </p>
+    <div class="flex flex-wrap items-center gap-3">
+      {viewerUsername ? (
+        <a
+          href={`/u/${viewerUsername}`}
+          class="inline-flex items-center rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-50 transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+        >
+          Profil Saya ({viewerId ? formatMemberNumber(viewerId) : `@${viewerUsername}`}) →
+        </a>
+      ) : (
+        <a
+          href="/api/auth/login"
+          class="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-50 transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+        >
+          Gabung via GitHub ↗
+        </a>
+      )}
+    </div>
+  </div>
+</section>
