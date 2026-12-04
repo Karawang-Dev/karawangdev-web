@@ -1,0 +1,171 @@
+---
+interface MilestoneItem {
+  phase: string;
+  period: string;
+  cmd: string;
+  statusLabel: string;
+  statusKind: 'init' | 'hiatus' | 'live' | 'roadmap';
+  title: string;
+  description: string;
+}
+
+const milestones: MilestoneItem[] = [
+  {
+    phase: '01',
+    period: '~2025',
+    cmd: 'git init karawangdev',
+    statusLabel: 'GENESIS',
+    statusKind: 'init',
+    title: 'Ide & Inisiasi Awal',
+    description:
+      'Lahir dari keinginan sederhana agar developer, indie hacker, dan pegiat open-source di Karawang punya wadah kolaborasi sendiri.',
+  },
+  {
+    phase: '02',
+    period: '± 1 Tahun',
+    cmd: 'process.sleep(365d)',
+    statusLabel: 'HIATUS // VAKUM',
+    statusKind: 'hiatus',
+    title: 'Sempat Vakum Setahun',
+    description:
+      'Jujur aja: setelah dibuat, proyek ini sempat vakum dan nggak dilanjut hampir setaun karena kesibukan kerja masing-masing. Nyaris jadi wacana abadi.',
+  },
+  {
+    phase: '03',
+    period: 'Des 2026',
+    cmd: 'wrangler deploy --prod',
+    statusLabel: 'WE ARE SO BACK',
+    statusKind: 'live',
+    title: 'Reboot Total di Edge & D1',
+    description:
+      'Bangkit dari hiatus dengan rilis ulang karawangdev.my.id—membawa Digital Developer Pass (#001+), Showcase + Realtime Upvote Rank, GitHub README Kit, dan Leaderboard.',
+  },
+  {
+    phase: '04',
+    period: '2027+',
+    cmd: 'community.scale()',
+    statusLabel: 'NEXT HORIZON',
+    statusKind: 'roadmap',
+    title: 'Meetup & Kolaborasi Terbuka',
+    description:
+      'Kopdar teknis rutin lintas zona Karawang dan pengembangan open-source lokal bersama seluruh builder yang tergabung.',
+  },
+];
+
+const KIND_STYLES: Record<
+  MilestoneItem['statusKind'],
+  { card: string; badge: string; node: string }
+> = {
+  init: {
+    card: 'border-zinc-200 bg-white/90 dark:border-white/10 dark:bg-zinc-950/80',
+    badge: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-white/15 dark:bg-white/5 dark:text-zinc-300',
+    node: 'border-zinc-400 bg-white dark:border-zinc-500 dark:bg-zinc-950',
+  },
+  hiatus: {
+    card: 'border-dashed border-amber-500/45 bg-amber-500/[0.04] dark:border-amber-400/35 dark:bg-amber-400/[0.04]',
+    badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    node: 'border-amber-500 bg-amber-100 dark:border-amber-400 dark:bg-amber-950',
+  },
+  live: {
+    card: 'border-emerald-500/50 bg-gradient-to-br from-emerald-500/[0.08] to-white shadow-md shadow-emerald-500/5 dark:border-emerald-400/50 dark:from-emerald-400/[0.08] dark:to-zinc-950',
+    badge: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    node: 'border-emerald-500 bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)]',
+  },
+  roadmap: {
+    card: 'border-dashed border-zinc-300 bg-white/60 dark:border-white/15 dark:bg-zinc-950/45',
+    badge: 'border-zinc-300 bg-zinc-100/80 text-zinc-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-400',
+    node: 'border-zinc-300 bg-[#f5f6f4] dark:border-zinc-700 dark:bg-[#050507]',
+  },
+};
+---
+
+<section class="border-t border-zinc-200 py-20 dark:border-white/10">
+  <div class="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 sm:px-8 lg:grid-cols-12">
+    <!-- Sticky Chronology Intro -->
+    <div class="lg:col-span-4">
+      <div class="lg:sticky lg:top-28">
+        <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          LOG // MILESTONES
+        </p>
+        <h2 class="mt-3 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+          <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
+            <span class="mask-inner">Dari Vakum</span>
+          </span>
+          <span data-reveal="mask" style="--reveal-delay: 190ms" class="block text-emerald-600 dark:text-emerald-400">
+            <span class="mask-inner">Jalan Lagi.</span>
+          </span>
+        </h2>
+        <p data-reveal style="--reveal-delay: 250ms" class="mt-4 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          Jejak jujur perjalanan KarawangDev—dari commit pertama, sempat hiatus setahun penuh tanpa kabar, sampai akhirnya dibangun ulang secara terbuka.
+        </p>
+
+        <div data-reveal style="--reveal-delay: 310ms" class="mt-6 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 font-mono text-[11px] text-zinc-600 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-400">
+          <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          STATUS: ACTIVE REBOOT (2026)
+        </div>
+      </div>
+    </div>
+
+    <!-- Connected Git-Log Style Timeline -->
+    <div class="relative lg:col-span-8">
+      <div
+        aria-hidden="true"
+        class="absolute bottom-6 left-3 top-6 w-px bg-gradient-to-b from-zinc-300 via-amber-500/40 to-emerald-500/60 dark:from-white/15 dark:via-amber-400/35 dark:to-emerald-400/50 sm:left-4"
+      ></div>
+
+      <div class="space-y-5">
+        {milestones.map((item, idx) => {
+          const style = KIND_STYLES[item.statusKind];
+          return (
+            <div
+              data-reveal
+              style={`--reveal-delay: ${idx * 90}ms`}
+              class="relative pl-10 sm:pl-12"
+            >
+              <!-- Timeline Node -->
+              <span
+                aria-hidden="true"
+                class:list={[
+                  'absolute left-[7px] top-6 h-3 w-3 rounded-full border-2 transition-transform sm:left-[11px]',
+                  style.node,
+                ]}
+              ></span>
+
+              <article class:list={['rounded-2xl border p-6 transition-all duration-300', style.card]}>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                    <span class="font-bold text-zinc-500 dark:text-zinc-400">
+                      {item.phase} // {item.period}
+                    </span>
+                    <code class="rounded bg-zinc-950/5 px-2 py-0.5 text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+                      $ {item.cmd}
+                    </code>
+                  </div>
+
+                  <span
+                    class:list={[
+                      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
+                      style.badge,
+                    ]}
+                  >
+                    {item.statusKind === 'live' && (
+                      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    )}
+                    {item.statusLabel}
+                  </span>
+                </div>
+
+                <h3 class="mt-3 text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+                  {item.title}
+                </h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {item.description}
+                </p>
+              </article>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+</section>
