@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { Factory, Layers, MapPin, Sprout, Terminal } from 'lucide-react';
 import { BorderBeam } from './magicui/border-beam';
 import { Badge } from './ui/badge';
@@ -20,7 +20,8 @@ interface ZoneInfo {
   lat: number;
   lng: number;
   zoom: number;
-  radiusMeters: number;
+  pitch: number;
+  bearing: number;
   color: string;
   title: string;
   desc: string;
@@ -35,8 +36,9 @@ const ZONES: ZoneInfo[] = [
     coords: '-6.178°S 107.302°E',
     lat: -6.178,
     lng: 107.302,
-    zoom: 12,
-    radiusMeters: 5200,
+    zoom: 12.6,
+    pitch: 64,
+    bearing: 18,
     color: '#10b981',
     title: 'Zona Persawahan Utara',
     desc: 'Hamparan sawah Rengasdengklok, Rawamerta, hingga Cilamaya—identitas asli Karawang sebagai lumbung padi nasional yang menginspirasi solusi agri-tech lokal.',
@@ -49,8 +51,9 @@ const ZONES: ZoneInfo[] = [
     coords: '-6.322°S 107.306°E',
     lat: -6.322,
     lng: 107.306,
-    zoom: 13,
-    radiusMeters: 3000,
+    zoom: 14.2,
+    pitch: 66,
+    bearing: -24,
     color: '#22d3ee',
     title: 'Pusat Kota & Ekosistem Kampus',
     desc: 'Titik temu engineer, mahasiswa IT Unsika & kampus lokal, serta lokasi meetup rutin KarawangDev.',
@@ -63,8 +66,9 @@ const ZONES: ZoneInfo[] = [
     coords: '-6.372°S 107.288°E',
     lat: -6.372,
     lng: 107.288,
-    zoom: 12,
-    radiusMeters: 4200,
+    zoom: 13.4,
+    pitch: 65,
+    bearing: 32,
     color: '#f59e0b',
     title: 'Sabuk Industri & Otomasi',
     desc: 'Koridor KIIC, Suryacipta, dan KIM—tempat ribuan engineer perangkat lunak, IoT, dan otomasi industri berkarya setiap hari.',
@@ -75,96 +79,151 @@ const ZONES: ZoneInfo[] = [
 export default function KarawangMap({ memberCount, projectCount }: KarawangMapProps) {
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const isInteractingRef = useRef(false);
 
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
   useEffect(() => {
     const el = mapContainerRef.current;
-    if (!el || mapInstanceRef.current) return;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(el, {
-      center: [-6.27, 107.33],
-      zoom: 10,
-      zoomControl: false,
+    const map = new maplibregl.Map({
+      container: el,
+      style: 'https://tiles.openfreemap.org/styles/dark',
+      center: [107.31, -6.28],
+      zoom: 10.6,
+      pitch: 62,
+      bearing: -20,
       attributionControl: false,
-      scrollWheelZoom: false,
     });
 
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
-    // CartoDB Dark Matter real map tiles (no API key needed)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-    }).addTo(map);
+    map.on('mousedown', () => (isInteractingRef.current = true));
+    map.on('touchstart', () => (isInteractingRef.current = true));
+    map.on('wheel', () => (isInteractingRef.current = true));
 
-    // Load real Kabupaten Karawang OpenStreetMap GeoJSON boundary
-    fetch('/karawang.geojson')
-      .then((res) => res.json() as Promise<GeoJSON.GeoJsonObject>)
-      .then((geojson) => {
-        const layer = L.geoJSON(geojson, {
-          style: {
-            color: '#10b981',
-            weight: 2,
-            opacity: 0.8,
-            fillColor: '#10b981',
-            fillOpacity: 0.06,
-            dashArray: '4 4',
-          },
-        }).addTo(map);
-        map.fitBounds(layer.getBounds(), { padding: [20, 20] });
-      })
-      .catch(() => {
-        // Ignore if geojson fails to load
+    map.on('load', () => {
+      // Load real Kabupaten Karawang OpenStreetMap GeoJSON boundary
+      map.addSource('karawang-boundary', {
+        type: 'geojson',
+        data: '/karawang.geojson',
       });
 
-    // Add real GPS zone circles & clickable markers
+      map.addLayer({
+        id: 'karawang-fill',
+        type: 'fill',
+        source: 'karawang-boundary',
+        paint: {
+          'fill-color': '#10b981',
+          'fill-opacity': 0.08,
+        },
+      });
+
+      map.addLayer({
+        id: 'karawang-outline',
+        type: 'line',
+        source: 'karawang-boundary',
+        paint: {
+          'line-color': '#10b981',
+          'line-width': 2.5,
+          'line-opacity': 0.85,
+        },
+      });
+
+      // Add 3D extruded buildings if building source exists in style
+      const layers = (map.getStyle().layers || []) as Array<{
+        id?: string;
+        'source-layer'?: string;
+        source?: string;
+      }>;
+      const buildingLayer = layers.find((l) => l.id === 'building' || l['source-layer'] === 'building');
+      if (buildingLayer?.source) {
+        try {
+          map.addLayer({
+            id: 'krw-3d-buildings',
+            source: buildingLayer.source,
+            'source-layer': 'building',
+            type: 'fill-extrusion',
+            minzoom: 13,
+            paint: {
+              'fill-extrusion-color': '#18181b',
+              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
+              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+              'fill-extrusion-opacity': 0.75,
+            },
+          });
+        } catch {
+          // Skip if style doesn't expose extrusion attributes
+        }
+      }
+    });
+
+    // Add interactive floating 3D markers
     ZONES.forEach((zone) => {
-      L.circle([zone.lat, zone.lng], {
-        radius: zone.radiusMeters,
-        color: zone.color,
-        weight: 1.5,
-        opacity: 0.75,
-        fillColor: zone.color,
-        fillOpacity: 0.14,
-      })
-        .addTo(map)
-        .on('click', () => setActiveZone(zone.id));
-
-      const markerIcon = L.divIcon({
-        className: 'krw-map-pin',
-        html: `<div style="display:flex;align-items:center;gap:6px;white-space:nowrap;transform:translate(-50%,-50%);cursor:pointer;">
-          <span style="width:12px;height:12px;border-radius:9999px;background:${zone.color};box-shadow:0 0 12px ${zone.color};border:2px solid #09090b;"></span>
-          <span style="background:rgba(9,9,11,0.88);border:1px solid rgba(255,255,255,0.14);color:#f4f4f5;padding:2px 7px;border-radius:9999px;font-family:monospace;font-size:10px;font-weight:700;">${zone.label}</span>
-        </div>`,
-        iconSize: [0, 0],
+      const markerEl = document.createElement('button');
+      markerEl.type = 'button';
+      markerEl.className = 'flex items-center gap-1.5 cursor-pointer';
+      markerEl.innerHTML = `
+        <span style="width:12px;height:12px;border-radius:9999px;background:${zone.color};box-shadow:0 0 14px ${zone.color};border:2px solid #09090b;"></span>
+        <span style="background:rgba(9,9,11,0.9);border:1px solid rgba(255,255,255,0.16);color:#f4f4f5;padding:3px 9px;border-radius:9999px;font-family:monospace;font-size:10px;font-weight:700;backdrop-filter:blur(8px);">${zone.label}</span>
+      `;
+      markerEl.addEventListener('click', () => {
+        isInteractingRef.current = true;
+        setActiveZone(zone.id);
       });
 
-      L.marker([zone.lat, zone.lng], { icon: markerIcon })
-        .addTo(map)
-        .on('click', () => setActiveZone(zone.id));
+      new maplibregl.Marker({ element: markerEl })
+        .setLngLat([zone.lng, zone.lat])
+        .addTo(map);
     });
 
-    mapInstanceRef.current = map;
+    // Gentle auto-orbit flying camera until user interacts
+    let animId = 0;
+    const orbit = () => {
+      if (!isInteractingRef.current && mapRef.current) {
+        mapRef.current.rotateTo((mapRef.current.getBearing() + 0.08) % 360, { duration: 0 });
+      }
+      animId = requestAnimationFrame(orbit);
+    };
+    animId = requestAnimationFrame(orbit);
+
+    mapRef.current = map;
 
     return () => {
+      cancelAnimationFrame(animId);
       map.remove();
-      mapInstanceRef.current = null;
+      mapRef.current = null;
     };
   }, []);
 
-  // Smooth flyTo when user clicks zone tabs
+  // Fly 3D camera smoothly when selecting zones
   useEffect(() => {
-    const map = mapInstanceRef.current;
+    const map = mapRef.current;
     if (!map) return;
 
     if (activeZone === 'all') {
-      map.flyTo([-6.27, 107.33], 10, { duration: 0.9 });
+      isInteractingRef.current = false;
+      map.flyTo({
+        center: [107.31, -6.28],
+        zoom: 10.6,
+        pitch: 62,
+        bearing: -20,
+        speed: 0.9,
+      });
     } else {
       const z = ZONES.find((item) => item.id === activeZone);
       if (z) {
-        map.flyTo([z.lat, z.lng], z.zoom, { duration: 0.9 });
+        isInteractingRef.current = true;
+        map.flyTo({
+          center: [z.lng, z.lat],
+          zoom: z.zoom,
+          pitch: z.pitch,
+          bearing: z.bearing,
+          speed: 0.85,
+          curve: 1.4,
+        });
       }
     }
   }, [activeZone]);
@@ -175,13 +234,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">
-              01 // GEOGRAFI &amp; IDENTITAS
+              01 // 3D AERIAL MAP
             </p>
             <h2 className="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
               Peta Karawang<span className="text-emerald-400">.</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm text-zinc-400">
-              Data batas wilayah asli OpenStreetMap Kabupaten Karawang—klik zona untuk terbang ke titik persawahan, pusat kota, atau kawasan industri.
+              Peta 3D perspektif terbang di atas Kabupaten Karawang—pilih zona untuk menerbangkan kamera ke persawahan utara, pusat kota, atau kawasan industri.
             </p>
           </div>
 
@@ -197,7 +256,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
-              Semua Zona
+              Orbit 3D
             </button>
             <button
               type="button"
@@ -238,18 +297,18 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           </div>
         </div>
 
-        {/* Real Map + Inspector Grid */}
+        {/* 3D Map + Inspector Grid */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Real Leaflet Dark Map */}
+          {/* MapLibre 3D Perspective Map */}
           <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0e] lg:col-span-7">
             <div className="flex items-center justify-between border-b border-white/10 bg-zinc-950/90 px-4 py-2.5 font-mono text-[11px] text-zinc-400">
-              <span>OSM // KAB. KARAWANG, JAWA BARAT</span>
+              <span>MAPLIBRE 3D // PITCH 62° AERIAL VIEW</span>
               <span className="inline-flex items-center gap-1.5 text-emerald-400">
                 <span className="h-1.5 w-1.5 animate-ping rounded-full bg-emerald-400" />
-                REAL GEOJSON
+                3D FLYOVER
               </span>
             </div>
-            <div ref={mapContainerRef} className="h-[360px] w-full sm:h-[420px]" />
+            <div ref={mapContainerRef} className="h-[380px] w-full sm:h-[440px]" />
           </div>
 
           {/* Right Side: Interactive Zone Inspector + Live Telemetry */}
