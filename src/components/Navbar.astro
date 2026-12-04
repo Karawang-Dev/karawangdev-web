@@ -47,6 +47,15 @@ const memberShort = user?.id ? `#${String(user.id).padStart(3, '0')}` : null;
           Showcase
         </a>
         <a
+          href="/leaderboard"
+          class:list={[
+            'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
+            activePath === '/leaderboard' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-600 dark:text-zinc-400',
+          ]}
+        >
+          Leaderboard
+        </a>
+        <a
           href="/events"
           class:list={[
             'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
@@ -155,6 +164,15 @@ const memberShort = user?.id ? `#${String(user.id).padStart(3, '0')}` : null;
           ]}
         >
           Showcase
+        </a>
+        <a
+          href="/leaderboard"
+          class:list={[
+            'rounded-xl px-3 py-2.5 transition-colors',
+            activePath === '/leaderboard' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5',
+          ]}
+        >
+          Leaderboard
         </a>
         <a
           href="/events"

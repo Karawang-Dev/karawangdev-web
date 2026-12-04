@@ -6,7 +6,7 @@ import ReadmeKit from '../../components/ReadmeKit';
 import ProfileStudio from '../../components/ProfileStudio';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
-import { getMemberByUsername, getRankedMemberProjects } from '../../lib/db';
+import { getBuilderLeaderboard, getMemberByUsername, getRankedMemberProjects } from '../../lib/db';
 import {
   formatJoinDate,
   formatMemberCode,
@@ -29,6 +29,10 @@ if (!member) {
 }
 
 const allRankedProjects = member && db ? await getRankedMemberProjects(db, '') : [];
+const builderLeaderboard = member && db ? await getBuilderLeaderboard(db) : [];
+const builderEntry = member
+  ? builderLeaderboard.find((b) => b.username.toLowerCase() === member.username.toLowerCase()) ?? null
+  : null;
 const showcaseProjects = member
   ? allRankedProjects.filter((p) => p.author_username?.toLowerCase() === member.username.toLowerCase())
   : [];
@@ -204,6 +208,14 @@ const pageDescription = member
                   </div>
 
                   <div class="border-t border-zinc-200 pt-3 font-mono text-[11px] text-zinc-600 dark:border-white/10 dark:text-zinc-400">
+                    {builderEntry && (
+                      <div class="mb-2 flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5">
+                        <a href="/leaderboard" class="font-bold text-amber-700 hover:underline dark:text-amber-300">
+                          Builder Rank #{String(builderEntry.builder_rank).padStart(2, '0')}
+                        </a>
+                        <span class="font-bold text-zinc-900 dark:text-zinc-100">{builderEntry.score} PTS</span>
+                      </div>
+                    )}
                     <div class="flex items-center justify-between">
                       <span>Bergabung</span>
                       <span class="font-semibold text-zinc-900 dark:text-zinc-200">{joinedAt}</span>

@@ -100,3 +100,32 @@ export function formatJoinDate(raw: string | null | undefined): string {
     year: 'numeric',
   });
 }
+
+export interface BuilderScoreInput {
+  projectCount: number;
+  upvotesReceived: number;
+  upvotesGiven: number;
+  hasCompleteProfile: boolean;
+}
+
+export interface BuilderScoreBreakdown {
+  score: number;
+  projectPoints: number;
+  upvotePoints: number;
+  supportPoints: number;
+  profilePoints: number;
+}
+
+export function computeBuilderScore(input: BuilderScoreInput): BuilderScoreBreakdown {
+  const projectPoints = input.projectCount * 30;
+  const upvotePoints = input.upvotesReceived * 10;
+  const supportPoints = input.upvotesGiven * 3;
+  const profilePoints = input.hasCompleteProfile ? 5 : 0;
+  return {
+    score: projectPoints + upvotePoints + supportPoints + profilePoints,
+    projectPoints,
+    upvotePoints,
+    supportPoints,
+    profilePoints,
+  };
+}

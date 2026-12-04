@@ -1,0 +1,80 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import LeaderboardBoard from '../components/LeaderboardBoard';
+import { getSessionUser } from '../lib/auth';
+import { getBuilderLeaderboard } from '../lib/db';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const entries = db ? await getBuilderLeaderboard(db) : [];
+---
+
+<BaseLayout
+  title="Leaderboard Developer — KarawangDev"
+  description="Peringkat keaktifan developer, kontributor open-source, dan builders lokal di komunitas KarawangDev."
+>
+  <Navbar user={user} activePath="/leaderboard" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      <div class="border-b border-zinc-200 pb-8 dark:border-white/10">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+              ARENA // ACTIVE BUILDERS
+            </p>
+            <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+              <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
+                <span class="mask-inner">Leaderboard</span>
+              </span>
+            </h1>
+            <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+              Apresiasi untuk developer Karawang paling aktif yang konsisten mengirim karya, melengkapi profil, dan mendukung project anggota lainnya.
+            </p>
+          </div>
+
+          <a
+            href="/showcase"
+            data-reveal
+            style="--reveal-delay: 240ms"
+            class="inline-flex shrink-0 items-center rounded-full border border-zinc-300 bg-white px-4 py-2 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+          >
+            Lihat Rank Project Showcase →
+          </a>
+        </div>
+
+        <!-- Activity Score Formula Legend -->
+        <div data-reveal style="--reveal-delay: 260ms" class="mt-6 flex flex-wrap gap-2 font-mono text-[11px]">
+          <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-emerald-700 dark:text-emerald-300">
+            +30 PTS / Showcase Project
+          </span>
+          <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-700 dark:text-amber-300">
+            +10 PTS / Upvote Diterima
+          </span>
+          <span class="rounded-full border border-zinc-300 bg-white px-3 py-1 text-zinc-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300">
+            +5 PTS / Profil Lengkap
+          </span>
+          <span class="rounded-full border border-zinc-300 bg-white px-3 py-1 text-zinc-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300">
+            +3 PTS / Support Upvote Karya
+          </span>
+        </div>
+      </div>
+
+      <div class="mt-10">
+        <LeaderboardBoard client:only="react" entries={entries} currentUsername={user?.username} />
+      </div>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

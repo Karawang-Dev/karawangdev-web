@@ -1,3 +1,5 @@
+import { computeBuilderScore } from './member';
+
 export interface EventItem {
   id: number;
   title: string;
@@ -26,6 +28,23 @@ export interface RankedProjectItem extends ProjectItem {
   upvotes: number;
   has_voted: boolean;
   rank: number;
+}
+
+export interface BuilderLeaderboardEntry {
+  id: number;
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  zone: string | null;
+  role: string | null;
+  skills: string | null;
+  created_at: string;
+  project_count: number;
+  upvotes_received: number;
+  upvotes_given: number;
+  score: number;
+  builder_rank: number;
 }
 
 export interface CreateMemberProjectInput {
@@ -290,4 +309,102 @@ export async function toggleProjectUpvote(
     .run();
 
   return { voted: true, found: true };
+}
+
+export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLeaderboardEntry[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `WITH
+           proj_counts AS (
+             SELECT LOWER(author_username) AS uname, COUNT(*) AS project_count
+             FROM projects
+             WHERE is_active = 1 AND category = 'member' AND author_username IS NOT NULL
+             GROUP BY LOWER(author_username)
+           ),
+           recv_votes AS (
+             SELECT LOWER(p.author_username) AS uname, COUNT(u.id) AS upvotes_received
+             FROM projects p
+             JOIN project_upvotes u ON u.project_id = p.id
+             WHERE p.is_active = 1 AND p.category = 'member' AND p.author_username IS NOT NULL
+             GROUP BY LOWER(p.author_username)
+           ),
+           given_votes AS (
+             SELECT LOWER(member_username) AS uname, COUNT(*) AS upvotes_given
+             FROM project_upvotes
+             WHERE member_username IS NOT NULL
+             GROUP BY LOWER(member_username)
+           )
+         SELECT
+           m.id, m.username, m.name, m.avatar_url, m.bio,
+           m.zone, m.role, m.skills, m.created_at,
+           COALESCE(pc.project_count, 0) AS project_count,
+           COALESCE(rv.upvotes_received, 0) AS upvotes_received,
+           COALESCE(gv.upvotes_given, 0) AS upvotes_given
+         FROM members m
+         LEFT JOIN proj_counts pc ON pc.uname = LOWER(m.username)
+         LEFT JOIN recv_votes rv ON rv.uname = LOWER(m.username)
+         LEFT JOIN given_votes gv ON gv.uname = LOWER(m.username)`
+      )
+      .all<{
+        id: number;
+        username: string;
+        name: string | null;
+        avatar_url: string | null;
+        bio: string | null;
+        zone: string | null;
+        role: string | null;
+        skills: string | null;
+        created_at: string;
+        project_count: number;
+        upvotes_received: number;
+        upvotes_given: number;
+      }>();
+
+    const scored = (results ?? []).map((row) => {
+      const projectCount = Number(row.project_count ?? 0);
+      const upvotesReceived = Number(row.upvotes_received ?? 0);
+      const upvotesGiven = Number(row.upvotes_given ?? 0);
+      const hasCompleteProfile = Boolean(
+        row.role?.trim() && row.zone?.trim() && row.skills?.trim() && row.bio?.trim()
+      );
+      const breakdown = computeBuilderScore({
+        projectCount,
+        upvotesReceived,
+        upvotesGiven,
+        hasCompleteProfile,
+      });
+      return {
+        id: row.id,
+        username: row.username,
+        name: row.name,
+        avatar_url: row.avatar_url,
+        bio: row.bio,
+        zone: row.zone,
+        role: row.role,
+        skills: row.skills,
+        created_at: row.created_at,
+        project_count: projectCount,
+        upvotes_received: upvotesReceived,
+        upvotes_given: upvotesGiven,
+        score: breakdown.score,
+        builder_rank: 0,
+      };
+    });
+
+    scored.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.upvotes_received - a.upvotes_received ||
+        b.project_count - a.project_count ||
+        a.id - b.id
+    );
+
+    return scored.map((entry, idx) => ({
+      ...entry,
+      builder_rank: idx + 1,
+    }));
+  } catch {
+    return [];
+  }
 }

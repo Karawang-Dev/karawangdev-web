@@ -148,7 +148,15 @@ const memberProjects = db ? await getRankedMemberProjects(db, voterKey) : [];
               Vote karya developer lokal dan lihat peringkat repo bergerak secara realtime.
             </p>
           </div>
-          <p class="font-mono text-xs text-zinc-500">{memberProjects.length} project</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <a
+              href="/leaderboard"
+              class="font-mono text-xs uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+            >
+              Leaderboard Active Builders →
+            </a>
+            <span class="font-mono text-xs text-zinc-500">· {memberProjects.length} project</span>
+          </div>
         </div>
 
         <MemberShowcaseBoard client:only="react" initialProjects={memberProjects} />
