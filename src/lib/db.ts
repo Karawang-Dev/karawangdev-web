@@ -476,3 +476,322 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
     return [];
   }
 }
+
+export interface PartnerApplicationItem {
+  id: number;
+  organization_name: string;
+  contact_name: string;
+  contact_handle: string;
+  website_url: string | null;
+  category: string;
+  notes: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AdminMemberRow {
+  id: number;
+  github_id: number;
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+  role: string | null;
+  zone: string | null;
+  is_admin: number;
+  created_at: string;
+  project_count: number;
+}
+
+export interface AdminDashboardData {
+  applications: PartnerApplicationItem[];
+  partners: CommunityPartner[];
+  events: EventItem[];
+  projects: ProjectItem[];
+  members: AdminMemberRow[];
+}
+
+export interface AdminPartnerInput {
+  id?: number;
+  name: string;
+  logoUrl: string | null;
+  websiteUrl: string | null;
+  category: string;
+  description: string | null;
+  isActive: number;
+}
+
+export interface AdminEventInput {
+  id?: number;
+  title: string;
+  description: string;
+  eventDate: string;
+  location: string;
+  registrationUrl: string | null;
+  status: 'upcoming' | 'past';
+  partnerId: number | null;
+}
+
+function slugifyText(value: string, fallback: string): string {
+  const cleaned = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || fallback;
+}
+
+export async function isMemberAdmin(db: D1Database, memberId: number): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare('SELECT is_admin FROM members WHERE id = ? LIMIT 1')
+      .bind(memberId)
+      .first<{ is_admin: number }>();
+    return Number(row?.is_admin ?? 0) === 1;
+  } catch {
+    return false;
+  }
+}
+
+export async function getAdminDashboardData(db: D1Database): Promise<AdminDashboardData> {
+  const [applicationsRes, partnersRes, events, projectsRes, membersRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, organization_name, contact_name, contact_handle, website_url, category, notes, status, created_at
+         FROM partner_applications
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC`
+      )
+      .all<PartnerApplicationItem>()
+      .catch(() => ({ results: [] as PartnerApplicationItem[] })),
+    db
+      .prepare(
+        `SELECT id, name, slug, logo_url, website_url, category, description, is_active
+         FROM community_partners
+         ORDER BY is_active DESC, id ASC`
+      )
+      .all<CommunityPartner>()
+      .catch(() => ({ results: [] as CommunityPartner[] })),
+    getEvents(db),
+    db
+      .prepare(
+        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
+         FROM projects
+         ORDER BY is_active DESC, id DESC`
+      )
+      .all<ProjectItem>()
+      .catch(() => ({ results: [] as ProjectItem[] })),
+    db
+      .prepare(
+        `SELECT
+           m.id, m.github_id, m.username, m.name, m.avatar_url, m.role, m.zone,
+           COALESCE(m.is_admin, 0) AS is_admin, m.created_at,
+           COUNT(p.id) AS project_count
+         FROM members m
+         LEFT JOIN projects p ON LOWER(p.author_username) = LOWER(m.username) AND p.is_active = 1
+         GROUP BY m.id
+         ORDER BY COALESCE(m.is_admin, 0) DESC, m.id ASC`
+      )
+      .all<AdminMemberRow>()
+      .catch(() => ({ results: [] as AdminMemberRow[] })),
+  ]);
+
+  return {
+    applications: applicationsRes.results ?? [],
+    partners: partnersRes.results ?? [],
+    events,
+    projects: projectsRes.results ?? [],
+    members: membersRes.results ?? [],
+  };
+}
+
+export async function reviewPartnerApplication(
+  db: D1Database,
+  applicationId: number,
+  action: 'approve' | 'reject' | 'delete'
+): Promise<boolean> {
+  const existing = await db
+    .prepare(
+      `SELECT id, organization_name, website_url, category, notes, status
+       FROM partner_applications
+       WHERE id = ?
+       LIMIT 1`
+    )
+    .bind(applicationId)
+    .first<PartnerApplicationItem>();
+
+  if (!existing) return false;
+
+  if (action === 'delete') {
+    await db.prepare('DELETE FROM partner_applications WHERE id = ?').bind(applicationId).run();
+    return true;
+  }
+
+  if (action === 'reject') {
+    await db
+      .prepare(`UPDATE partner_applications SET status = 'rejected' WHERE id = ?`)
+      .bind(applicationId)
+      .run();
+    return true;
+  }
+
+  const slug = slugifyText(existing.organization_name, `partner-${existing.id}`);
+  await db
+    .prepare(
+      `INSERT INTO community_partners (name, slug, website_url, category, description, is_active)
+       VALUES (?, ?, ?, ?, ?, 1)
+       ON CONFLICT(slug) DO UPDATE SET
+         website_url = COALESCE(excluded.website_url, community_partners.website_url),
+         category = excluded.category,
+         description = COALESCE(NULLIF(community_partners.description, ''), excluded.description),
+         is_active = 1`
+    )
+    .bind(
+      existing.organization_name,
+      slug,
+      existing.website_url,
+      existing.category || 'community',
+      existing.notes
+    )
+    .run();
+
+  await db
+    .prepare(`UPDATE partner_applications SET status = 'approved' WHERE id = ?`)
+    .bind(applicationId)
+    .run();
+
+  return true;
+}
+
+export async function saveAdminPartner(db: D1Database, input: AdminPartnerInput): Promise<void> {
+  if (input.id) {
+    await db
+      .prepare(
+        `UPDATE community_partners
+         SET name = ?, logo_url = ?, website_url = ?, category = ?, description = ?, is_active = ?
+         WHERE id = ?`
+      )
+      .bind(
+        input.name,
+        input.logoUrl,
+        input.websiteUrl,
+        input.category,
+        input.description,
+        input.isActive,
+        input.id
+      )
+      .run();
+    return;
+  }
+
+  const baseSlug = slugifyText(input.name, 'partner');
+  const existing = await db
+    .prepare('SELECT id FROM community_partners WHERE slug = ? LIMIT 1')
+    .bind(baseSlug)
+    .first<{ id: number }>();
+  const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+
+  await db
+    .prepare(
+      `INSERT INTO community_partners (name, slug, logo_url, website_url, category, description, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      input.name,
+      slug,
+      input.logoUrl,
+      input.websiteUrl,
+      input.category,
+      input.description,
+      input.isActive
+    )
+    .run();
+}
+
+export async function deleteAdminPartner(db: D1Database, partnerId: number): Promise<void> {
+  await db.prepare('UPDATE events SET partner_id = NULL WHERE partner_id = ?').bind(partnerId).run();
+  await db.prepare('DELETE FROM community_partners WHERE id = ?').bind(partnerId).run();
+}
+
+export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Promise<void> {
+  if (input.id) {
+    await db
+      .prepare(
+        `UPDATE events
+         SET title = ?, description = ?, event_date = ?, location = ?, registration_url = ?, status = ?, partner_id = ?
+         WHERE id = ?`
+      )
+      .bind(
+        input.title,
+        input.description,
+        input.eventDate,
+        input.location,
+        input.registrationUrl,
+        input.status,
+        input.partnerId,
+        input.id
+      )
+      .run();
+    return;
+  }
+
+  const baseSlug = slugifyText(input.title, 'event');
+  const existing = await db
+    .prepare('SELECT id FROM events WHERE slug = ? LIMIT 1')
+    .bind(baseSlug)
+    .first<{ id: number }>();
+  const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+
+  await db
+    .prepare(
+      `INSERT INTO events (title, slug, description, event_date, location, registration_url, status, partner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      input.title,
+      slug,
+      input.description,
+      input.eventDate,
+      input.location,
+      input.registrationUrl,
+      input.status,
+      input.partnerId
+    )
+    .run();
+}
+
+export async function deleteAdminEvent(db: D1Database, eventId: number): Promise<void> {
+  await db.prepare('DELETE FROM events WHERE id = ?').bind(eventId).run();
+}
+
+export async function updateAdminProject(
+  db: D1Database,
+  projectId: number,
+  patch: { is_active?: number; category?: 'official' | 'member' }
+): Promise<void> {
+  if (typeof patch.is_active === 'number') {
+    await db
+      .prepare('UPDATE projects SET is_active = ? WHERE id = ?')
+      .bind(patch.is_active ? 1 : 0, projectId)
+      .run();
+  }
+  if (patch.category === 'official' || patch.category === 'member') {
+    await db
+      .prepare('UPDATE projects SET category = ? WHERE id = ?')
+      .bind(patch.category, projectId)
+      .run();
+  }
+}
+
+export async function deleteAdminProject(db: D1Database, projectId: number): Promise<void> {
+  await db.prepare('DELETE FROM project_upvotes WHERE project_id = ?').bind(projectId).run();
+  await db.prepare('DELETE FROM projects WHERE id = ?').bind(projectId).run();
+}
+
+export async function setMemberAdminRole(
+  db: D1Database,
+  memberId: number,
+  isAdmin: boolean
+): Promise<void> {
+  await db
+    .prepare(`UPDATE members SET is_admin = ?, updated_at = datetime('now') WHERE id = ?`)
+    .bind(isAdmin ? 1 : 0, memberId)
+    .run();
+}
