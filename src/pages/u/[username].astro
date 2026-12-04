@@ -66,11 +66,40 @@ const pageTitle = member
   ? `${member.name || '@' + member.username} (${memberCode}) — KarawangDev`
   : 'Member Tidak Ditemukan — KarawangDev';
 const pageDescription = member
-  ? `${tier?.label || 'MEMBER'} · ${builderEntry ? `Builder Rank #${String(builderEntry.builder_rank).padStart(2, '0')} (${builderEntry.score} PTS) · ` : ''}${member.role || 'Developer'} di ${member.zone || 'Karawang'}.${member.bio ? ' ' + member.bio : ''}`
+  ? `${tier?.label || 'MEMBER'} · ${builderEntry ? `Builder Rank #${String(builderEntry.builder_rank).padStart(2, '0')} (${builderEntry.score} PTS) · ` : ''}${member.role || 'Developer'} di ${member.zone || 'Karawang'}. Lihat portofolio open-source & Developer Pass resmi di KarawangDev.${member.bio ? ' ' + member.bio : ''}`.slice(0, 160)
   : 'Halaman profil anggota komunitas developer KarawangDev.';
+
+const profileSchema = member
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      mainEntity: {
+        '@type': 'Person',
+        name: member.name || member.username,
+        alternateName: `@${member.username}`,
+        identifier: memberCode,
+        jobTitle: member.role || 'Developer',
+        description: member.bio || pageDescription,
+        image: member.avatar_url || `https://github.com/${member.username}.png`,
+        url: `https://karawangdev.my.id/u/${encodeURIComponent(member.username)}`,
+        sameAs: [`https://github.com/${member.username}`, ...(member.website_url ? [member.website_url] : [])],
+        memberOf: {
+          '@type': 'Organization',
+          name: 'KarawangDev',
+          url: 'https://karawangdev.my.id',
+        },
+      },
+    }
+  : undefined;
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription} type="profile">
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  type="profile"
+  noindex={!member}
+  structuredData={profileSchema}
+>
   <Navbar user={viewer} activePath="/profile" />
 
   <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">

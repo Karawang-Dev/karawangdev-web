@@ -24,7 +24,10 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming' && Number(e.
 const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length;
 ---
 
-<BaseLayout>
+<BaseLayout
+  title="KarawangDev — Komunitas Developer & Open-Source Karawang"
+  description="Wadah kolaborasi developer di Karawang. Eksplorasi showcase open-source, leaderboard kontributor, profil member, dan agenda meetup lokal."
+>
   <Navbar user={user} activePath="/" />
 
   <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">

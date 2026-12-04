@@ -128,6 +128,7 @@ const KIND_STYLES: Record<
 
     <!-- Connected Git-Log Style Timeline -->
     <div class:list={['relative', showHeader ? 'lg:col-span-8' : 'mx-auto max-w-4xl']}>
+      {!showHeader && <h2 class="sr-only">Linimasa Sejarah KarawangDev</h2>}
       <div
         aria-hidden="true"
         class="absolute bottom-6 left-3 top-6 w-px bg-gradient-to-b from-zinc-300 via-amber-500/40 to-emerald-500/60 dark:from-white/15 dark:via-amber-400/35 dark:to-emerald-400/50 sm:left-4"

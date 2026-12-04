@@ -15,11 +15,29 @@ const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const voterKey = resolveVoterKey(Astro.cookies, user, { createIfMissing: false });
 const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getRankedMemberProjects(db, voterKey) : [];
+
+const showcaseSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Showcase Karya & Lab Open-Source KarawangDev',
+  url: 'https://karawangdev.my.id/showcase',
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: officialProjects.length + memberProjects.length,
+    itemListElement: [...officialProjects, ...memberProjects].slice(0, 20).map((p, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: p.name,
+      url: p.repo_url,
+    })),
+  },
+};
 ---
 
 <BaseLayout
-  title="Showcase Karya & Lab — KarawangDev"
-  description="Eksplorasi project open-source resmi KarawangDev, vote karya developer lokal, dan pantau peringkat repo secara realtime."
+  title="Showcase Karya & Lab Open-Source — KarawangDev"
+  description="Eksplorasi proyek open-source resmi KarawangDev dan karya developer Karawang. Dukung repo favoritmu dengan upvote dan pantau peringkat realtime."
+  structuredData={showcaseSchema}
 >
   <Navbar user={user} activePath="/showcase" />
 
@@ -162,7 +180,7 @@ const memberProjects = db ? await getRankedMemberProjects(db, voterKey) : [];
           </div>
         </div>
 
-        <MemberShowcaseBoard client:only="react" initialProjects={memberProjects} />
+        <MemberShowcaseBoard client:load initialProjects={memberProjects} />
       </section>
     </div>
   </main>

@@ -38,8 +38,8 @@ const realEventSchemas = events
 ---
 
 <BaseLayout
-  title="Events & Partner Agenda — KarawangDev"
-  description="Jadwal meetup resmi KarawangDev dan kolaborasi event dari Community Partner teknologi di Karawang."
+  title="Events & Agenda Meetup Partner — KarawangDev"
+  description="Jadwal meetup developer, live coding, dan kolaborasi event Community Partner di Karawang. Simpan agenda ke kalender atau ajukan kolaborasi acara."
   structuredData={realEventSchemas}
 >
   <Navbar user={user} activePath="/events" />
@@ -58,7 +58,7 @@ const realEventSchemas = events
         Jadwal diskusi teknis, live coding, dan kolaborasi event bersama Community Partner di Karawang.
       </p>
 
-      <EventsFeed client:only="react" events={events} />
+      <EventsFeed client:load events={events} />
 
       <CommunityPartners partners={partners} compact />
     </div>

@@ -11,11 +11,29 @@ const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const entries = db ? await getBuilderLeaderboard(db) : [];
+
+const leaderboardSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Leaderboard Developer Aktif KarawangDev',
+  url: 'https://karawangdev.my.id/leaderboard',
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: entries.length,
+    itemListElement: entries.slice(0, 25).map((e) => ({
+      '@type': 'ListItem',
+      position: e.builder_rank,
+      name: `${e.name || e.username} (@${e.username})`,
+      url: `https://karawangdev.my.id/u/${encodeURIComponent(e.username)}`,
+    })),
+  },
+};
 ---
 
 <BaseLayout
-  title="Leaderboard Developer — KarawangDev"
-  description="Peringkat keaktifan developer, kontributor open-source, dan builders lokal di komunitas KarawangDev."
+  title="Leaderboard Developer Aktif — KarawangDev"
+  description="Peringkat kontribusi developer lokal Karawang berdasarkan showcase open-source, upvote komunitas, dan kelengkapan profil Developer Pass."
+  structuredData={leaderboardSchema}
 >
   <Navbar user={user} activePath="/leaderboard" />
 
@@ -71,7 +89,7 @@ const entries = db ? await getBuilderLeaderboard(db) : [];
       </div>
 
       <div class="mt-10">
-        <LeaderboardBoard client:only="react" entries={entries} currentUsername={user?.username} />
+        <LeaderboardBoard client:load entries={entries} currentUsername={user?.username} />
       </div>
     </div>
   </main>
