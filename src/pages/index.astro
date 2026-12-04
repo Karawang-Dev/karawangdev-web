@@ -99,31 +99,73 @@ function formatDate(isoDate: string): string {
   </header>
 
   <main class="relative overflow-hidden">
-    <!-- Architectural Grid & Ambient Glow -->
-    <div
-      class="pointer-events-none absolute inset-0 -z-10"
-      style="background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 48px 48px;"
-    ></div>
-    <div
-      class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
-      style="background: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 70%);"
-    ></div>
+    <!-- Topografi Sawah + Circuit Board Pattern (Flat, No Gradients) -->
+    <svg
+      class="pointer-events-none absolute inset-0 -z-10 h-full w-full"
+      aria-hidden="true"
+    >
+      <defs>
+        <pattern
+          id="karawang-circuit-paddy"
+          width="160"
+          height="160"
+          patternUnits="userSpaceOnUse"
+        >
+          <!-- Petak Sawah Geometris (Terrace Contour) -->
+          <path
+            d="M0 40 H60 L80 20 H160 M0 120 H90 L110 100 H160"
+            fill="none"
+            stroke="#10b981"
+            stroke-width="1"
+            stroke-opacity="0.08"
+          />
+          <path
+            d="M40 0 V50 L20 70 V160 M120 0 V80 L140 100 V160"
+            fill="none"
+            stroke="#10b981"
+            stroke-width="1"
+            stroke-opacity="0.06"
+          />
+          <!-- Jalur PCB / Circuit Board -->
+          <path
+            d="M20 40 L20 100 L50 130 H100"
+            fill="none"
+            stroke="#22c55e"
+            stroke-width="1.25"
+            stroke-opacity="0.14"
+          />
+          <path
+            d="M140 20 V60 L110 90 H70"
+            fill="none"
+            stroke="#10b981"
+            stroke-width="1.25"
+            stroke-opacity="0.12"
+          />
+          <!-- Node / Solder Pads -->
+          <circle cx="20" cy="40" r="2.5" fill="#10b981" fill-opacity="0.22" />
+          <circle cx="100" cy="130" r="2.5" fill="#10b981" fill-opacity="0.22" />
+          <circle cx="140" cy="20" r="2.5" fill="#22c55e" fill-opacity="0.2" />
+          <circle cx="70" cy="90" r="2.5" fill="#10b981" fill-opacity="0.18" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#karawang-circuit-paddy)" />
+    </svg>
 
     <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
       <!-- Hero Section -->
       <section class="py-16 md:py-24 border-b border-zinc-800/80">
         <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
           <div class="lg:col-span-7">
-            <div class="mb-6 inline-flex items-center gap-2.5 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-1 font-mono text-[11px] tracking-wide text-emerald-400">
+            <div class="mb-6 inline-flex items-center gap-2.5 rounded-full border border-emerald-500/30 bg-zinc-950 px-3.5 py-1 font-mono text-[11px] tracking-wide text-emerald-400">
               <span class="relative flex h-2 w-2">
                 <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
                 <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
               </span>
-              00 // KARAWANG_DEV_NETWORK • LIVE
+              -6.30°S 107.30°E // KARAWANG_DEV
             </div>
             <h1 class="text-4xl font-bold tracking-tighter text-zinc-50 sm:text-6xl lg:text-[4rem] lg:leading-[1.05]">
               Kode Lokal.<br />
-              <span class="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">
+              <span class="text-emerald-400">
                 Dampak Global.
               </span>
             </h1>
