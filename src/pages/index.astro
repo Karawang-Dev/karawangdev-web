@@ -317,6 +317,17 @@ function formatDate(isoDate: string): string {
             </h3>
             <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div class="md:col-span-2">
+                <label for="github-repo-picker" class="block text-xs font-medium text-zinc-400">
+                  Pilih dari Repository GitHub (@{user.username})
+                </label>
+                <select
+                  id="github-repo-picker"
+                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="">Memuat daftar repository Anda...</option>
+                </select>
+              </div>
+              <div class="md:col-span-2">
                 <label for="project-repo" class="block text-xs font-medium text-zinc-400">
                   URL Repository (GitHub / GitLab)
                 </label>
@@ -491,12 +502,63 @@ function formatDate(isoDate: string): string {
   </footer>
 
   <script>
+    const repoPicker = document.getElementById('github-repo-picker') as HTMLSelectElement | null;
     const repoInput = document.getElementById('project-repo') as HTMLInputElement | null;
     const nameInput = document.getElementById('project-name') as HTMLInputElement | null;
     const descInput = document.getElementById('project-desc') as HTMLInputElement | null;
     const techInput = document.getElementById('project-tech') as HTMLInputElement | null;
     const fetchBtn = document.getElementById('fetch-repo-btn') as HTMLButtonElement | null;
     const statusEl = document.getElementById('repo-fetch-status');
+
+    interface RepoItem {
+      name: string;
+      description: string;
+      repo_url: string;
+      tech_stack: string;
+      stars: number;
+    }
+
+    let myRepos: RepoItem[] = [];
+
+    async function loadMyRepos() {
+      if (!repoPicker) return;
+      try {
+        const res = await fetch('/api/projects/my-repos');
+        if (!res.ok) {
+          repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo (gunakan URL manual di bawah)</option>';
+          return;
+        }
+        const data = (await res.json()) as { repos?: RepoItem[] };
+        myRepos = data.repos || [];
+        if (myRepos.length === 0) {
+          repoPicker.innerHTML = '<option value="">Tidak ada repo publik ditemukan</option>';
+          return;
+        }
+        repoPicker.innerHTML =
+          '<option value="">-- Pilih repository Anda --</option>' +
+          myRepos
+            .map((r, i) => `<option value="${i}">${r.name}${r.stars > 0 ? ` (★ ${r.stars})` : ''}</option>`)
+            .join('');
+      } catch {
+        repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo</option>';
+      }
+    }
+
+    repoPicker?.addEventListener('change', () => {
+      const idx = repoPicker.value;
+      if (idx === '') return;
+      const repo = myRepos[Number(idx)];
+      if (!repo) return;
+      if (repoInput) repoInput.value = repo.repo_url;
+      if (nameInput) nameInput.value = repo.name;
+      if (descInput) descInput.value = repo.description;
+      if (techInput) techInput.value = repo.tech_stack;
+      setStatus(`Terpilih: ${repo.name}. Silakan periksa kembali sebelum dipublikasikan.`);
+    });
+
+    if (repoPicker) {
+      loadMyRepos();
+    }
 
     function setStatus(message: string, isError = false) {
       if (!statusEl) return;
