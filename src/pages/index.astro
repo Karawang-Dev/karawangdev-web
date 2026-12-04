@@ -22,9 +22,9 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
   <Navbar user={user} activePath="/" />
 
   <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
-    <!-- 1. Full-Viewport Experimental Hero with Interactive Aurora Mesh Canvas -->
+    <!-- 1. Full-Viewport Experimental Hero with Interactive Topographic Contours Shader -->
     <section class="relative flex min-h-[100dvh] flex-col justify-between px-4 pt-28 pb-10 sm:px-8 sm:pb-12">
-      <canvas id="exp-aurora-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+      <canvas id="hero-topo-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
 
       <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
         <div
@@ -170,30 +170,34 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
   <Footer />
 
   <script>
-    // 1. Real WebGL GLSL Fragment Shader (Domain-Warped Emerald Plasma)
-    const canvas = document.getElementById('exp-aurora-canvas') as HTMLCanvasElement | null;
+    // 1. WebGL GLSL Interactive Topographic Contours Shader
+    const canvas = document.getElementById('hero-topo-canvas') as HTMLCanvasElement | null;
     if (canvas) {
-      const gl = canvas.getContext('webgl');
-      if (gl) {
+      const heroSection = canvas.parentElement;
+      const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+      if (gl && heroSection) {
         const vsSource = `
           attribute vec2 a_pos;
           void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
         `;
         const fsSource = `
-          precision mediump float;
+          precision highp float;
           uniform vec2 u_res;
           uniform float u_time;
           uniform vec2 u_mouse;
+          uniform float u_mouseActive;
+          uniform float u_dpr;
           uniform float u_isDark;
 
           float hash(vec2 p) {
             return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
           }
 
+          // C2 quintic value noise so gradient-normalized contours stay silky smooth without grid kinks
           float noise(vec2 p) {
             vec2 i = floor(p);
             vec2 f = fract(p);
-            vec2 u = f * f * (3.0 - 2.0 * f);
+            vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
             return mix(
               mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
@@ -201,33 +205,72 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             );
           }
 
-          float fbm(vec2 p) {
-            float v = 0.0;
-            float a = 0.5;
-            for (int i = 0; i < 4; i++) {
-              v += a * noise(p);
-              p *= 2.0;
-              a *= 0.5;
-            }
-            return v;
+          float elevation(vec2 p, vec2 mPos, float mActive, float t) {
+            vec2 q = p * 1.45 + vec2(t * 0.032, -t * 0.022);
+            float n1 = noise(q);
+            float n2 = noise(q * 2.05 + vec2(4.2 - t * 0.02, 1.7 + t * 0.015));
+            float n3 = noise(q * 4.1 + vec2(-2.1, 6.4));
+            float h = n1 * 0.62 + n2 * 0.28 + n3 * 0.10;
+
+            float d = length(p - mPos);
+            h += mActive * 0.20 * exp(-d * d * 5.5);
+            return h;
           }
 
           void main() {
+            float minDim = min(u_res.x, u_res.y);
             vec2 uv = gl_FragCoord.xy / u_res.xy;
-            vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / min(u_res.x, u_res.y);
-            p += (u_mouse - 0.5) * 0.35;
+            vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / minDim;
+            vec2 mPos = (u_mouse * u_res.xy - 0.5 * u_res.xy) / minDim;
 
-            float q = fbm(p * 2.2 + vec2(u_time * 0.12, -u_time * 0.08));
-            float r = fbm(p * 2.5 + q + vec2(1.7, 9.2) + u_time * 0.15);
-            float f = fbm(p * 2.0 + r);
+            float eps = 0.0025;
+            float h0 = elevation(p, mPos, u_mouseActive, u_time);
+            float hx = elevation(p + vec2(eps, 0.0), mPos, u_mouseActive, u_time);
+            float hy = elevation(p + vec2(0.0, eps), mPos, u_mouseActive, u_time);
+            float gradLen = max(length(vec2(hx - h0, hy - h0) / eps), 0.0005);
 
-            vec3 darkCol = mix(vec3(0.02, 0.02, 0.03), vec3(0.04, 0.32, 0.22), clamp(f * f * 1.8, 0.0, 1.0));
-            darkCol = mix(darkCol, vec3(0.06, 0.72, 0.50), clamp(length(q) * 0.55, 0.0, 1.0) * 0.45);
-            darkCol *= 1.0 - smoothstep(0.2, 1.1, length(uv - 0.5));
+            // Minor elevation contours (15 bands) & major index contours (every 4th band)
+            float levelsMinor = 15.0;
+            float levelsMajor = levelsMinor / 4.0;
 
-            vec3 lightCol = mix(vec3(0.96, 0.97, 0.96), vec3(0.76, 0.94, 0.85), clamp(f * f * 1.6, 0.0, 1.0));
-            lightCol = mix(lightCol, vec3(0.45, 0.88, 0.70), clamp(length(q) * 0.45, 0.0, 1.0) * 0.35);
-            lightCol = mix(lightCol, vec3(0.96, 0.96, 0.95), smoothstep(0.3, 1.05, length(uv - 0.5)) * 0.65);
+            float pxMinor = (abs(fract(h0 * levelsMinor - 0.5) - 0.5) / (gradLen * levelsMinor)) * minDim;
+            float pxMajor = (abs(fract(h0 * levelsMajor - 0.5) - 0.5) / (gradLen * levelsMajor)) * minDim;
+
+            float minorLine = 1.0 - smoothstep(0.35 * u_dpr, 1.25 * u_dpr, pxMinor);
+            float majorLine = 1.0 - smoothstep(0.55 * u_dpr, 1.55 * u_dpr, pxMajor);
+
+            // Faint cartographic coordinate cross-ticks every 72 CSS px
+            float gridStep = 72.0 * u_dpr;
+            vec2 g = abs(fract(gl_FragCoord.xy / gridStep - 0.5) - 0.5) * gridStep;
+            float tick = (1.0 - smoothstep(0.5 * u_dpr, 1.2 * u_dpr, min(g.x, g.y))) *
+                         (1.0 - smoothstep(3.5 * u_dpr, 6.0 * u_dpr, max(g.x, g.y)));
+
+            float cursorDist = length(p - mPos);
+            float cursorGlow = u_mouseActive * exp(-cursorDist * cursorDist * 4.8);
+
+            // Vignette toward outer edges & keep center-left hero copy effortlessly readable
+            float edgeFade = 1.0 - smoothstep(0.35, 1.05, length(uv - vec2(0.52, 0.50)));
+            float bottomFade = smoothstep(0.0, 0.14, uv.y);
+            float mask = clamp(edgeFade * bottomFade, 0.12, 1.0);
+
+            // Dark mode: deep obsidian canvas with crisp emerald telemetry contours
+            vec3 darkBg = vec3(0.0196, 0.0196, 0.0275); // #050507
+            vec3 darkMinorCol = vec3(0.06, 0.42, 0.29);
+            vec3 darkMajorCol = mix(vec3(0.09, 0.68, 0.47), vec3(0.35, 0.96, 0.74), cursorGlow);
+            vec3 darkCol = darkBg;
+            darkCol += darkMinorCol * minorLine * 0.30 * mask;
+            darkCol = mix(darkCol, darkMajorCol, majorLine * (0.42 + cursorGlow * 0.36) * mask);
+            darkCol += vec3(0.14, 0.72, 0.52) * tick * (0.14 + cursorGlow * 0.18) * mask;
+            darkCol += vec3(0.03, 0.26, 0.18) * cursorGlow * 0.18;
+
+            // Light mode: warm mineral off-white paper with crisp drafting-ink green/slate contours
+            vec3 lightBg = vec3(0.9608, 0.9647, 0.9569); // #f5f6f4
+            vec3 lightMinorCol = vec3(0.07, 0.44, 0.30);
+            vec3 lightMajorCol = mix(vec3(0.03, 0.34, 0.22), vec3(0.01, 0.52, 0.36), cursorGlow);
+            vec3 lightCol = lightBg;
+            lightCol = mix(lightCol, lightMinorCol, minorLine * 0.20 * mask);
+            lightCol = mix(lightCol, lightMajorCol, majorLine * (0.36 + cursorGlow * 0.28) * mask);
+            lightCol = mix(lightCol, vec3(0.18, 0.36, 0.28), tick * (0.16 + cursorGlow * 0.16) * mask);
 
             vec3 col = mix(lightCol, darkCol, u_isDark);
             gl_FragColor = vec4(col, 1.0);
@@ -235,56 +278,127 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
         `;
 
         const compile = (type: number, src: string) => {
-          const s = gl.createShader(type)!;
+          const s = gl.createShader(type);
+          if (!s) return null;
           gl.shaderSource(s, src);
           gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+            gl.deleteShader(s);
+            return null;
+          }
           return s;
         };
 
-        const prog = gl.createProgram()!;
-        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
-        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
-        gl.linkProgram(prog);
-        gl.useProgram(prog);
+        const vs = compile(gl.VERTEX_SHADER, vsSource);
+        const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+        const prog = vs && fs ? gl.createProgram() : null;
+        if (vs && fs && prog) {
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          gl.useProgram(prog);
 
-        const buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-        const loc = gl.getAttribLocation(prog, 'a_pos');
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          const loc = gl.getAttribLocation(prog, 'a_pos');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-        const uRes = gl.getUniformLocation(prog, 'u_res');
-        const uTime = gl.getUniformLocation(prog, 'u_time');
-        const uMouse = gl.getUniformLocation(prog, 'u_mouse');
-        const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
+          const uRes = gl.getUniformLocation(prog, 'u_res');
+          const uTime = gl.getUniformLocation(prog, 'u_time');
+          const uMouse = gl.getUniformLocation(prog, 'u_mouse');
+          const uMouseActive = gl.getUniformLocation(prog, 'u_mouseActive');
+          const uDpr = gl.getUniformLocation(prog, 'u_dpr');
+          const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
 
-        let mx = 0.5;
-        let my = 0.5;
-        window.addEventListener('mousemove', (e) => {
-          mx = e.clientX / window.innerWidth;
-          my = 1.0 - e.clientY / window.innerHeight;
-        });
+          let dpr = Math.min(window.devicePixelRatio || 1, 2);
+          let targetMx = 0.5;
+          let targetMy = 0.5;
+          let curMx = 0.5;
+          let curMy = 0.5;
+          let targetActive = 0;
+          let curActive = 0;
 
-        const resize = () => {
-          canvas.width = canvas.offsetWidth;
-          canvas.height = canvas.offsetHeight;
-          gl.viewport(0, 0, canvas.width, canvas.height);
-        };
-        resize();
-        window.addEventListener('resize', resize);
+          heroSection.addEventListener('pointermove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            targetMx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+            targetMy = 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+            targetActive = 1;
+          });
+          heroSection.addEventListener('pointerleave', () => {
+            targetActive = 0;
+          });
 
-        const start = performance.now();
-        const render = (now: number) => {
-          gl.uniform2f(uRes, canvas.width, canvas.height);
-          gl.uniform1f(uTime, (now - start) * 0.001);
-          gl.uniform2f(uMouse, mx, my);
-          gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          requestAnimationFrame(render);
-        };
-        requestAnimationFrame(render);
+          const resize = () => {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = heroSection.getBoundingClientRect();
+            const w = Math.max(1, Math.floor(rect.width * dpr));
+            const h = Math.max(1, Math.floor(rect.height * dpr));
+            if (canvas.width !== w || canvas.height !== h) {
+              canvas.width = w;
+              canvas.height = h;
+            }
+            gl.viewport(0, 0, canvas.width, canvas.height);
+          };
+
+          const ro = new ResizeObserver(() => {
+            resize();
+            drawFrame(performance.now());
+          });
+          ro.observe(heroSection);
+          resize();
+
+          const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          let isVisible = true;
+          let rafId = 0;
+          const start = performance.now();
+
+          const drawFrame = (now: number) => {
+            curMx += (targetMx - curMx) * 0.12;
+            curMy += (targetMy - curMy) * 0.12;
+            curActive += (targetActive - curActive) * 0.08;
+
+            gl.uniform2f(uRes, canvas.width, canvas.height);
+            gl.uniform1f(uTime, reduceMotion ? 1.4 : (now - start) * 0.001);
+            gl.uniform2f(uMouse, curMx, curMy);
+            gl.uniform1f(uMouseActive, curActive);
+            gl.uniform1f(uDpr, dpr);
+            gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          };
+
+          const tick = (now: number) => {
+            if (!isVisible) {
+              rafId = 0;
+              return;
+            }
+            drawFrame(now);
+            rafId = requestAnimationFrame(tick);
+          };
+
+          const io = new IntersectionObserver(
+            (entries) => {
+              isVisible = entries.some((entry) => entry.isIntersecting);
+              if (isVisible) {
+                if (reduceMotion) drawFrame(performance.now());
+                else if (!rafId) rafId = requestAnimationFrame(tick);
+              } else if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
+            },
+            { threshold: 0.01 }
+          );
+          io.observe(heroSection);
+
+          const mo = new MutationObserver(() => drawFrame(performance.now()));
+          mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+          if (reduceMotion) drawFrame(performance.now());
+          else rafId = requestAnimationFrame(tick);
+        }
       }
     }
 
