@@ -27,14 +27,19 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
     return new Response('Repository URL must start with https://', { status: 400 });
   }
 
-  await createMemberProject(env.DB, {
-    name,
-    description,
-    repoUrl,
-    techStack: techStack || null,
-    authorUsername: user.username,
-    authorAvatar: user.avatarUrl,
-  });
+  try {
+    await createMemberProject(env.DB, {
+      name,
+      description,
+      repoUrl,
+      techStack: techStack || null,
+      authorUsername: user.username,
+      authorAvatar: user.avatarUrl,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Database error';
+    return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });
+  }
 
   return redirect('/#member-projects', 303);
 };
