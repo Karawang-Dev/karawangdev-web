@@ -378,7 +378,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
             <div className="mt-8 grid grid-cols-2 gap-3 border-t border-zinc-200 pt-5 dark:border-white/10">
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Builder Lokal</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Developer Lokal</p>
                 <p className="mt-1 font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">{memberCount}</p>
               </div>
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
