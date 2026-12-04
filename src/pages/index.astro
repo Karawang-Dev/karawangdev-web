@@ -99,67 +99,112 @@ function formatDate(isoDate: string): string {
   </header>
 
   <main class="relative bg-[#0a0a0b]">
-    <!-- Hero (OpenClaw Swiss-Editorial Style) -->
-    <section class="border-b border-zinc-800/80 py-20 md:py-28">
+    <!-- Hero with Interactive 3D Particle Globe -->
+    <section class="relative overflow-hidden border-b border-zinc-800/80 py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div class="max-w-3xl">
-          <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">
-            KARAWANGDEV // OPEN-SOURCE COLLECTIVE
-          </p>
-          <h1 class="mt-5 text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
-            Kode Lokal, <span class="font-accent text-emerald-400">dampak global.</span>
-          </h1>
-          <p class="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-            Komunitas developer Karawang untuk membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya nyata ke ekosistem.
-          </p>
+        <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+          <div class="lg:col-span-7">
+            <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">
+              KARAWANGDEV // OPEN-SOURCE COLLECTIVE
+            </p>
+            <h1 class="mt-5 text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
+              Kode Lokal, <span class="font-accent text-emerald-400">dampak global.</span>
+            </h1>
+            <p class="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+              Komunitas developer Karawang untuk membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya nyata ke ekosistem.
+            </p>
 
-          <div class="mt-8 flex flex-wrap items-center gap-3">
-            {
-              user ? (
-                <a
-                  href="#member-projects"
-                  class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-                >
-                  Pamerkan Project (@{user.username}) →
-                </a>
-              ) : (
-                <a
-                  href="/api/auth/login"
-                  class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-                >
-                  Gabung via GitHub →
-                </a>
-              )
-            }
-            <a
-              href="#projects"
-              class="inline-flex min-h-[42px] items-center rounded-lg border border-zinc-800 bg-zinc-900/60 px-5 py-2 text-sm font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-50 transition-colors"
-            >
-              Lihat Showcase
-            </a>
+            <div class="mt-8 flex flex-wrap items-center gap-3">
+              {
+                user ? (
+                  <a
+                    href="#member-projects"
+                    class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
+                  >
+                    Pamerkan Project (@{user.username}) →
+                  </a>
+                ) : (
+                  <a
+                    href="/api/auth/login"
+                    class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
+                  >
+                    Gabung via GitHub →
+                  </a>
+                )
+              }
+              <a
+                href="#projects"
+                class="inline-flex min-h-[42px] items-center rounded-lg border border-zinc-800 bg-zinc-900/60 px-5 py-2 text-sm font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-50 transition-colors"
+              >
+                Lihat Showcase
+              </a>
+            </div>
+          </div>
+
+          <!-- Interactive 3D Globe Canvas -->
+          <div class="relative flex items-center justify-center lg:col-span-5">
+            <div class="relative h-[320px] w-[320px] sm:h-[360px] sm:w-[360px]">
+              <canvas id="hero-3d-globe" class="h-full w-full cursor-grab active:cursor-grabbing"></canvas>
+              <div class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-zinc-800 bg-zinc-950/90 px-3 py-1 font-mono text-[10px] text-zinc-400">
+                -6.30°S 107.30°E • DRAG / HOVER
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Swiss 1px-bordered Stats & Ecosystem Strip -->
-        <div class="mt-16 grid grid-cols-1 border border-zinc-800/80 sm:grid-cols-3">
-          <div class="border-b border-zinc-800/80 p-6 sm:border-b-0 sm:border-r">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">01 / Anggota</p>
+        <!-- Hover-Glow Stats Strip -->
+        <div class="mt-14 grid grid-cols-1 border border-zinc-800/80 sm:grid-cols-3">
+          <div class="glow-card group relative overflow-hidden border-b border-zinc-800/80 p-6 transition-colors hover:bg-zinc-900/50 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">01 / Anggota</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{memberCount}</p>
             <p class="mt-1 text-xs text-zinc-400">Terverifikasi via GitHub OAuth</p>
           </div>
-          <div class="border-b border-zinc-800/80 p-6 sm:border-b-0 sm:border-r">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">02 / Project</p>
+          <div class="glow-card group relative overflow-hidden border-b border-zinc-800/80 p-6 transition-colors hover:bg-zinc-900/50 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">02 / Project</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
             <p class="mt-1 text-xs text-zinc-400">Open-source utama &amp; karya anggota</p>
           </div>
-          <div class="p-6">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">03 / Meetup</p>
+          <div class="glow-card group relative overflow-hidden p-6 transition-colors hover:bg-zinc-900/50">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">03 / Meetup</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{upcomingEvents.length}</p>
             <p class="mt-1 text-xs text-zinc-400">Agenda diskusi &amp; sharing lokal</p>
           </div>
         </div>
       </div>
+
+      <!-- Infinite Tech Stack Marquee -->
+      <div class="mt-14 border-t border-zinc-800/80 bg-zinc-950/60 py-3.5 overflow-hidden">
+        <div class="flex w-max animate-[marquee_28s_linear_infinite] gap-8 whitespace-nowrap font-mono text-xs text-zinc-500">
+          <span>TYPESCRIPT</span><span class="text-emerald-500">•</span>
+          <span>ASTRO</span><span class="text-emerald-500">•</span>
+          <span>CLOUDFLARE D1</span><span class="text-emerald-500">•</span>
+          <span>GO</span><span class="text-emerald-500">•</span>
+          <span>RUST</span><span class="text-emerald-500">•</span>
+          <span>FLUTTER</span><span class="text-emerald-500">•</span>
+          <span>NEXT.JS</span><span class="text-emerald-500">•</span>
+          <span>PYTHON</span><span class="text-emerald-500">•</span>
+          <span>DOCKER</span><span class="text-emerald-500">•</span>
+          <span>TAILWIND CSS</span><span class="text-emerald-500">•</span>
+          <span>TYPESCRIPT</span><span class="text-emerald-500">•</span>
+          <span>ASTRO</span><span class="text-emerald-500">•</span>
+          <span>CLOUDFLARE D1</span><span class="text-emerald-500">•</span>
+          <span>GO</span><span class="text-emerald-500">•</span>
+          <span>RUST</span><span class="text-emerald-500">•</span>
+          <span>FLUTTER</span><span class="text-emerald-500">•</span>
+          <span>NEXT.JS</span><span class="text-emerald-500">•</span>
+          <span>PYTHON</span><span class="text-emerald-500">•</span>
+          <span>DOCKER</span><span class="text-emerald-500">•</span>
+          <span>TAILWIND CSS</span>
+        </div>
+      </div>
     </section>
+
+    <style>
+      @keyframes marquee {
+        0% { transform: translateX(0); }
+        100% { transform: translateX(-50%); }
+      }
+    </style>
 
     <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
@@ -724,57 +769,72 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
       statusEl.className = `mt-1.5 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
     }
 
-    // Dot-Matrix Horizon Canvas (halftone sphere/horizon)
-    const canvas = document.getElementById('horizon-canvas') as HTMLCanvasElement | null;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      let time = 0;
+    // Interactive 3D Particle Globe
+    const globeCanvas = document.getElementById('hero-3d-globe') as HTMLCanvasElement | null;
+    if (globeCanvas) {
+      const ctx = globeCanvas.getContext('2d');
+      let angleY = 0;
+      let angleX = 0.25;
+      let targetVelY = 0.005;
 
-      const resize = () => {
-        canvas.width = canvas.offsetWidth;
-        canvas.height = canvas.offsetHeight;
+      const resizeGlobe = () => {
+        const rect = globeCanvas.getBoundingClientRect();
+        globeCanvas.width = rect.width * window.devicePixelRatio;
+        globeCanvas.height = rect.height * window.devicePixelRatio;
       };
-      resize();
-      window.addEventListener('resize', resize);
+      resizeGlobe();
+      window.addEventListener('resize', resizeGlobe);
 
-      const draw = () => {
+      globeCanvas.addEventListener('mousemove', (e) => {
+        const rect = globeCanvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        targetVelY = 0.003 + nx * 0.025;
+      });
+      globeCanvas.addEventListener('mouseleave', () => {
+        targetVelY = 0.005;
+      });
+
+      const points: Array<{ lat: number; lon: number }> = [];
+      for (let lat = -80; lat <= 80; lat += 12) {
+        const rad = (lat * Math.PI) / 180;
+        const count = Math.max(6, Math.round(Math.cos(rad) * 28));
+        for (let i = 0; i < count; i++) {
+          points.push({ lat: rad, lon: (i / count) * Math.PI * 2 });
+        }
+      }
+
+      const renderGlobe = () => {
         if (!ctx) return;
-        const w = canvas.width;
-        const h = canvas.height;
+        const w = globeCanvas.width;
+        const h = globeCanvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        const spacing = 12;
         const cx = w / 2;
-        const cy = h * 1.15;
-        const radius = Math.min(w * 0.72, h * 0.95);
+        const cy = h / 2;
+        const r = Math.min(w, h) * 0.38;
 
-        for (let y = 0; y < h; y += spacing) {
-          for (let x = 0; x < w; x += spacing) {
-            const dx = x - cx;
-            const dy = y - cy;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const ringDiff = Math.abs(dist - radius);
+        for (const pt of points) {
+          const x0 = Math.cos(pt.lat) * Math.cos(pt.lon + angleY);
+          const y0 = Math.sin(pt.lat);
+          const z0 = Math.cos(pt.lat) * Math.sin(pt.lon + angleY);
 
-            if (dist <= radius + 40) {
-              const arcGlow = Math.max(0, 1 - ringDiff / 38);
-              const innerFade = dist < radius ? Math.max(0, 1 - (radius - dist) / (radius * 0.45)) * 0.35 : 0;
-              const pulse = 0.85 + 0.15 * Math.sin(time * 0.02 + x * 0.015);
-              const alpha = Math.min(1, (arcGlow * 0.85 + innerFade) * pulse);
+          const y1 = y0 * Math.cos(angleX) - z0 * Math.sin(angleX);
+          const z1 = y0 * Math.sin(angleX) + z0 * Math.cos(angleX);
 
-              if (alpha > 0.03) {
-                ctx.fillStyle = arcGlow > 0.45
-                  ? `rgba(244, 244, 245, ${alpha})`
-                  : `rgba(16, 185, 129, ${alpha})`;
-                const dotSize = arcGlow > 0.5 ? 2.2 : 1.4;
-                ctx.fillRect(x, y, dotSize, dotSize);
-              }
-            }
+          if (z1 > -0.2) {
+            const alpha = Math.max(0.08, (z1 + 1) * 0.45);
+            const size = (z1 + 1.5) * (window.devicePixelRatio * 1.1);
+            ctx.fillStyle = z1 > 0.55 ? `rgba(16, 185, 129, ${alpha})` : `rgba(244, 244, 245, ${alpha * 0.7})`;
+            ctx.beginPath();
+            ctx.arc(cx + x0 * r, cy + y1 * r, size, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
-        time += 1;
-        requestAnimationFrame(draw);
+
+        angleY += targetVelY;
+        requestAnimationFrame(renderGlobe);
       };
-      draw();
+      renderGlobe();
     }
 
     // Scroll-reveal presentation slides
