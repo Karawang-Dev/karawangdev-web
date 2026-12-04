@@ -98,125 +98,128 @@ function formatDate(isoDate: string): string {
     </div>
   </header>
 
-  <main class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <!-- Hero Section (Terminal / Bento Grid Dark) -->
-    <section class="relative py-16 md:py-24 border-b border-zinc-800/80">
-      <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
-        <div class="lg:col-span-7">
-          <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-xs text-emerald-400">
-            <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            karawangdev.my.id — Komunitas Developer Karawang
-          </div>
-          <h1 class="text-4xl font-bold tracking-tight text-zinc-50 sm:text-5xl lg:text-6xl">
-            Bangun Karya. <span class="text-emerald-400">Kolaborasi</span> Tanpa Batas.
-          </h1>
-          <p class="mt-5 max-w-2xl text-base leading-relaxed text-zinc-400 md:text-lg">
-            Wadah engineer, mahasiswa IT, dan pegiat teknologi di Karawang untuk belajar bersama, meetup rutin, dan merilis project open-source yang berdampak.
-          </p>
+  <main class="relative overflow-hidden">
+    <!-- Architectural Grid & Ambient Glow -->
+    <div
+      class="pointer-events-none absolute inset-0 -z-10"
+      style="background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 48px 48px;"
+    ></div>
+    <div
+      class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
+      style="background: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 70%);"
+    ></div>
 
-          <div class="mt-8 flex flex-wrap items-center gap-3">
-            {
-              user ? (
-                <a
-                  href="#member-projects"
-                  class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  Pamerkan Project (@{user.username})
-                </a>
-              ) : (
-                <a
-                  href="/api/auth/login"
-                  class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  Gabung via GitHub
-                </a>
-              )
-            }
-            <a
-              href="#projects"
-              class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:text-zinc-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            >
-              Eksplorasi Project
-            </a>
-          </div>
-        </div>
-
-        <!-- Terminal Bento Card -->
-        <div class="lg:col-span-5">
-          <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-zinc-800/80 bg-zinc-900/80 px-4 py-2.5">
-              <div class="flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-                <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-                <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-              </div>
-              <span class="font-mono text-[11px] text-zinc-500">karawangdev — bash</span>
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <!-- Hero Section -->
+      <section class="py-16 md:py-24 border-b border-zinc-800/80">
+        <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-7">
+            <div class="mb-6 inline-flex items-center gap-2.5 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-1 font-mono text-[11px] tracking-wide text-emerald-400">
+              <span class="relative flex h-2 w-2">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+              </span>
+              00 // KARAWANG_DEV_NETWORK • LIVE
             </div>
-            <div class="p-5 font-mono text-xs leading-relaxed">
-              <p class="text-zinc-400">
-                <span class="text-emerald-400">$</span> npx karawangdev status
-              </p>
-              <div class="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3">
-                <div>
-                  <p class="text-[10px] uppercase tracking-wider text-zinc-500">Anggota</p>
-                  <p class="mt-1 text-lg font-bold text-zinc-100">{memberCount}</p>
-                </div>
-                <div>
-                  <p class="text-[10px] uppercase tracking-wider text-zinc-500">Project</p>
-                  <p class="mt-1 text-lg font-bold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
-                </div>
-                <div>
-                  <p class="text-[10px] uppercase tracking-wider text-zinc-500">Meetup</p>
-                  <p class="mt-1 text-lg font-bold text-cyan-400">{upcomingEvents.length}</p>
-                </div>
-              </div>
-              <p class="mt-3 text-zinc-500">
-                <span class="text-emerald-400">✓</span> Terhubung dengan GitHub OAuth &amp; Cloudflare D1
-              </p>
+            <h1 class="text-4xl font-bold tracking-tighter text-zinc-50 sm:text-6xl lg:text-[4rem] lg:leading-[1.05]">
+              Kode Lokal.<br />
+              <span class="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">
+                Dampak Global.
+              </span>
+            </h1>
+            <p class="mt-6 max-w-xl text-base leading-relaxed text-zinc-400 md:text-lg">
+              Kolektif engineer, builder, dan pegiat open-source di Karawang. Tempat merilis karya nyata, bedah arsitektur, dan tumbuh bersama.
+            </p>
+
+            <div class="mt-8 flex flex-wrap items-center gap-3">
+              {
+                user ? (
+                  <a
+                    href="#member-projects"
+                    class="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  >
+                    Pamerkan Project (@{user.username})
+                  </a>
+                ) : (
+                  <a
+                    href="/api/auth/login"
+                    class="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  >
+                    Gabung via GitHub
+                  </a>
+                )
+              }
+              <a
+                href="#projects"
+                class="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/80 px-6 py-2.5 text-sm font-medium text-zinc-200 backdrop-blur hover:border-zinc-700 hover:text-zinc-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                Eksplorasi Project
+              </a>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Bento Grid Komunitas -->
-      <div class="mt-14 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 hover:border-emerald-500/40 transition-colors">
-          <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-emerald-400">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-            </svg>
+          <!-- Interactive Terminal Card -->
+          <div class="lg:col-span-5">
+            <div class="relative rounded-2xl border border-zinc-800/90 bg-zinc-950/90 p-1 shadow-2xl backdrop-blur">
+              <div class="rounded-xl border border-zinc-800/60 bg-zinc-900/40">
+                <div class="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
+                  <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-rose-500/70"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-500/70"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/70"></span>
+                  </div>
+                  <span class="font-mono text-[11px] text-zinc-500">karawangdev.my.id</span>
+                </div>
+                <div class="p-5 font-mono text-xs leading-relaxed">
+                  <p class="text-zinc-400">
+                    <span class="text-emerald-400">❯</span> karawangdev --stats
+                  </p>
+                  <div class="mt-4 grid grid-cols-3 gap-2.5">
+                    <div class="rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-3">
+                      <p class="text-[10px] uppercase tracking-wider text-zinc-500">Anggota</p>
+                      <p class="mt-1 text-xl font-bold text-zinc-50">{memberCount}</p>
+                    </div>
+                    <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+                      <p class="text-[10px] uppercase tracking-wider text-emerald-400/80">Project</p>
+                      <p class="mt-1 text-xl font-bold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
+                    </div>
+                    <div class="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3">
+                      <p class="text-[10px] uppercase tracking-wider text-cyan-400/80">Meetup</p>
+                      <p class="mt-1 text-xl font-bold text-cyan-400">{upcomingEvents.length}</p>
+                    </div>
+                  </div>
+                  <div class="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-[11px] text-zinc-500">
+                    <span><span class="text-emerald-400">●</span> GitHub OAuth + D1</span>
+                    <span class="text-zinc-400">Karawang, ID</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <h2 class="mt-4 text-base font-semibold text-zinc-100">Open Source Lokal</h2>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">
-            Kolaborasi membangun tools, library, dan layanan publik digital untuk ekosistem Karawang.
-          </p>
         </div>
 
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 hover:border-cyan-500/40 transition-colors">
-          <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-cyan-400">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+        <!-- Asymmetric Bento Grid -->
+        <div class="mt-14 grid grid-cols-1 gap-4 md:grid-cols-12">
+          <div class="md:col-span-7 rounded-2xl border border-zinc-800/90 bg-zinc-900/40 p-6 backdrop-blur hover:border-emerald-500/40 transition-colors">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-emerald-400">01 / Open Source Lokal</span>
+              <span class="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">MIT &amp; Apache-2.0</span>
+            </div>
+            <h2 class="mt-3 text-lg font-semibold text-zinc-100">Dibangun Bersama untuk Ekosistem Daerah</h2>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">
+              Dari CLI tools, API publik, hingga portal komunitas—semua dikembangkan terbuka oleh developer Karawang.
+            </p>
           </div>
-          <h2 class="mt-4 text-base font-semibold text-zinc-100">Meetup &amp; Sharing</h2>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">
-            Diskusi teknis rutin, bedah arsitektur, dan networking langsung antar developer lokal.
-          </p>
-        </div>
 
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 hover:border-emerald-500/40 transition-colors">
-          <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-emerald-400">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-            </svg>
+          <div class="md:col-span-5 rounded-2xl border border-zinc-800/90 bg-zinc-900/40 p-6 backdrop-blur hover:border-cyan-500/40 transition-colors">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-cyan-400">02 / Meetup &amp; Showcase</span>
+            <h2 class="mt-3 text-lg font-semibold text-zinc-100">Pamerkan Repo Tanpa Ribet</h2>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">
+              Login GitHub, pilih repository Anda langsung dari daftar, dan publikasikan ke komunitas dalam satu klik.
+            </p>
           </div>
-          <h2 class="mt-4 text-base font-semibold text-zinc-100">Showcase Karya</h2>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">
-            Pamerkan repository GitHub Anda langsung ke komunitas tanpa perlu input manual.
-          </p>
         </div>
-      </div>
-    </section>
+      </section>
 
     <!-- Events Section -->
     <section id="events" class="py-16 border-b border-zinc-800/80">
@@ -535,6 +538,7 @@ function formatDate(isoDate: string): string {
         </div>
       </div>
     </section>
+    </div>
   </main>
 
   <footer class="border-t border-zinc-800/80 py-8">
