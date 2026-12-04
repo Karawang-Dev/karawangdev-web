@@ -1,5 +1,5 @@
-import type { MemberProfile } from './db';
-import { getMemberByUsername, getProjectsByAuthor } from './db';
+import type { MemberProfile, RankedProjectItem } from './db';
+import { getMemberByUsername, getProjectsByAuthor, getRankedMemberProjects } from './db';
 import {
   formatJoinDate,
   formatMemberCode,
@@ -8,6 +8,7 @@ import {
   parseFeaturedRepos,
   parseSkills,
 } from './member';
+import { getShowcaseMomentum } from './showcase';
 
 export type BadgeTheme = 'dark' | 'light';
 
@@ -236,6 +237,102 @@ export async function handleBadgeRequest(
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=180',
+    },
+  });
+}
+
+export function renderProjectRankBadgeSvg(
+  project: RankedProjectItem,
+  theme: BadgeTheme = 'dark',
+  variant: 'pill' | 'card' = 'pill'
+): string {
+  const p = getPalette(theme);
+  const momentum = getShowcaseMomentum(project.rank, project.upvotes);
+  const rankStr = `#${String(project.rank).padStart(2, '0')}`;
+  const isTop1 = project.rank === 1 && project.upvotes > 0;
+  const rankAccent = isTop1 ? '#f59e0b' : p.accent;
+
+  if (variant === 'card') {
+    const w = 440;
+    const h = 132;
+    const repoName = clampText(project.name, 26);
+    const authorHandle = project.author_username ? `@${clampText(project.author_username, 20)}` : '@karawangdev';
+    const tierW = Math.max(92, Math.round(momentum.label.length * 6.8 + 18));
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="KarawangDev Showcase ${escapeXml(repoName)} Rank ${escapeXml(rankStr)}">
+  <title>${escapeXml(repoName)} — KarawangDev Showcase Rank ${escapeXml(rankStr)} (${project.upvotes} upvotes)</title>
+  <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="12" fill="${p.bg}" stroke="${p.border}"/>
+  <path d="M 1 36 H ${w - 1}" stroke="${p.border}" stroke-width="0.8"/>
+
+  <!-- Top Bar -->
+  <g transform="translate(18, 12)" fill="none" stroke="${p.accent}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 2L1 6l3.5 4M11.5 2L15 6l-3.5 4M9 1l-2 10"/>
+  </g>
+  <text x="39" y="22" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10.5" font-weight="700" letter-spacing="1">KARAWANGDEV SHOWCASE</text>
+
+  <rect x="${w - 18 - tierW}" y="9" width="${tierW}" height="18" rx="9" fill="${isTop1 && theme === 'dark' ? '#451a03' : p.tierBg}"/>
+  <text x="${w - 18 - tierW / 2}" y="21" text-anchor="middle" fill="${isTop1 ? rankAccent : p.tierText}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9" font-weight="700" letter-spacing="0.6">${escapeXml(momentum.label)}</text>
+
+  <!-- Repo Info & Live Rank Box -->
+  <text x="18" y="68" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="17" font-weight="800">${escapeXml(repoName)}</text>
+  <text x="18" y="88" fill="${p.accent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="11.5" font-weight="600">${escapeXml(authorHandle)}</text>
+  <text x="18" y="114" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">REALTIME COMMUNITY RANK // karawangdev.my.id/showcase</text>
+
+  <rect x="${w - 134}" y="49" width="116" height="50" rx="8" fill="${p.bgInner}" stroke="${isTop1 ? rankAccent : p.border}" stroke-width="1"/>
+  <text x="${w - 76}" y="68" text-anchor="middle" fill="${rankAccent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="15" font-weight="800">RANK ${escapeXml(rankStr)}</text>
+  <text x="${w - 76}" y="88" text-anchor="middle" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="11" font-weight="700">▲ ${project.upvotes} UPVOTE${project.upvotes === 1 ? '' : 'S'}</text>
+</svg>`;
+  }
+
+  const leftLabel = 'KARAWANGDEV SHOWCASE';
+  const rightLabel = `RANK ${rankStr} · ▲ ${project.upvotes} · ${momentum.label}`;
+  const leftW = 166;
+  const rightW = Math.max(176, Math.round(rightLabel.length * 6.8 + 24));
+  const totalW = leftW + rightW;
+  const h = 28;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${h}" viewBox="0 0 ${totalW} ${h}" role="img" aria-label="${escapeXml(leftLabel)}: ${escapeXml(rightLabel)}">
+  <title>${escapeXml(project.name)} — ${escapeXml(rightLabel)}</title>
+  <clipPath id="r"><rect width="${totalW}" height="${h}" rx="6"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="${leftW}" height="${h}" fill="${p.leftBg}"/>
+    <rect x="${leftW}" width="${rightW}" height="${h}" fill="${isTop1 && theme === 'dark' ? '#451a03' : p.tierBg}"/>
+    <rect width="${totalW}" height="${h}" fill="none" stroke="${p.border}" stroke-width="1"/>
+  </g>
+  <g transform="translate(10, 7.5)" fill="none" stroke="${p.accent}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 2.5L1 6.5l3.5 4M11.5 2.5L15 6.5l-3.5 4M9 1.5l-2 10"/>
+  </g>
+  <text x="31" y="18" fill="${p.leftText}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10" font-weight="700" letter-spacing="0.5">${escapeXml(leftLabel)}</text>
+  <text x="${leftW + rightW / 2}" y="18" text-anchor="middle" fill="${isTop1 ? rankAccent : p.tierText}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10.5" font-weight="700" letter-spacing="0.4">${escapeXml(rightLabel)}</text>
+</svg>`;
+}
+
+export async function handleProjectBadgeRequest(
+  db: D1Database | undefined,
+  slugOrId: string | undefined,
+  url: URL
+): Promise<Response> {
+  if (!db || !slugOrId) {
+    return new Response('Project not found', { status: 404 });
+  }
+
+  const rankedProjects = await getRankedMemberProjects(db, '');
+  const cleanKey = slugOrId.trim();
+  const project = rankedProjects.find((p) => p.slug === cleanKey || String(p.id) === cleanKey);
+
+  if (!project) {
+    return new Response('Project not found', { status: 404 });
+  }
+
+  const theme: BadgeTheme = url.searchParams.get('theme') === 'light' ? 'light' : 'dark';
+  const variant = url.searchParams.get('variant') === 'card' ? 'card' : 'pill';
+  const svg = renderProjectRankBadgeSvg(project, theme, variant);
+
+  return new Response(svg, {
+    status: 200,
+    headers: {
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=45, stale-while-revalidate=30',
     },
   });
 }
