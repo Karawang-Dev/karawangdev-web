@@ -24,11 +24,11 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
     <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">01 // SHOWCASE</p>
-          <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
-            Karya Anggota
+          <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">01 // SHOWCASE</p>
+          <h1 class="mt-2 overflow-hidden text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+            <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">Karya Anggota</span>
           </h1>
-          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <p data-reveal style="--reveal-delay: 190ms" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Pilih repository GitHub Anda dan pamerkan langsung ke komunitas KarawangDev.
           </p>
         </div>
@@ -36,12 +36,12 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 
       {
         user ? (
-          <div class="relative rounded-xl">
+          <div data-reveal style="--reveal-delay: 240ms" class="relative rounded-xl">
             <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />
             <BorderBeam client:only="react" size={120} duration={8} />
           </div>
         ) : (
-          <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-6 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none sm:flex-row sm:items-center">
+          <div data-reveal style="--reveal-delay: 240ms" class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-6 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none sm:flex-row sm:items-center">
             <p class="text-sm text-zinc-600 dark:text-zinc-400">
               Login dengan GitHub untuk memilih repository dan langsung memamerkannya di sini.
             </p>
@@ -57,17 +57,21 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 
       {
         memberProjects.length === 0 ? (
-          <div class="mt-10 rounded-2xl border border-dashed border-zinc-300 p-12 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
+          <div data-reveal style="--reveal-delay: 280ms" class="mt-10 rounded-2xl border border-dashed border-zinc-300 p-12 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
             BELUM ADA PROJECT YANG DIPAMERKAN.
           </div>
         ) : (
           <div class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {memberProjects.map((project) => {
+            {memberProjects.map((project, idx) => {
               const tags = project.tech_stack
                 ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                 : [];
               return (
-                <article class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-transform duration-200 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50">
+                <article
+                  data-reveal
+                  style={`--reveal-delay: ${Math.min(idx, 8) * 65}ms`}
+                  class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-transform duration-200 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50"
+                >
                   <div>
                     <div class="flex items-center justify-between gap-2">
                       <h2 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Factory, Layers, MapPin, Sprout, Terminal } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BorderBeam } from './magicui/border-beam';
 import { Badge } from './ui/badge';
 
@@ -130,7 +131,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   return (
     <section id="peta-karawang" className="relative border-b border-zinc-200 bg-[#f0f3ef] py-20 transition-colors duration-300 dark:border-white/10 dark:bg-[#050507] sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 18, filter: 'blur(4px)' }}
+          whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
+        >
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
               01 // GEOGRAFI &amp; IDENTITAS
@@ -193,7 +200,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               Industri
             </button>
           </div>
-        </div>
+        </motion.div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* 3D Isometric Floating Territory Visual (No External Tiles / No API Keys) */}
@@ -328,38 +335,46 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0d0d12] dark:shadow-none lg:col-span-5">
             <BorderBeam size={110} duration={9} />
 
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <Badge variant="emerald">{selectedZone.tag}</Badge>
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
-                  <MapPin className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                  {selectedZone.coords}
-                </span>
-              </div>
-
-              <h3 className="mt-5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
-                {selectedZone.title}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                {selectedZone.desc}
-              </p>
-
-              <div className="mt-6">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
-                  Titik Wilayah
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {selectedZone.highlights.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1 font-mono text-xs text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
-                    >
-                      {item}
-                    </span>
-                  ))}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedZone.id}
+                initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="emerald">{selectedZone.tag}</Badge>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
+                    <MapPin className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                    {selectedZone.coords}
+                  </span>
                 </div>
-              </div>
-            </div>
+
+                <h3 className="mt-5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
+                  {selectedZone.title}
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {selectedZone.desc}
+                </p>
+
+                <div className="mt-6">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                    Titik Wilayah
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {selectedZone.highlights.map((item) => (
+                      <span
+                        key={item}
+                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1 font-mono text-xs text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
 
             <div className="mt-8 grid grid-cols-2 gap-3 border-t border-zinc-200 pt-5 dark:border-white/10">
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
