@@ -44,7 +44,8 @@
 
       void main() {
         float cssW = u_res.x / u_dpr;
-        float pitchX = (cssW < 640.0 ? 3.8 : 4.4) * u_dpr;
+        bool isMobile = cssW < 640.0;
+        float pitchX = (isMobile ? 3.8 : 4.6) * u_dpr;
         float pitchY = pitchX * 0.8660254;
 
         float row = floor(gl_FragCoord.y / pitchY);
@@ -54,16 +55,16 @@
         vec2 cellCenter = vec2((col + 0.5) * pitchX + rowOffset, (row + 0.5) * pitchY);
         vec2 local = (gl_FragCoord.xy - cellCenter) / pitchX;
 
+        // 2 distinct framing presets: zoomed center-crop for mobile, full edge-to-edge panorama for desktop
         float texAspect = u_texSize.x / u_texSize.y;
         float drawW = u_res.x;
         float drawH = drawW / texAspect;
-        if (cssW < 640.0) {
+        if (isMobile) {
           drawH = max(drawH, u_res.y * 0.48);
           drawW = drawH * texAspect;
         } else {
-          // Cap height inside the desktop footer so hills, SUTET, and chimneys never clip at the top
-          drawH = min(drawH, u_res.y * 0.88);
-          drawW = min(u_res.x, drawH * 2.55);
+          drawW = u_res.x;
+          drawH = min(u_res.y * 0.90, max(drawW / texAspect, u_res.y * 0.78));
         }
         float offsetX = (u_res.x - drawW) * 0.5;
 
@@ -72,47 +73,57 @@
           cellCenter.y / drawH
         );
 
-        float edgeX = drawW < u_res.x - 2.0 ? 0.07 : 0.015;
         float inBounds =
-          smoothstep(0.0, edgeX, texUV.x) *
-          (1.0 - smoothstep(1.0 - edgeX, 1.0, texUV.x)) *
+          step(0.0, texUV.x) *
+          step(texUV.x, 1.0) *
           step(0.0, texUV.y) *
-          (1.0 - smoothstep(0.97, 1.0, texUV.y));
+          (1.0 - smoothstep(0.965, 1.0, texUV.y));
 
         vec2 uv = clamp(texUV, 0.0, 1.0);
-        float rawLum = texture2D(u_tex, uv).r * inBounds;
-
         float zoneMix = smoothstep(0.42, 0.62, uv.x);
 
-        float wind = sin(uv.x * 16.0 - u_time * 1.15 + uv.y * 7.0) * 0.5 + 0.5;
-        float indPulse = sin(u_time * 1.9 + col * 0.27 + row * 0.21) * 0.5 + 0.5;
+        // Living kinetic wind wave over sawah terraces + upward energy pulse in industry skyline
+        float windWave = sin(uv.x * 13.0 - u_time * 1.55 + uv.y * 8.0);
+        float windGust = cos(uv.x * 6.5 - u_time * 0.95 - uv.y * 4.5);
+        float indWave = sin(uv.y * 22.0 - u_time * 2.2 + uv.x * 14.0) * 0.5 + 0.5;
+        float indSparkle = pow(sin(u_time * 2.4 + col * 0.43 - row * 0.31) * 0.5 + 0.5, 4.0);
+
+        vec2 flowOffset = vec2(windGust * 0.0022, windWave * 0.0045) * (1.0 - zoneMix * 0.65);
+        vec2 sampleUV = clamp(uv + flowOffset, 0.001, 0.999);
+        float rawLum = texture2D(u_tex, sampleUV).r * inBounds;
 
         float mDist = length(cellCenter - u_mouse);
-        float mInfluence = u_mouseActive * exp(-pow(mDist / (135.0 * u_dpr), 2.0));
+        float mInfluence = u_mouseActive * exp(-pow(mDist / (140.0 * u_dpr), 2.0));
 
         float darkTone = pow(smoothstep(0.04, 0.92, rawLum), 0.95);
-        // Lift dark sawah terrace slopes selectively in Light Mode while keeping empty sky spotless
         float sawahBoost = (1.0 - zoneMix) * 0.12 * smoothstep(0.035, 0.14, rawLum);
         float lightTone = pow(smoothstep(0.025, 0.72, rawLum), 0.60) + sawahBoost;
         float tone = mix(lightTone, darkTone, u_isDark);
+
         if (tone > 0.03) {
-          tone += tone * (1.0 - zoneMix) * (wind - 0.5) * 0.09;
-          tone += tone * zoneMix * (indPulse - 0.5) * 0.07;
-          tone += mInfluence * 0.24;
+          tone += tone * (1.0 - zoneMix) * (windWave * 0.16 + windGust * 0.08);
+          tone += tone * zoneMix * ((indWave - 0.5) * 0.16 + indSparkle * 0.14);
+          tone += mInfluence * 0.25;
         } else {
-          tone = mInfluence * 0.18;
+          tone = mInfluence * 0.20;
         }
         tone = clamp(tone, 0.0, 1.0);
 
-        float radius = tone * 0.365;
+        // Subtle kinetic pin-art dot bobbing + cursor ripple displacement
+        vec2 bob = vec2(windGust * 0.065, windWave * 0.075) * smoothstep(0.04, 0.45, tone);
+        vec2 toMouse = cellCenter - u_mouse;
+        vec2 repel = normalize(toMouse + vec2(0.0001)) * (mInfluence * 0.12);
+        vec2 dotOffset = clamp(bob + repel, vec2(-0.14), vec2(0.14));
+
+        float radius = tone * 0.35;
         float aa = max(1.0 / pitchX, 0.06);
-        float dotMask = (1.0 - smoothstep(radius - aa, radius + aa, length(local))) * step(0.03, tone);
+        float dotMask = (1.0 - smoothstep(radius - aa, radius + aa, length(local - dotOffset))) * step(0.03, tone);
 
         // Dark mode palette (luminous emerald & cyan-amber glow)
         vec3 dSawah = mix(vec3(0.05, 0.55, 0.38), vec3(0.55, 0.97, 0.82), smoothstep(0.20, 0.92, tone));
         vec3 dInd = mix(vec3(0.26, 0.72, 0.90), vec3(0.98, 0.82, 0.42), smoothstep(0.32, 0.92, tone));
         vec3 darkCol = mix(dSawah, dInd, zoneMix);
-        darkCol = mix(darkCol, vec3(0.92, 1.0, 0.96), mInfluence * 0.42);
+        darkCol = mix(darkCol, vec3(0.92, 1.0, 0.96), clamp(mInfluence * 0.42 + indSparkle * zoneMix * 0.12, 0.0, 0.6));
 
         // Light mode palette (deep botanical forest ink & technical slate-copper on light paper)
         vec3 lSawah = mix(vec3(0.06, 0.38, 0.24), vec3(0.01, 0.20, 0.12), smoothstep(0.16, 0.85, tone));
