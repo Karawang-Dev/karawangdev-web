@@ -140,52 +140,114 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
   <Footer />
 
   <script>
-    // 1. Interactive Aurora / Fluid Mesh Canvas
+    // 1. Real WebGL GLSL Fragment Shader (Domain-Warped Emerald Plasma)
     const canvas = document.getElementById('exp-aurora-canvas') as HTMLCanvasElement | null;
     if (canvas) {
-      const ctx = canvas.getContext('2d');
-      let t = 0;
-      let mx = 0.5;
-      let my = 0.5;
+      const gl = canvas.getContext('webgl');
+      if (gl) {
+        const vsSource = `
+          attribute vec2 a_pos;
+          void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+        `;
+        const fsSource = `
+          precision mediump float;
+          uniform vec2 u_res;
+          uniform float u_time;
+          uniform vec2 u_mouse;
 
-      const resize = () => {
-        canvas.width = canvas.offsetWidth;
-        canvas.height = canvas.offsetHeight;
-      };
-      resize();
-      window.addEventListener('resize', resize);
-
-      window.addEventListener('mousemove', (e) => {
-        mx = e.clientX / window.innerWidth;
-        my = e.clientY / window.innerHeight;
-      });
-
-      const draw = () => {
-        if (!ctx) return;
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        for (let i = 0; i < 3; i++) {
-          ctx.beginPath();
-          const yBase = h * (0.35 + i * 0.18);
-          for (let x = 0; x <= w; x += 24) {
-            const wave =
-              Math.sin(x * 0.004 + t + i * 1.4) * 60 +
-              Math.cos(x * 0.008 - t * 0.8 + mx * 3) * 35;
-            const y = yBase + wave + (my - 0.5) * 80;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
           }
-          ctx.strokeStyle = i === 1 ? 'rgba(16, 185, 129, 0.28)' : 'rgba(52, 211, 153, 0.12)';
-          ctx.lineWidth = i === 1 ? 2 : 1;
-          ctx.stroke();
-        }
 
-        t += 0.015;
-        requestAnimationFrame(draw);
-      };
-      draw();
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise(p);
+              p *= 2.0;
+              a *= 0.5;
+            }
+            return v;
+          }
+
+          void main() {
+            vec2 uv = gl_FragCoord.xy / u_res.xy;
+            vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / min(u_res.x, u_res.y);
+            p += (u_mouse - 0.5) * 0.35;
+
+            float q = fbm(p * 2.2 + vec2(u_time * 0.12, -u_time * 0.08));
+            float r = fbm(p * 2.5 + q + vec2(1.7, 9.2) + u_time * 0.15);
+            float f = fbm(p * 2.0 + r);
+
+            vec3 col = mix(vec3(0.02, 0.02, 0.03), vec3(0.04, 0.32, 0.22), clamp(f * f * 1.8, 0.0, 1.0));
+            col = mix(col, vec3(0.06, 0.72, 0.50), clamp(length(q) * 0.55, 0.0, 1.0) * 0.45);
+            col *= 1.0 - smoothstep(0.2, 1.1, length(uv - 0.5));
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+
+        const compile = (type: number, src: string) => {
+          const s = gl.createShader(type)!;
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          return s;
+        };
+
+        const prog = gl.createProgram()!;
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        const loc = gl.getAttribLocation(prog, 'a_pos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        const uRes = gl.getUniformLocation(prog, 'u_res');
+        const uTime = gl.getUniformLocation(prog, 'u_time');
+        const uMouse = gl.getUniformLocation(prog, 'u_mouse');
+
+        let mx = 0.5;
+        let my = 0.5;
+        window.addEventListener('mousemove', (e) => {
+          mx = e.clientX / window.innerWidth;
+          my = 1.0 - e.clientY / window.innerHeight;
+        });
+
+        const resize = () => {
+          canvas.width = canvas.offsetWidth;
+          canvas.height = canvas.offsetHeight;
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        };
+        resize();
+        window.addEventListener('resize', resize);
+
+        const start = performance.now();
+        const render = (now: number) => {
+          gl.uniform2f(uRes, canvas.width, canvas.height);
+          gl.uniform1f(uTime, (now - start) * 0.001);
+          gl.uniform2f(uMouse, mx, my);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          requestAnimationFrame(render);
+        };
+        requestAnimationFrame(render);
+      }
     }
 
     // 2. Text Scramble Effect on Hero Headline
