@@ -1,19 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  ArrowBigUp,
-  Check,
-  Code2,
-  Copy,
-  Crown,
-  Flame,
-  Moon,
-  RefreshCw,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  X,
-} from 'lucide-react';
+import { ArrowBigUp, Crown, Flame, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
 import type { RankedProjectItem } from '../lib/db';
 import { getShowcaseMomentum, type ShowcaseMomentum } from '../lib/showcase';
 
@@ -44,46 +31,6 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
   const [syncing, setSyncing] = useState(false);
   const [burstId, setBurstId] = useState<number | null>(null);
   const [rankMoves, setRankMoves] = useState<Record<number, number>>({});
-  const [badgeTarget, setBadgeTarget] = useState<RankedProjectItem | null>(null);
-  const [badgeVariant, setBadgeVariant] = useState<'pill' | 'card'>('pill');
-  const [badgeTheme, setBadgeTheme] = useState<'dark' | 'light'>('dark');
-  const [snippetMode, setSnippetMode] = useState<'auto' | 'dark' | 'light'>('auto');
-  const [copied, setCopied] = useState(false);
-
-  const openBadgeModal = (project: RankedProjectItem) => {
-    setBadgeTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-    setCopied(false);
-    setBadgeTarget(project);
-  };
-
-  const getRankSnippet = (project: RankedProjectItem): string => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://karawangdev.my.id';
-    const baseBadge = `${origin}/api/badge/project/${encodeURIComponent(project.slug)}.svg`;
-    const targetUrl = `${origin}/showcase`;
-    const alt = `KarawangDev Showcase Rank — ${project.name}`;
-    const qVariant = badgeVariant === 'card' ? '&variant=card' : '';
-
-    if (snippetMode === 'auto') {
-      return [
-        `<a href="${targetUrl}">`,
-        `  <picture>`,
-        `    <source media="(prefers-color-scheme: dark)" srcset="${baseBadge}?theme=dark${qVariant}" />`,
-        `    <source media="(prefers-color-scheme: light)" srcset="${baseBadge}?theme=light${qVariant}" />`,
-        `    <img alt="${alt}" src="${baseBadge}?theme=dark${qVariant}" />`,
-        `  </picture>`,
-        `</a>`,
-      ].join('\n');
-    }
-    return `[![${alt}](${baseBadge}?theme=${snippetMode}${qVariant})](${targetUrl})`;
-  };
-
-  const copyBadgeSnippet = async (project: RankedProjectItem) => {
-    try {
-      await navigator.clipboard.writeText(getRankSnippet(project));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {}
-  };
 
   const prevRanksRef = useRef<Map<number, number>>(
     new Map(initialProjects.map((p) => [p.id, p.rank]))
@@ -358,26 +305,15 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-4 dark:border-white/5">
-                  <div className="flex items-center gap-3">
-                    <a
-                      href={project.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                    >
-                      Open Repo ↗
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => openBadgeModal(project)}
-                      title="Ambil badge rank realtime untuk README repo ini"
-                      className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
-                    >
-                      <Code2 className="h-3 w-3" />
-                      README
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
+                  <a
+                    href={project.repo_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                  >
+                    Open Repo ↗
+                  </a>
 
                   <div className="relative">
                     <AnimatePresence>
@@ -420,165 +356,6 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
           );
         })}
       </div>
-
-      {/* Showcase Rank README Badge Modal */}
-      <AnimatePresence>
-        {badgeTarget && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setBadgeTarget(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.18 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-zinc-950"
-            >
-              <div className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4 dark:border-white/10">
-                <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-                    SHOWCASE RANK BADGE // README KIT
-                  </p>
-                  <h3 className="mt-1 font-mono text-lg font-bold text-zinc-950 dark:text-zinc-50">
-                    {badgeTarget.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                    Rank &amp; jumlah upvote terupdate otomatis di README GitHub repo-mu.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBadgeTarget(null)}
-                  aria-label="Tutup modal README badge"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-zinc-100"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-1 dark:border-white/10 dark:bg-zinc-900">
-                  <button
-                    type="button"
-                    onClick={() => setBadgeVariant('pill')}
-                    className={`rounded-md px-3 py-1 font-mono text-[11px] transition-colors ${
-                      badgeVariant === 'pill'
-                        ? 'bg-white font-bold text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-emerald-300'
-                        : 'text-zinc-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Compact Pill
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBadgeVariant('card')}
-                    className={`rounded-md px-3 py-1 font-mono text-[11px] transition-colors ${
-                      badgeVariant === 'card'
-                        ? 'bg-white font-bold text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-emerald-300'
-                        : 'text-zinc-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Rank Card
-                  </button>
-                </div>
-
-                <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-100 p-1 dark:border-white/10 dark:bg-zinc-900">
-                  <button
-                    type="button"
-                    onClick={() => setBadgeTheme('dark')}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] ${
-                      badgeTheme === 'dark'
-                        ? 'bg-zinc-950 text-emerald-400'
-                        : 'text-zinc-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    <Moon className="h-3 w-3" />
-                    Dark
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBadgeTheme('light')}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] ${
-                      badgeTheme === 'light'
-                        ? 'bg-white text-emerald-700 shadow-sm'
-                        : 'text-zinc-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    <Sun className="h-3 w-3" />
-                    Light
-                  </button>
-                </div>
-              </div>
-
-              <div
-                className={`mt-4 flex min-h-[120px] items-center justify-center rounded-xl border p-5 ${
-                  badgeTheme === 'dark'
-                    ? 'border-white/10 bg-[#0d1117]'
-                    : 'border-zinc-200 bg-[#ffffff]'
-                }`}
-              >
-                <img
-                  src={`/api/badge/project/${encodeURIComponent(badgeTarget.slug)}.svg?theme=${badgeTheme}&variant=${badgeVariant}`}
-                  alt={`Preview rank badge ${badgeTarget.name}`}
-                  className="max-w-full"
-                />
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-1 dark:border-white/10 dark:bg-zinc-900">
-                  {(
-                    [
-                      { id: 'auto', label: 'Auto GitHub' },
-                      { id: 'dark', label: 'Markdown Dark' },
-                      { id: 'light', label: 'Markdown Light' },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSnippetMode(m.id)}
-                      className={`rounded-md px-2.5 py-1 font-mono text-[10px] uppercase ${
-                        snippetMode === m.id
-                          ? 'bg-white font-bold text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-emerald-300'
-                          : 'text-zinc-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => void copyBadgeSnippet(badgeTarget)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-zinc-50 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      Tersalin!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Snippet
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <pre className="mt-3 overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-950 p-3.5 font-mono text-[11px] leading-relaxed text-emerald-300 dark:border-white/10 dark:bg-black/80">
-                <code>{getRankSnippet(badgeTarget)}</code>
-              </pre>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

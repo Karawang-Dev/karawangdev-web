@@ -6,7 +6,7 @@ import ReadmeKit from '../../components/ReadmeKit';
 import ProfileStudio from '../../components/ProfileStudio';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
-import { getMemberByUsername, getProjectsByAuthor } from '../../lib/db';
+import { getMemberByUsername, getRankedMemberProjects } from '../../lib/db';
 import {
   formatJoinDate,
   formatMemberCode,
@@ -28,7 +28,17 @@ if (!member) {
   Astro.response.status = 404;
 }
 
-const showcaseProjects = member && db ? await getProjectsByAuthor(db, member.username) : [];
+const allRankedProjects = member && db ? await getRankedMemberProjects(db, '') : [];
+const showcaseProjects = member
+  ? allRankedProjects.filter((p) => p.author_username?.toLowerCase() === member.username.toLowerCase())
+  : [];
+const showcaseByRepo = new Map(showcaseProjects.map((p) => [p.repo_url, p]));
+const readmeShowcaseItems = showcaseProjects.map((p) => ({
+  name: p.name,
+  slug: p.slug,
+  rank: p.rank,
+  upvotes: p.upvotes,
+}));
 const curatedFromDb = member ? parseFeaturedRepos(member.featured_repos) : null;
 
 const displayedProjects: FeaturedRepo[] =
@@ -273,6 +283,7 @@ const pageDescription = member
                     const tags = project.tech_stack
                       ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                       : [];
+                    const rankedMatch = showcaseByRepo.get(project.repo_url);
                     return (
                       <article
                         data-reveal
@@ -284,11 +295,18 @@ const pageDescription = member
                             <h3 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
                               {project.name}
                             </h3>
-                            {idx === 0 && (
-                              <span class="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
-                                Featured
-                              </span>
-                            )}
+                            <div class="flex shrink-0 items-center gap-1.5">
+                              {rankedMatch && (
+                                <span class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                  #{String(rankedMatch.rank).padStart(2, '0')} · ▲ {rankedMatch.upvotes}
+                                </span>
+                              )}
+                              {idx === 0 && (
+                                <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+                                  Featured
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                             {project.description || 'Repository open-source oleh @' + member.username}
@@ -305,14 +323,25 @@ const pageDescription = member
                               ))}
                             </div>
                           )}
-                          <a
-                            href={project.repo_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                          >
-                            Open Repository ↗
-                          </a>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <a
+                              href={project.repo_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                            >
+                              Open Repository ↗
+                            </a>
+                            {rankedMatch && (
+                              <button
+                                type="button"
+                                data-readme-slug={rankedMatch.slug}
+                                class="badge-readme-jump rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                              >
+                                Badge Rank ↓
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </article>
                     );
@@ -322,8 +351,14 @@ const pageDescription = member
             </section>
 
             <!-- 4. Interactive GitHub README Kit -->
-            <section data-reveal style="--reveal-delay: 100ms" class="mt-14">
-              <ReadmeKit client:only="react" username={member.username} origin={siteOrigin} memberCode={memberCode} />
+            <section id="readme-kit" data-reveal style="--reveal-delay: 100ms" class="mt-14 scroll-mt-24">
+              <ReadmeKit
+                client:only="react"
+                username={member.username}
+                origin={siteOrigin}
+                memberCode={memberCode}
+                showcaseProjects={readmeShowcaseItems}
+              />
             </section>
           </>
         )
@@ -345,6 +380,16 @@ const pageDescription = member
           copyBtn.textContent = original || 'Copy Profile Link';
         }, 1600);
       } catch {}
+    });
+
+    document.querySelectorAll('.badge-readme-jump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slug = (btn as HTMLElement).dataset.readmeSlug;
+        if (slug) {
+          window.dispatchEvent(new CustomEvent('readme-kit:select-project', { detail: { slug } }));
+        }
+        document.getElementById('readme-kit')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     });
   </script>
 </BaseLayout>
