@@ -1,6 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import React, { useEffect, useState } from 'react';
 import { Factory, Layers, MapPin, Sprout, Terminal } from 'lucide-react';
 import { BorderBeam } from './magicui/border-beam';
 import { Badge } from './ui/badge';
@@ -17,11 +15,8 @@ interface ZoneInfo {
   label: string;
   tag: string;
   coords: string;
-  lat: number;
-  lng: number;
-  zoom: number;
-  pitch: number;
-  bearing: number;
+  xPct: number;
+  yPct: number;
   color: string;
   title: string;
   desc: string;
@@ -34,11 +29,8 @@ const ZONES: ZoneInfo[] = [
     label: 'Lumbung Padi',
     tag: 'AGRI-TECH // UTARA',
     coords: '-6.178°S 107.302°E',
-    lat: -6.178,
-    lng: 107.302,
-    zoom: 12.6,
-    pitch: 64,
-    bearing: 18,
+    xPct: 46,
+    yPct: 30,
     color: '#10b981',
     title: 'Zona Persawahan Utara',
     desc: 'Hamparan sawah Rengasdengklok, Rawamerta, hingga Cilamaya—identitas asli Karawang sebagai lumbung padi nasional yang menginspirasi solusi agri-tech lokal.',
@@ -49,11 +41,8 @@ const ZONES: ZoneInfo[] = [
     label: 'Kota & Kampus',
     tag: 'COMMUNITY HUB // TENGAH',
     coords: '-6.322°S 107.306°E',
-    lat: -6.322,
-    lng: 107.306,
-    zoom: 14.2,
-    pitch: 66,
-    bearing: -24,
+    xPct: 44,
+    yPct: 54,
     color: '#22d3ee',
     title: 'Pusat Kota & Ekosistem Kampus',
     desc: 'Titik temu engineer, mahasiswa IT Unsika & kampus lokal, serta lokasi meetup rutin KarawangDev.',
@@ -64,11 +53,8 @@ const ZONES: ZoneInfo[] = [
     label: 'Kawasan Industri',
     tag: 'MANUFACTURING // SELATAN',
     coords: '-6.372°S 107.288°E',
-    lat: -6.372,
-    lng: 107.288,
-    zoom: 13.4,
-    pitch: 65,
-    bearing: 32,
+    xPct: 38,
+    yPct: 72,
     color: '#f59e0b',
     title: 'Sabuk Industri & Otomasi',
     desc: 'Koridor KIIC, Suryacipta, dan KIM—tempat ribuan engineer perangkat lunak, IoT, dan otomasi industri berkarya setiap hari.',
@@ -78,155 +64,57 @@ const ZONES: ZoneInfo[] = [
 
 export default function KarawangMap({ memberCount, projectCount }: KarawangMapProps) {
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const isInteractingRef = useRef(false);
+  const [boundaryPath, setBoundaryPath] = useState<string>('');
+  const [tilt, setTilt] = useState({ rx: 48, rz: -14 });
 
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
+  // Convert real OpenStreetMap Karawang GeoJSON coordinates into a crisp SVG path (zero API keys)
   useEffect(() => {
-    const el = mapContainerRef.current;
-    if (!el || mapRef.current) return;
+    fetch('/karawang.geojson')
+      .then((res) => res.json() as Promise<{ features: Array<{ geometry: { coordinates: number[][][] } }> }>)
+      .then((geojson) => {
+        const ring = geojson.features?.[0]?.geometry?.coordinates?.[0];
+        if (!ring || ring.length === 0) return;
 
-    const map = new maplibregl.Map({
-      container: el,
-      style: 'https://tiles.openfreemap.org/styles/dark',
-      center: [107.31, -6.28],
-      zoom: 10.6,
-      pitch: 62,
-      bearing: -20,
-      attributionControl: false,
-    });
-
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-
-    map.on('mousedown', () => (isInteractingRef.current = true));
-    map.on('touchstart', () => (isInteractingRef.current = true));
-    map.on('wheel', () => (isInteractingRef.current = true));
-
-    map.on('load', () => {
-      // Load real Kabupaten Karawang OpenStreetMap GeoJSON boundary
-      map.addSource('karawang-boundary', {
-        type: 'geojson',
-        data: '/karawang.geojson',
-      });
-
-      map.addLayer({
-        id: 'karawang-fill',
-        type: 'fill',
-        source: 'karawang-boundary',
-        paint: {
-          'fill-color': '#10b981',
-          'fill-opacity': 0.08,
-        },
-      });
-
-      map.addLayer({
-        id: 'karawang-outline',
-        type: 'line',
-        source: 'karawang-boundary',
-        paint: {
-          'line-color': '#10b981',
-          'line-width': 2.5,
-          'line-opacity': 0.85,
-        },
-      });
-
-      // Add 3D extruded buildings if building source exists in style
-      const layers = (map.getStyle().layers || []) as Array<{
-        id?: string;
-        'source-layer'?: string;
-        source?: string;
-      }>;
-      const buildingLayer = layers.find((l) => l.id === 'building' || l['source-layer'] === 'building');
-      if (buildingLayer?.source) {
-        try {
-          map.addLayer({
-            id: 'krw-3d-buildings',
-            source: buildingLayer.source,
-            'source-layer': 'building',
-            type: 'fill-extrusion',
-            minzoom: 13,
-            paint: {
-              'fill-extrusion-color': '#18181b',
-              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
-              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-              'fill-extrusion-opacity': 0.75,
-            },
-          });
-        } catch {
-          // Skip if style doesn't expose extrusion attributes
+        let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        for (const [lon, lat] of ring) {
+          if (lon < minLon) minLon = lon;
+          if (lon > maxLon) maxLon = lon;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
         }
-      }
-    });
 
-    // Add interactive floating 3D markers
-    ZONES.forEach((zone) => {
-      const markerEl = document.createElement('button');
-      markerEl.type = 'button';
-      markerEl.className = 'flex items-center gap-1.5 cursor-pointer';
-      markerEl.innerHTML = `
-        <span style="width:12px;height:12px;border-radius:9999px;background:${zone.color};box-shadow:0 0 14px ${zone.color};border:2px solid #09090b;"></span>
-        <span style="background:rgba(9,9,11,0.9);border:1px solid rgba(255,255,255,0.16);color:#f4f4f5;padding:3px 9px;border-radius:9999px;font-family:monospace;font-size:10px;font-weight:700;backdrop-filter:blur(8px);">${zone.label}</span>
-      `;
-      markerEl.addEventListener('click', () => {
-        isInteractingRef.current = true;
-        setActiveZone(zone.id);
-      });
+        const w = 500;
+        const h = 420;
+        const pad = 28;
+        const scale = Math.min((w - pad * 2) / (maxLon - minLon), (h - pad * 2) / (maxLat - minLat));
+        const offsetX = (w - (maxLon - minLon) * scale) / 2;
+        const offsetY = (h - (maxLat - minLat) * scale) / 2;
 
-      new maplibregl.Marker({ element: markerEl })
-        .setLngLat([zone.lng, zone.lat])
-        .addTo(map);
-    });
+        const d = ring
+          .map(([lon, lat], idx) => {
+            const x = offsetX + (lon - minLon) * scale;
+            const y = offsetY + (maxLat - lat) * scale;
+            return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+          })
+          .join(' ') + ' Z';
 
-    // Gentle auto-orbit flying camera until user interacts
-    let animId = 0;
-    const orbit = () => {
-      if (!isInteractingRef.current && mapRef.current) {
-        mapRef.current.rotateTo((mapRef.current.getBearing() + 0.08) % 360, { duration: 0 });
-      }
-      animId = requestAnimationFrame(orbit);
-    };
-    animId = requestAnimationFrame(orbit);
-
-    mapRef.current = map;
-
-    return () => {
-      cancelAnimationFrame(animId);
-      map.remove();
-      mapRef.current = null;
-    };
+        setBoundaryPath(d);
+      })
+      .catch(() => {});
   }, []);
 
-  // Fly 3D camera smoothly when selecting zones
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: 48 - ny * 12, rz: -14 + nx * 16 });
+  };
 
-    if (activeZone === 'all') {
-      isInteractingRef.current = false;
-      map.flyTo({
-        center: [107.31, -6.28],
-        zoom: 10.6,
-        pitch: 62,
-        bearing: -20,
-        speed: 0.9,
-      });
-    } else {
-      const z = ZONES.find((item) => item.id === activeZone);
-      if (z) {
-        isInteractingRef.current = true;
-        map.flyTo({
-          center: [z.lng, z.lat],
-          zoom: z.zoom,
-          pitch: z.pitch,
-          bearing: z.bearing,
-          speed: 0.85,
-          curve: 1.4,
-        });
-      }
-    }
-  }, [activeZone]);
+  const handleMouseLeave = () => {
+    setTilt({ rx: 48, rz: -14 });
+  };
 
   return (
     <section id="peta-karawang" className="relative border-b border-white/10 bg-[#050507] py-20 sm:py-24">
@@ -234,17 +122,16 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">
-              01 // 3D AERIAL MAP
+              01 // GEOGRAFI &amp; IDENTITAS
             </p>
             <h2 className="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
               Peta Karawang<span className="text-emerald-400">.</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm text-zinc-400">
-              Peta 3D perspektif terbang di atas Kabupaten Karawang—pilih zona untuk menerbangkan kamera ke persawahan utara, pusat kota, atau kawasan industri.
+              Siluet wilayah asli Kabupaten Karawang dalam perspektif 3D isometrik—klik zona untuk menyorot persawahan utara, pusat kota, atau kawasan industri.
             </p>
           </div>
 
-          {/* Interactive Layer Switcher */}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -256,7 +143,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
-              Orbit 3D
+              Semua Zona
             </button>
             <button
               type="button"
@@ -297,21 +184,124 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           </div>
         </div>
 
-        {/* 3D Map + Inspector Grid */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* MapLibre 3D Perspective Map */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0e] lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-white/10 bg-zinc-950/90 px-4 py-2.5 font-mono text-[11px] text-zinc-400">
-              <span>MAPLIBRE 3D // PITCH 62° AERIAL VIEW</span>
-              <span className="inline-flex items-center gap-1.5 text-emerald-400">
-                <span className="h-1.5 w-1.5 animate-ping rounded-full bg-emerald-400" />
-                3D FLYOVER
-              </span>
+          {/* 3D Isometric Floating Territory Visual (No External Tiles / No API Keys) */}
+          <div
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            className="relative flex min-h-[380px] items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#08080c] p-6 sm:min-h-[440px] lg:col-span-7"
+            style={{
+              backgroundImage: 'radial-gradient(rgba(16,185,129,0.12) 1px, transparent 1px)',
+              backgroundSize: '20px 20px',
+            }}
+          >
+            <div className="pointer-events-none absolute top-4 left-4 right-4 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+              <span>KARAWANG // 3D ISOMETRIC ELEMENT</span>
+              <span className="text-emerald-400">HOVER TO TILT</span>
             </div>
-            <div ref={mapContainerRef} className="h-[380px] w-full sm:h-[440px]" />
+
+            {/* Tilted 3D Plane */}
+            <div
+              className="relative h-[300px] w-[340px] transition-transform duration-300 ease-out sm:h-[360px] sm:w-[420px]"
+              style={{
+                transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateZ(${tilt.rz}deg)`,
+                transformStyle: 'preserve-3d',
+              }}
+            >
+              {/* Base Shadow Layer */}
+              <div
+                className="absolute inset-0 rounded-2xl border border-emerald-500/20 bg-emerald-500/5"
+                style={{ transform: 'translateZ(-18px)' }}
+              />
+
+              {/* Territory Polygon Layer */}
+              <svg viewBox="0 0 500 420" className="h-full w-full overflow-visible">
+                <defs>
+                  <pattern id="iso-sawah" width="18" height="14" patternUnits="userSpaceOnUse">
+                    <path d="M0 7 H18 M9 0 V7 M0 14 H18" fill="none" stroke="#10b981" strokeWidth="0.8" strokeOpacity="0.4" />
+                  </pattern>
+                  <pattern id="iso-industri" width="22" height="22" patternUnits="userSpaceOnUse">
+                    <path d="M0 11 H8 L11 8 H22 M11 22 V14" fill="none" stroke="#f59e0b" strokeWidth="0.8" strokeOpacity="0.35" />
+                  </pattern>
+                  {boundaryPath && (
+                    <clipPath id="krw-clip">
+                      <path d={boundaryPath} />
+                    </clipPath>
+                  )}
+                </defs>
+
+                {boundaryPath && (
+                  <>
+                    {/* Base Fill */}
+                    <path d={boundaryPath} fill="#0f1116" stroke="#10b981" strokeWidth="2.5" strokeOpacity="0.85" />
+
+                    {/* Clipped North Rice Field Zone & South Industrial Zone */}
+                    <g clipPath="url(#krw-clip)">
+                      <rect
+                        x="0"
+                        y="0"
+                        width="500"
+                        height="200"
+                        fill="url(#iso-sawah)"
+                        opacity={activeZone === 'all' || activeZone === 'sawah' ? 0.9 : 0.15}
+                      />
+                      <rect
+                        x="0"
+                        y="245"
+                        width="500"
+                        height="180"
+                        fill="url(#iso-industri)"
+                        opacity={activeZone === 'all' || activeZone === 'industri' ? 0.9 : 0.15}
+                      />
+                    </g>
+                  </>
+                )}
+              </svg>
+
+              {/* Floating 3D Zone Pins rising off the tilted plane */}
+              {ZONES.map((zone) => {
+                const isSelected = activeZone === zone.id || (activeZone === 'all' && zone.id === 'kota');
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    onClick={() => setActiveZone(zone.id)}
+                    className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center cursor-pointer"
+                    style={{
+                      left: `${zone.xPct}%`,
+                      top: `${zone.yPct}%`,
+                      transform: `translate(-50%, -50%) translateZ(${isSelected ? 42 : 24}px) rotateZ(${-tilt.rz}deg) rotateX(${-tilt.rx * 0.55}deg)`,
+                      transition: 'transform 0.3s ease',
+                    }}
+                  >
+                    <span
+                      className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur"
+                      style={{
+                        backgroundColor: isSelected ? zone.color : 'rgba(9, 9, 11, 0.92)',
+                        borderColor: zone.color,
+                        color: isSelected ? '#09090b' : '#f4f4f5',
+                      }}
+                    >
+                      {zone.label}
+                    </span>
+                    <span
+                      className="mt-1 h-5 w-0.5"
+                      style={{ backgroundColor: zone.color }}
+                    />
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{
+                        backgroundColor: zone.color,
+                        boxShadow: `0 0 12px ${zone.color}`,
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Right Side: Interactive Zone Inspector + Live Telemetry */}
+          {/* Right Side: Interactive Zone Inspector */}
           <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d12] p-6 lg:col-span-5">
             <BorderBeam size={110} duration={9} />
 
