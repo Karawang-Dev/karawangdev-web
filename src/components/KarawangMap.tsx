@@ -66,6 +66,17 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
   const [boundaryPath, setBoundaryPath] = useState<string>('');
   const [tilt, setTilt] = useState({ rx: 48, rz: -14 });
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
+  );
+
+  useEffect(() => {
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, []);
 
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
@@ -117,17 +128,17 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   };
 
   return (
-    <section id="peta-karawang" className="relative border-b border-white/10 bg-[#050507] py-20 sm:py-24">
+    <section id="peta-karawang" className="relative border-b border-zinc-200 bg-[#f0f3ef] py-20 transition-colors duration-300 dark:border-white/10 dark:bg-[#050507] sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
               01 // GEOGRAFI &amp; IDENTITAS
             </p>
-            <h2 className="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
-              Peta Karawang<span className="text-emerald-400">.</span>
+            <h2 className="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+              Peta Karawang<span className="text-emerald-600 dark:text-emerald-400">.</span>
             </h2>
-            <p className="mt-2 max-w-xl text-sm text-zinc-400">
+            <p className="mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
               Siluet wilayah asli Kabupaten Karawang dalam perspektif 3D isometrik—klik zona untuk menyorot persawahan utara, pusat kota, atau kawasan industri.
             </p>
           </div>
@@ -138,8 +149,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               onClick={() => setActiveZone('all')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase transition-all ${
                 activeZone === 'all'
-                  ? 'bg-zinc-50 text-zinc-950'
-                  : 'border border-white/10 bg-zinc-950 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                  ? 'bg-zinc-950 text-zinc-50 dark:bg-zinc-50 dark:text-zinc-950'
+                  : 'border border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-white/25 dark:hover:text-zinc-200'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -150,8 +161,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               onClick={() => setActiveZone('sawah')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase transition-all ${
                 activeZone === 'sawah'
-                  ? 'bg-emerald-400 text-zinc-950'
-                  : 'border border-white/10 bg-zinc-950 text-zinc-400 hover:border-emerald-400/40 hover:text-emerald-300'
+                  ? 'bg-emerald-500 text-zinc-950 dark:bg-emerald-400'
+                  : 'border border-zinc-300 bg-white text-zinc-600 hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-emerald-400/40 dark:hover:text-emerald-300'
               }`}
             >
               <Sprout className="h-3.5 w-3.5" />
@@ -162,8 +173,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               onClick={() => setActiveZone('kota')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase transition-all ${
                 activeZone === 'kota'
-                  ? 'bg-cyan-400 text-zinc-950'
-                  : 'border border-white/10 bg-zinc-950 text-zinc-400 hover:border-cyan-400/40 hover:text-cyan-300'
+                  ? 'bg-cyan-500 text-zinc-950 dark:bg-cyan-400'
+                  : 'border border-zinc-300 bg-white text-zinc-600 hover:border-cyan-500/50 hover:text-cyan-700 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300'
               }`}
             >
               <Terminal className="h-3.5 w-3.5" />
@@ -175,7 +186,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase transition-all ${
                 activeZone === 'industri'
                   ? 'bg-amber-400 text-zinc-950'
-                  : 'border border-white/10 bg-zinc-950 text-zinc-400 hover:border-amber-400/40 hover:text-amber-300'
+                  : 'border border-zinc-300 bg-white text-zinc-600 hover:border-amber-500/50 hover:text-amber-700 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-amber-400/40 dark:hover:text-amber-300'
               }`}
             >
               <Factory className="h-3.5 w-3.5" />
@@ -189,15 +200,17 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           <div
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
-            className="relative flex min-h-[380px] items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#08080c] p-6 sm:min-h-[440px] lg:col-span-7"
+            className="relative flex min-h-[380px] items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#f9fbf9] p-6 shadow-sm dark:border-white/10 dark:bg-[#08080c] dark:shadow-none sm:min-h-[440px] lg:col-span-7"
             style={{
-              backgroundImage: 'radial-gradient(rgba(16,185,129,0.12) 1px, transparent 1px)',
+              backgroundImage: isDark
+                ? 'radial-gradient(rgba(16,185,129,0.12) 1px, transparent 1px)'
+                : 'radial-gradient(rgba(5,150,105,0.16) 1px, transparent 1px)',
               backgroundSize: '20px 20px',
             }}
           >
             <div className="pointer-events-none absolute top-4 left-4 right-4 flex items-center justify-between font-mono text-[10px] text-zinc-500">
               <span>KARAWANG // 3D ISOMETRIC ELEMENT</span>
-              <span className="text-emerald-400">HOVER TO TILT</span>
+              <span className="text-emerald-600 dark:text-emerald-400">HOVER TO TILT</span>
             </div>
 
             {/* Tilted 3D Plane */}
@@ -233,7 +246,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                 {boundaryPath && (
                   <>
                     {/* Base Fill */}
-                    <path d={boundaryPath} fill="#0f1116" stroke="#10b981" strokeWidth="2.5" strokeOpacity="0.85" />
+                    <path
+                      d={boundaryPath}
+                      fill={isDark ? '#0f1116' : '#ffffff'}
+                      stroke={isDark ? '#10b981' : '#059669'}
+                      strokeWidth="2.5"
+                      strokeOpacity="0.9"
+                    />
 
                     {/* Clipped North Rice Field Zone & South Industrial Zone */}
                     <g clipPath="url(#krw-clip)">
@@ -277,9 +296,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                     <span
                       className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur"
                       style={{
-                        backgroundColor: isSelected ? zone.color : 'rgba(9, 9, 11, 0.92)',
+                        backgroundColor: isSelected
+                          ? zone.color
+                          : isDark
+                            ? 'rgba(9, 9, 11, 0.92)'
+                            : 'rgba(255, 255, 255, 0.95)',
                         borderColor: zone.color,
-                        color: isSelected ? '#09090b' : '#f4f4f5',
+                        color: isSelected ? '#09090b' : isDark ? '#f4f4f5' : '#18181b',
                       }}
                     >
                       {zone.label}
@@ -302,22 +325,22 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           </div>
 
           {/* Right Side: Interactive Zone Inspector */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d12] p-6 lg:col-span-5">
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0d0d12] dark:shadow-none lg:col-span-5">
             <BorderBeam size={110} duration={9} />
 
             <div>
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="emerald">{selectedZone.tag}</Badge>
                 <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
-                  <MapPin className="h-3 w-3 text-emerald-400" />
+                  <MapPin className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                   {selectedZone.coords}
                 </span>
               </div>
 
-              <h3 className="mt-5 text-2xl font-black tracking-tight text-zinc-50">
+              <h3 className="mt-5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
                 {selectedZone.title}
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+              <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                 {selectedZone.desc}
               </p>
 
@@ -329,7 +352,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                   {selectedZone.highlights.map((item) => (
                     <span
                       key={item}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-zinc-200"
+                      className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1 font-mono text-xs text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
                     >
                       {item}
                     </span>
@@ -338,14 +361,14 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-3 border-t border-white/10 pt-5">
-              <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
+            <div className="mt-8 grid grid-cols-2 gap-3 border-t border-zinc-200 pt-5 dark:border-white/10">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Builder Lokal</p>
-                <p className="mt-1 font-mono text-xl font-bold text-zinc-50">{memberCount}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">{memberCount}</p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Karya Terbuka</p>
-                <p className="mt-1 font-mono text-xl font-bold text-emerald-400">{projectCount}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-emerald-600 dark:text-emerald-400">{projectCount}</p>
               </div>
             </div>
           </div>

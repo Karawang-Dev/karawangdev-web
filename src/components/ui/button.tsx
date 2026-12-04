@@ -7,10 +7,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-zinc-50 text-zinc-950 hover:bg-zinc-200',
+        default:
+          'bg-zinc-950 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200',
         emerald: 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400',
-        outline: 'border border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-900 hover:text-zinc-50',
-        ghost: 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100',
+        outline:
+          'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+        ghost:
+          'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
       },
       size: {
         default: 'h-10 px-4 py-2',

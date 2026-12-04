@@ -21,38 +21,38 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 <BaseLayout>
   <Navbar user={user} activePath="/" />
 
-  <main class="relative overflow-hidden bg-[#050507] text-zinc-100">
+  <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
     <!-- 1. Full-Viewport Experimental Hero with Interactive Aurora Mesh Canvas -->
     <section class="relative flex min-h-screen flex-col justify-between px-4 pt-28 pb-12 sm:px-8">
       <canvas id="exp-aurora-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
 
       <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
-        <div class="mb-6 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-400">
-          <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
+        <div class="mb-6 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">
+          <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
           <span>EXPERIMENTAL COLLECTIVE // -6.30°S 107.30°E</span>
         </div>
 
-        <h1 class="text-[clamp(3rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-50">
+        <h1 class="text-[clamp(3rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-950 dark:text-zinc-50">
           <span class="scramble-text block" data-value="KARAWANG">KARAWANG</span>
-          <span class="scramble-text block text-emerald-400" data-value="BUILDERS.">BUILDERS.</span>
+          <span class="scramble-text block text-emerald-600 dark:text-emerald-400" data-value="BUILDERS.">BUILDERS.</span>
         </h1>
 
         <div class="mt-10 grid grid-cols-1 gap-8 md:grid-cols-12 md:items-end">
-          <p class="max-w-md text-sm leading-relaxed text-zinc-400 md:col-span-6 md:text-base">
+          <p class="max-w-md text-sm leading-relaxed text-zinc-700 dark:text-zinc-400 md:col-span-6 md:text-base">
             Bukan sekadar komunitas. Ini laboratorium terbuka untuk engineer, hacker, dan kreator di Karawang yang membangun software nyata.
           </p>
 
           <div class="flex flex-wrap items-center gap-3 md:col-span-6 md:justify-end">
             <a
               href="/showcase"
-              class="inline-flex items-center gap-3 rounded-full bg-zinc-50 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-colors hover:bg-emerald-400"
+              class="inline-flex items-center gap-3 rounded-full bg-zinc-950 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-50 transition-colors hover:bg-emerald-600 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-emerald-400"
             >
               <span>{user ? 'Pamerkan Repo' : 'Lihat Showcase'}</span>
               <span>→</span>
             </a>
             <a
               href="/events"
-              class="inline-flex items-center rounded-full border border-white/15 bg-zinc-950/70 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-200 backdrop-blur transition-colors hover:border-emerald-400/50 hover:text-emerald-400"
+              class="inline-flex items-center rounded-full border border-zinc-300 bg-white/80 px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-zinc-800 backdrop-blur transition-colors hover:border-emerald-600/50 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-950/70 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
             >
               Agenda Meetup
             </a>
@@ -61,24 +61,24 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
       </div>
 
       <!-- Bottom Live Telemetry Bar -->
-      <div class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-white/10 pt-6 font-mono">
+      <div class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-zinc-200 pt-6 font-mono dark:border-white/10">
         <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-500">Members</p>
-          <p class="mt-1 text-2xl font-bold text-zinc-50">{memberCount}</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50">{memberCount}</p>
         </div>
         <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-500">Shipped</p>
-          <p class="mt-1 text-2xl font-bold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
+          <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{officialProjects.length + memberProjects.length}</p>
         </div>
         <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-500">Meetups</p>
-          <p class="mt-1 text-2xl font-bold text-zinc-50">{upcomingEvents.length}</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50">{upcomingEvents.length}</p>
         </div>
       </div>
     </section>
 
     <!-- 2. Oversized Kinetic Marquee -->
-    <div class="border-y border-white/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden">
+    <div class="border-y border-zinc-950/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden dark:border-white/10">
       <div class="flex w-max animate-[marquee_18s_linear_infinite] gap-8 whitespace-nowrap font-mono text-sm font-black uppercase tracking-widest">
         <span>OPEN SOURCE KARAWANG</span><span>✦</span>
         <span>SHIP FAST</span><span>✦</span>
@@ -112,14 +112,14 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
       <div class="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 sm:px-8 md:grid-cols-2">
         <a
           href="/showcase"
-          class="group flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/80 p-8 transition-colors hover:border-emerald-400/50"
+          class="group flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm transition-colors hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none dark:hover:border-emerald-400/50"
         >
           <div>
-            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">01 // SHOWCASE</p>
-            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-50 group-hover:text-emerald-400 transition-colors">
+            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">01 // SHOWCASE</p>
+            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
               Karya Anggota →
             </h2>
-            <p class="mt-2 text-sm text-zinc-400">
+            <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
               Jelajahi project open-source anggota atau pilih langsung repository GitHub Anda untuk dipamerkan.
             </p>
           </div>
@@ -128,14 +128,14 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 
         <a
           href="/events"
-          class="group flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/80 p-8 transition-colors hover:border-emerald-400/50"
+          class="group flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm transition-colors hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none dark:hover:border-emerald-400/50"
         >
           <div>
-            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">02 // AGENDA</p>
-            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-50 group-hover:text-emerald-400 transition-colors">
+            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">02 // AGENDA</p>
+            <h2 class="mt-3 text-2xl font-black uppercase tracking-tight text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
               Meetup &amp; Lab →
             </h2>
-            <p class="mt-2 text-sm text-zinc-400">
+            <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
               Ikuti diskusi arsitektur, live coding, dan meetup rutin developer lokal di Karawang.
             </p>
           </div>
@@ -162,6 +162,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           uniform vec2 u_res;
           uniform float u_time;
           uniform vec2 u_mouse;
+          uniform float u_isDark;
 
           float hash(vec2 p) {
             return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -198,10 +199,15 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             float r = fbm(p * 2.5 + q + vec2(1.7, 9.2) + u_time * 0.15);
             float f = fbm(p * 2.0 + r);
 
-            vec3 col = mix(vec3(0.02, 0.02, 0.03), vec3(0.04, 0.32, 0.22), clamp(f * f * 1.8, 0.0, 1.0));
-            col = mix(col, vec3(0.06, 0.72, 0.50), clamp(length(q) * 0.55, 0.0, 1.0) * 0.45);
-            col *= 1.0 - smoothstep(0.2, 1.1, length(uv - 0.5));
+            vec3 darkCol = mix(vec3(0.02, 0.02, 0.03), vec3(0.04, 0.32, 0.22), clamp(f * f * 1.8, 0.0, 1.0));
+            darkCol = mix(darkCol, vec3(0.06, 0.72, 0.50), clamp(length(q) * 0.55, 0.0, 1.0) * 0.45);
+            darkCol *= 1.0 - smoothstep(0.2, 1.1, length(uv - 0.5));
 
+            vec3 lightCol = mix(vec3(0.96, 0.97, 0.96), vec3(0.76, 0.94, 0.85), clamp(f * f * 1.6, 0.0, 1.0));
+            lightCol = mix(lightCol, vec3(0.45, 0.88, 0.70), clamp(length(q) * 0.45, 0.0, 1.0) * 0.35);
+            lightCol = mix(lightCol, vec3(0.96, 0.96, 0.95), smoothstep(0.3, 1.05, length(uv - 0.5)) * 0.65);
+
+            vec3 col = mix(lightCol, darkCol, u_isDark);
             gl_FragColor = vec4(col, 1.0);
           }
         `;
@@ -230,6 +236,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
         const uRes = gl.getUniformLocation(prog, 'u_res');
         const uTime = gl.getUniformLocation(prog, 'u_time');
         const uMouse = gl.getUniformLocation(prog, 'u_mouse');
+        const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
 
         let mx = 0.5;
         let my = 0.5;
@@ -251,6 +258,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           gl.uniform2f(uRes, canvas.width, canvas.height);
           gl.uniform1f(uTime, (now - start) * 0.001);
           gl.uniform2f(uMouse, mx, my);
+          gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           requestAnimationFrame(render);
         };

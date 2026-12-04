@@ -108,19 +108,19 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
   return (
     <Card className="mt-8 p-6">
       <form action="/api/projects" method="POST">
-        <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             {avatarUrl && (
               <img
                 src={avatarUrl}
                 alt={username}
-                className="h-9 w-9 rounded-full border border-zinc-700 object-cover"
+                className="h-9 w-9 rounded-full border border-zinc-300 object-cover dark:border-zinc-700"
               />
             )}
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">Pamerkan Project Anda</h3>
-              <p className="text-xs text-zinc-400">
-                Pilih repository dari <span className="font-mono text-emerald-400">@{username}</span>
+              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Pamerkan Project Anda</h3>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                Pilih repository dari <span className="font-mono text-emerald-600 dark:text-emerald-400">@{username}</span>
               </p>
             </div>
           </div>
@@ -164,13 +164,13 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
                   className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
                     isSelected
                       ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
-                      : 'border-zinc-800 bg-[#0a0a0a] hover:border-zinc-600'
+                      : 'border-zinc-200 bg-zinc-50/80 hover:border-zinc-400 dark:border-zinc-800 dark:bg-[#0a0a0a] dark:hover:border-zinc-600'
                   }`}
                 >
                   <div className="flex w-full items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <GitBranch className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                      <span className="truncate font-mono text-sm font-semibold text-zinc-100 group-hover:text-emerald-400">
+                      <GitBranch className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                      <span className="truncate font-mono text-sm font-semibold text-zinc-900 group-hover:text-emerald-600 dark:text-zinc-100 dark:group-hover:text-emerald-400">
                         {repo.name}
                       </span>
                     </div>
@@ -185,13 +185,13 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
                     </Badge>
                   </div>
 
-                  <p className="mt-2 line-clamp-2 min-h-[2.25rem] w-full text-xs leading-relaxed text-zinc-400">
+                  <p className="mt-2 line-clamp-2 min-h-[2.25rem] w-full text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {repo.description || 'Tidak ada deskripsi repository.'}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
                     {primaryLang && (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
                         <span
                           className="h-2 w-2 rounded-full"
                           style={{ backgroundColor: LANG_COLORS[primaryLang] || '#10b981' }}
@@ -222,10 +222,10 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
         />
         <input type="hidden" name="tech_stack" value={selected?.tech_stack || ''} />
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-zinc-800/80 pt-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-5 flex flex-col gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800/80 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex-1">
-            <label htmlFor="project-live-url" className="block text-xs font-medium text-zinc-400">
-              Live Demo URL <span className="text-zinc-600">(opsional)</span>
+            <label htmlFor="project-live-url" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Live Demo URL <span className="text-zinc-400 dark:text-zinc-600">(opsional)</span>
             </label>
             <div className="relative mt-1.5">
               <ExternalLink className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />

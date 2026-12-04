@@ -1,5 +1,5 @@
 ---
-// Staggered hexagonal micro-halftone WebGL shader sampling /footer-landscape.webp (2048x1024 POT).
+// Staggered hexagonal micro-halftone WebGL shader adapting seamlessly to Dark & Light modes.
 ---
 
 <canvas
@@ -40,9 +40,9 @@
       uniform float u_mouseActive;
       uniform float u_dpr;
       uniform float u_time;
+      uniform float u_isDark;
 
       void main() {
-        // Staggered hexagonal dot lattice: isotropic round dots with clean spacing (never blocky squares)
         float cssW = u_res.x / u_dpr;
         float pitchX = (cssW < 640.0 ? 3.8 : 4.4) * u_dpr;
         float pitchY = pitchX * 0.8660254;
@@ -54,7 +54,6 @@
         vec2 cellCenter = vec2((col + 0.5) * pitchX + rowOffset, (row + 0.5) * pitchY);
         vec2 local = (gl_FragCoord.xy - cellCenter) / pitchX;
 
-        // Tall, full-bleed bottom-anchored framing
         float texAspect = u_texSize.x / u_texSize.y;
         float drawW = u_res.x;
         float drawH = drawW / texAspect;
@@ -81,14 +80,11 @@
         vec2 uv = clamp(texUV, 0.0, 1.0);
         float rawLum = texture2D(u_tex, uv).r * inBounds;
 
-        // Zone transition: Sawah (left, emerald) -> Kawasan Industri (right, cyan & amber)
         float zoneMix = smoothstep(0.42, 0.62, uv.x);
 
-        // Subtle calm animation
         float wind = sin(uv.x * 16.0 - u_time * 1.15 + uv.y * 7.0) * 0.5 + 0.5;
         float indPulse = sin(u_time * 1.9 + col * 0.27 + row * 0.21) * 0.5 + 0.5;
 
-        // Interactive pointer reveal
         float mDist = length(cellCenter - u_mouse);
         float mInfluence = u_mouseActive * exp(-pow(mDist / (135.0 * u_dpr), 2.0));
 
@@ -102,25 +98,26 @@
         }
         tone = clamp(tone, 0.0, 1.0);
 
-        // Guaranteed gap between adjacent circular dots (max radius 0.365) so every dot stays crisp & round
         float radius = tone * 0.365;
         float aa = max(1.0 / pitchX, 0.06);
         float dotMask = (1.0 - smoothstep(radius - aa, radius + aa, length(local))) * step(0.03, tone);
 
-        vec3 sawahDeep = vec3(0.05, 0.55, 0.38);
-        vec3 sawahBright = vec3(0.55, 0.97, 0.82);
-        vec3 indCool = vec3(0.26, 0.72, 0.90);
-        vec3 indAmber = vec3(0.98, 0.82, 0.42);
+        // Dark mode palette (luminous emerald & cyan-amber glow)
+        vec3 dSawah = mix(vec3(0.05, 0.55, 0.38), vec3(0.55, 0.97, 0.82), smoothstep(0.20, 0.92, tone));
+        vec3 dInd = mix(vec3(0.26, 0.72, 0.90), vec3(0.98, 0.82, 0.42), smoothstep(0.32, 0.92, tone));
+        vec3 darkCol = mix(dSawah, dInd, zoneMix);
+        darkCol = mix(darkCol, vec3(0.92, 1.0, 0.96), mInfluence * 0.42);
 
-        vec3 sawahCol = mix(sawahDeep, sawahBright, smoothstep(0.20, 0.92, tone));
-        vec3 indCol = mix(indCool, indAmber, smoothstep(0.32, 0.92, tone));
-        vec3 finalCol = mix(sawahCol, indCol, zoneMix);
+        // Light mode palette (crisp architectural ink engraving: deep forest green & slate-amber)
+        vec3 lSawah = mix(vec3(0.18, 0.52, 0.38), vec3(0.02, 0.35, 0.24), smoothstep(0.20, 0.92, tone));
+        vec3 lInd = mix(vec3(0.16, 0.32, 0.42), vec3(0.68, 0.38, 0.04), smoothstep(0.32, 0.92, tone));
+        vec3 lightCol = mix(lSawah, lInd, zoneMix);
+        lightCol = mix(lightCol, vec3(0.04, 0.28, 0.18), mInfluence * 0.45);
 
-        finalCol = mix(finalCol, vec3(0.92, 1.0, 0.96), mInfluence * 0.42);
+        vec3 finalCol = mix(lightCol, darkCol, u_isDark);
 
-        // Gentle feather only on the extreme top 36px edge below the section divider
         float topEdgeFade = smoothstep(0.0, 36.0 * u_dpr, u_res.y - cellCenter.y);
-        float alpha = dotMask * smoothstep(0.03, 0.36, tone) * 0.94 * topEdgeFade;
+        float alpha = dotMask * smoothstep(0.03, 0.36, tone) * mix(0.84, 0.94, u_isDark) * topEdgeFade;
 
         gl_FragColor = vec4(finalCol * alpha, alpha);
       }
@@ -169,6 +166,7 @@
     const uMouseActive = gl.getUniformLocation(prog, 'u_mouseActive');
     const uDpr = gl.getUniformLocation(prog, 'u_dpr');
     const uTime = gl.getUniformLocation(prog, 'u_time');
+    const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
 
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -242,6 +240,7 @@
     const startTime = performance.now();
 
     const drawFrame = (now: number) => {
+      const isDark = document.documentElement.classList.contains('dark') ? 1.0 : 0.0;
       currentMouseX += (targetMouseX - currentMouseX) * 0.16;
       currentMouseY += (targetMouseY - currentMouseY) * 0.16;
       currentActive += (targetActive - currentActive) * 0.08;
@@ -257,9 +256,15 @@
       gl.uniform1f(uMouseActive, currentActive);
       gl.uniform1f(uDpr, dpr);
       gl.uniform1f(uTime, reduceMotion ? 0 : (now - startTime) * 0.001);
+      gl.uniform1f(uIsDark, isDark);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
+
+    const mo = new MutationObserver(() => {
+      if (texReady) drawFrame(performance.now());
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     const tick = (now: number) => {
       if (texReady) drawFrame(now);
