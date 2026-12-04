@@ -103,17 +103,16 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 
     <!-- 2. Oversized Kinetic Marquee -->
     <div class="relative z-20 border-y border-zinc-950/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden shadow-[0_-12px_32px_rgba(0,0,0,0.18)] dark:border-white/10">
-      <div class="flex w-max animate-[marquee_18s_linear_infinite] gap-8 whitespace-nowrap font-mono text-sm font-black uppercase tracking-widest">
-        <span>OPEN SOURCE KARAWANG</span><span>✦</span>
-        <span>SHIP FAST</span><span>✦</span>
-        <span>GITHUB SYNC</span><span>✦</span>
-        <span>NO BOILERPLATE</span><span>✦</span>
-        <span>CLOUDFLARE EDGE</span><span>✦</span>
-        <span>OPEN SOURCE KARAWANG</span><span>✦</span>
-        <span>SHIP FAST</span><span>✦</span>
-        <span>GITHUB SYNC</span><span>✦</span>
-        <span>NO BOILERPLATE</span><span>✦</span>
-        <span>CLOUDFLARE EDGE</span>
+      <div class="flex w-max animate-[marquee_24s_linear_infinite] whitespace-nowrap font-mono text-sm font-black uppercase tracking-widest">
+        {[0, 1].map((dup) => (
+          <div class="flex shrink-0 items-center gap-8 pr-8" aria-hidden={dup === 1 ? 'true' : undefined}>
+            <span>OPEN SOURCE KARAWANG</span><span aria-hidden="true">✦</span>
+            <span>SHOWCASE REPO</span><span aria-hidden="true">✦</span>
+            <span>AGENDA MEETUP</span><span aria-hidden="true">✦</span>
+            <span>DEVELOPER LEADERBOARD</span><span aria-hidden="true">✦</span>
+            <span>COMMUNITY PARTNERS</span><span aria-hidden="true">✦</span>
+          </div>
+        ))}
       </div>
     </div>
 
