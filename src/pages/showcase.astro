@@ -80,9 +80,12 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
                         {project.name}
                       </h2>
                       {project.author_username && (
-                        <span class="rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-white/10 dark:text-zinc-400">
+                        <a
+                          href={`/u/${project.author_username}`}
+                          class="rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                        >
                           @{project.author_username}
-                        </span>
+                        </a>
                       )}
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{project.description}</p>

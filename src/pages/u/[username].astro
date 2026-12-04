@@ -1,0 +1,350 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import ReadmeKit from '../../components/ReadmeKit';
+import ProfileStudio from '../../components/ProfileStudio';
+import { BorderBeam } from '../../components/magicui/border-beam';
+import { getSessionUser } from '../../lib/auth';
+import { getMemberByUsername, getProjectsByAuthor } from '../../lib/db';
+import {
+  formatJoinDate,
+  formatMemberCode,
+  formatMemberNumber,
+  getMemberTier,
+  parseFeaturedRepos,
+  parseSkills,
+  type FeaturedRepo,
+} from '../../lib/member';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const viewer = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const requestedUsername = (Astro.params.username ?? '').trim();
+const member = db && requestedUsername ? await getMemberByUsername(db, requestedUsername) : null;
+
+if (!member) {
+  Astro.response.status = 404;
+}
+
+const showcaseProjects = member && db ? await getProjectsByAuthor(db, member.username) : [];
+const curatedFromDb = member ? parseFeaturedRepos(member.featured_repos) : null;
+
+const displayedProjects: FeaturedRepo[] =
+  curatedFromDb !== null
+    ? curatedFromDb
+    : showcaseProjects.map((p) => ({
+        name: p.name,
+        description: p.description,
+        repo_url: p.repo_url,
+        tech_stack: p.tech_stack ?? '',
+      }));
+
+const isOwner = Boolean(member && viewer && viewer.username.toLowerCase() === member.username.toLowerCase());
+const memberCode = member ? formatMemberCode(member.id) : '';
+const memberNumber = member ? formatMemberNumber(member.id) : '';
+const tier = member ? getMemberTier(member.id) : null;
+const skills = member ? parseSkills(member.skills) : [];
+const joinedAt = member ? formatJoinDate(member.created_at) : '';
+const siteOrigin = Astro.url.origin;
+const pageTitle = member
+  ? `${member.name || '@' + member.username} (${memberCode}) — KarawangDev`
+  : 'Member Tidak Ditemukan — KarawangDev';
+const pageDescription = member
+  ? `Profil developer ${memberCode} (@${member.username}) di komunitas KarawangDev.`
+  : 'Halaman profil anggota komunitas developer KarawangDev.';
+---
+
+<BaseLayout title={pageTitle} description={pageDescription}>
+  <Navbar user={viewer} activePath="/profile" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <!-- Subtle architectural dot pattern backdrop -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-40 dark:opacity-25"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      {
+        !member ? (
+          <div data-reveal class="mx-auto max-w-xl rounded-3xl border border-zinc-200 bg-white/95 p-10 text-center shadow-sm dark:border-white/10 dark:bg-zinc-950/90">
+            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+              404 // MEMBER PASS TIDAK DITEMUKAN
+            </p>
+            <h1 class="mt-3 text-3xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
+              @{requestedUsername || 'unknown'} belum terdaftar
+            </h1>
+            <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+              Anggota belum pernah login dengan GitHub ke KarawangDev atau username tidak valid.
+            </p>
+            <div class="mt-7 flex flex-wrap justify-center gap-3">
+              <a
+                href="/showcase"
+                class="rounded-full border border-zinc-300 px-5 py-2.5 font-mono text-xs font-semibold text-zinc-700 hover:border-emerald-500/60 hover:text-zinc-950 dark:border-white/15 dark:text-zinc-300 dark:hover:text-white"
+              >
+                Lihat Showcase
+              </a>
+              <a
+                href="/"
+                class="rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-50 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+              >
+                Kembali ke Home
+              </a>
+            </div>
+          </div>
+        ) : (
+          <>
+            <!-- 1. Digital Developer Pass Card -->
+            <section data-reveal style="--reveal-delay: 40ms" class="relative overflow-hidden rounded-3xl border border-zinc-200 bg-white/95 shadow-lg shadow-zinc-900/5 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none">
+              <BorderBeam client:only="react" size={180} duration={10} />
+
+              <!-- Telemetry Header Bar -->
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-6 py-3.5 dark:border-white/10 dark:bg-white/[0.03] sm:px-8">
+                <div class="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-400">
+                  <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                  <span>KARAWANGDEV // MEMBER PASS</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  {tier && (
+                    <span
+                      class:list={[
+                        'rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider',
+                        tier.key === 'genesis'
+                          ? 'border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          : 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                      ]}
+                    >
+                      {tier.label}
+                    </span>
+                  )}
+                  <span class="rounded-full border border-zinc-300 bg-white px-3 py-1 font-mono text-[11px] font-black tracking-wider text-zinc-950 dark:border-emerald-400/40 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    {memberCode}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Pass Body -->
+              <div class="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-start lg:col-span-8">
+                  <div class="relative shrink-0">
+                    <img
+                      src={member.avatar_url || `https://github.com/${member.username}.png`}
+                      alt={member.name || member.username}
+                      width="96"
+                      height="96"
+                      class="h-20 w-20 rounded-2xl border border-zinc-200 object-cover shadow-sm dark:border-white/15 sm:h-24 sm:w-24"
+                    />
+                    <span class="absolute -bottom-2 -right-2 rounded-lg border border-zinc-200 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-400 shadow dark:border-emerald-400/40">
+                      {memberNumber}
+                    </span>
+                  </div>
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h1 class="text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+                        {member.name || member.username}
+                      </h1>
+                      <a
+                        href={`https://github.com/${member.username}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="font-mono text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                      >
+                        @{member.username} ↗
+                      </a>
+                    </div>
+
+                    <p class="mt-1.5 font-mono text-xs uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                      {member.role || 'Developer'} · {member.zone || 'Karawang, ID'}
+                    </p>
+
+                    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                      {member.bio || 'Aktif membangun produk digital, open-source, dan bertumbuh bersama ekosistem developer Karawang.'}
+                    </p>
+
+                    {skills.length > 0 && (
+                      <div class="mt-4 flex flex-wrap gap-1.5">
+                        {skills.map((skill) => (
+                          <span class="rounded-md border border-zinc-200 bg-zinc-100/80 px-2.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <!-- Right Telemetry Dossier -->
+                <div class="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-5 dark:border-white/10 dark:bg-black/40 lg:col-span-4">
+                  <div class="grid grid-cols-2 gap-3 font-mono">
+                    <div>
+                      <p class="text-[10px] uppercase tracking-wider text-zinc-500">Urutan Gabung</p>
+                      <p class="mt-0.5 text-lg font-black text-zinc-950 dark:text-zinc-50">Member {memberNumber}</p>
+                    </div>
+                    <div>
+                      <p class="text-[10px] uppercase tracking-wider text-zinc-500">Project Tampil</p>
+                      <p class="mt-0.5 text-lg font-black text-emerald-600 dark:text-emerald-400">
+                        {displayedProjects.length}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-zinc-200 pt-3 font-mono text-[11px] text-zinc-600 dark:border-white/10 dark:text-zinc-400">
+                    <div class="flex items-center justify-between">
+                      <span>Bergabung</span>
+                      <span class="font-semibold text-zinc-900 dark:text-zinc-200">{joinedAt}</span>
+                    </div>
+                    <div class="mt-1 flex items-center justify-between">
+                      <span>Koordinat</span>
+                      <span class="text-emerald-700 dark:text-emerald-400">-6.30°S 107.30°E</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-1 flex flex-wrap gap-2 border-t border-zinc-200 pt-3 dark:border-white/10">
+                    <button
+                      id="copy-profile-url"
+                      type="button"
+                      data-url={`${siteOrigin}/u/${member.username}`}
+                      class="flex-1 rounded-full border border-zinc-300 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
+                    >
+                      Copy Profile Link
+                    </button>
+                    {member.website_url && (
+                      <a
+                        href={member.website_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="rounded-full bg-zinc-950 px-3.5 py-1.5 font-mono text-[11px] font-bold text-zinc-50 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+                      >
+                        Website ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 2. Owner Interactive Studio (Edit Profile & Curate Displayed Projects) -->
+            {isOwner && (
+              <ProfileStudio
+                client:only="react"
+                username={member.username}
+                initialRole={member.role || ''}
+                initialZone={member.zone || 'Karawang'}
+                initialBio={member.bio || ''}
+                initialSkills={member.skills || ''}
+                initialWebsiteUrl={member.website_url || ''}
+                initialCuratedRepos={displayedProjects}
+              />
+            )}
+
+            <!-- 3. Curated Projects Section -->
+            <section class="mt-14">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                    01 // FEATURED BUILDS
+                  </p>
+                  <h2 data-reveal style="--reveal-delay: 80ms" class="mt-1.5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+                    Karya &amp; Repository Pilihan
+                  </h2>
+                </div>
+                <a
+                  href="/showcase"
+                  class="font-mono text-xs uppercase tracking-wider text-zinc-600 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
+                >
+                  Jelajahi Showcase Komunitas →
+                </a>
+              </div>
+
+              {displayedProjects.length === 0 ? (
+                <div data-reveal style="--reveal-delay: 120ms" class="mt-6 rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
+                  {isOwner
+                    ? 'Belum ada project yang dipilih. Klik "Atur Profil & Pilih Project" di atas untuk memilih repository GitHub-mu.'
+                    : 'Anggota ini belum memilih repository untuk ditampilkan di profil.'}
+                </div>
+              ) : (
+                <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {displayedProjects.map((project, idx) => {
+                    const tags = project.tech_stack
+                      ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
+                      : [];
+                    return (
+                      <article
+                        data-reveal
+                        style={`--reveal-delay: ${Math.min(idx, 8) * 60}ms`}
+                        class="group flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50"
+                      >
+                        <div>
+                          <div class="flex items-start justify-between gap-2">
+                            <h3 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
+                              {project.name}
+                            </h3>
+                            {idx === 0 && (
+                              <span class="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+                                Featured
+                              </span>
+                            )}
+                          </div>
+                          <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            {project.description || 'Repository open-source oleh @' + member.username}
+                          </p>
+                        </div>
+
+                        <div class="mt-6">
+                          {tags.length > 0 && (
+                            <div class="mb-4 flex flex-wrap gap-1.5">
+                              {tags.slice(0, 4).map((tag) => (
+                                <span class="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <a
+                            href={project.repo_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                          >
+                            Open Repository ↗
+                          </a>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <!-- 4. Interactive GitHub README Kit -->
+            <section data-reveal style="--reveal-delay: 100ms" class="mt-14">
+              <ReadmeKit client:only="react" username={member.username} origin={siteOrigin} memberCode={memberCode} />
+            </section>
+          </>
+        )
+      }
+    </div>
+  </main>
+
+  <Footer />
+
+  <script>
+    const copyBtn = document.getElementById('copy-profile-url') as HTMLButtonElement | null;
+    copyBtn?.addEventListener('click', async () => {
+      const targetUrl = copyBtn.dataset.url || window.location.href;
+      try {
+        await navigator.clipboard.writeText(targetUrl);
+        const original = copyBtn.textContent;
+        copyBtn.textContent = 'Link Tersalin!';
+        setTimeout(() => {
+          copyBtn.textContent = original || 'Copy Profile Link';
+        }, 1600);
+      } catch {}
+    });
+  </script>
+</BaseLayout>

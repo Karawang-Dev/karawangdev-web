@@ -4,14 +4,7 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
-
-interface RepoItem {
-  name: string;
-  description: string;
-  repo_url: string;
-  tech_stack: string;
-  stars: number;
-}
+import { fetchMemberGithubRepos, type GitHubRepoSummary as RepoItem } from '../lib/github';
 
 interface RepoPickerProps {
   username: string;
@@ -45,45 +38,8 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
     let active = true;
     async function load() {
       try {
-        const res = await fetch('/api/projects/my-repos');
-        if (res.ok) {
-          const data = (await res.json()) as { repos?: RepoItem[] };
-          if (active) setRepos(data.repos || []);
-        } else {
-          const ghRes = await fetch(
-            `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=30&type=owner`,
-            { headers: { Accept: 'application/vnd.github+json' } }
-          );
-          if (!ghRes.ok) throw new Error('Gagal memuat daftar repository.');
-          const ghRepos = (await ghRes.json()) as Array<{
-            name: string;
-            description: string | null;
-            html_url: string;
-            language: string | null;
-            topics?: string[];
-            fork: boolean;
-            stargazers_count: number;
-          }>;
-          const mapped = ghRepos
-            .filter((r) => !r.fork)
-            .map((r) => {
-              const tech = new Set<string>();
-              if (r.language) tech.add(r.language);
-              if (Array.isArray(r.topics)) {
-                for (const t of r.topics.slice(0, 5)) {
-                  if (t) tech.add(t);
-                }
-              }
-              return {
-                name: r.name,
-                description: r.description || '',
-                repo_url: r.html_url,
-                tech_stack: Array.from(tech).join(', '),
-                stars: r.stargazers_count,
-              };
-            });
-          if (active) setRepos(mapped);
-        }
+        const items = await fetchMemberGithubRepos(username);
+        if (active) setRepos(items);
       } catch {
         if (active) setError('Gagal memuat daftar repository GitHub.');
       } finally {

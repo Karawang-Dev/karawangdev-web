@@ -39,6 +39,30 @@ export interface GitHubUserInput {
   bio: string | null;
 }
 
+export interface MemberProfile {
+  id: number;
+  github_id: number;
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  zone: string | null;
+  role: string | null;
+  skills: string | null;
+  website_url: string | null;
+  featured_repos: string | null;
+  created_at: string;
+}
+
+export interface UpdateMemberProfileInput {
+  role: string | null;
+  zone: string | null;
+  bio: string | null;
+  skills: string | null;
+  websiteUrl: string | null;
+  featuredReposJson: string | null;
+}
+
 export async function getMemberCount(db: D1Database): Promise<number> {
   try {
     const row = await db.prepare('SELECT COUNT(*) as total FROM members').first<{ total: number }>();
@@ -55,9 +79,9 @@ export async function upsertMember(db: D1Database, input: GitHubUserInput): Prom
        VALUES (?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(github_id) DO UPDATE SET
          username = excluded.username,
-         name = excluded.name,
+         name = COALESCE(NULLIF(members.name, ''), excluded.name),
          avatar_url = excluded.avatar_url,
-         bio = excluded.bio,
+         bio = COALESCE(NULLIF(members.bio, ''), excluded.bio),
          updated_at = datetime('now')`
     )
     .bind(input.githubId, input.username, input.name, input.avatarUrl, input.bio)
@@ -69,6 +93,62 @@ export async function upsertMember(db: D1Database, input: GitHubUserInput): Prom
     .first<{ id: number }>();
 
   return row?.id ?? 0;
+}
+
+export async function getMemberByUsername(db: D1Database, username: string): Promise<MemberProfile | null> {
+  try {
+    return await db
+      .prepare(
+        `SELECT id, github_id, username, name, avatar_url, bio, zone, role, skills, website_url, featured_repos, created_at
+         FROM members
+         WHERE LOWER(username) = LOWER(?)
+         LIMIT 1`
+      )
+      .bind(username)
+      .first<MemberProfile>();
+  } catch {
+    return null;
+  }
+}
+
+export async function updateMemberProfile(
+  db: D1Database,
+  memberId: number,
+  input: UpdateMemberProfileInput
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE members
+       SET role = ?, zone = ?, bio = ?, skills = ?, website_url = ?, featured_repos = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    )
+    .bind(
+      input.role,
+      input.zone,
+      input.bio,
+      input.skills,
+      input.websiteUrl,
+      input.featuredReposJson,
+      memberId
+    )
+    .run();
+}
+
+export async function getProjectsByAuthor(db: D1Database, username: string): Promise<ProjectItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
+         FROM projects
+         WHERE is_active = 1 AND LOWER(author_username) = LOWER(?)
+         ORDER BY id DESC`
+      )
+      .bind(username)
+      .all<ProjectItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function getEvents(db: D1Database): Promise<EventItem[]> {

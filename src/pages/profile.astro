@@ -1,0 +1,13 @@
+---
+import { getSessionUser } from '../lib/auth';
+
+const env = Astro.locals.runtime?.env;
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+
+if (!user) {
+  return Astro.redirect('/api/auth/login', 302);
+}
+
+const qs = Astro.url.search || '';
+return Astro.redirect(`/u/${encodeURIComponent(user.username)}${qs}`, 302);
+---

@@ -1,0 +1,5 @@
+ALTER TABLE members ADD COLUMN zone TEXT;
+ALTER TABLE members ADD COLUMN role TEXT;
+ALTER TABLE members ADD COLUMN skills TEXT;
+ALTER TABLE members ADD COLUMN website_url TEXT;
+ALTER TABLE members ADD COLUMN featured_repos TEXT;
