@@ -787,5 +787,77 @@ _/  \\_________\\_||__||__||_/____/____/____/____/____/____/______________|__`}<
       statusEl.className = `mt-1.5 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
     }
 
+    // Dot-Matrix Horizon Canvas (halftone sphere/horizon)
+    const canvas = document.getElementById('horizon-canvas') as HTMLCanvasElement | null;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      let time = 0;
+
+      const resize = () => {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+      };
+      resize();
+      window.addEventListener('resize', resize);
+
+      const draw = () => {
+        if (!ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const spacing = 12;
+        const cx = w / 2;
+        const cy = h * 1.15;
+        const radius = Math.min(w * 0.72, h * 0.95);
+
+        for (let y = 0; y < h; y += spacing) {
+          for (let x = 0; x < w; x += spacing) {
+            const dx = x - cx;
+            const dy = y - cy;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const ringDiff = Math.abs(dist - radius);
+
+            if (dist <= radius + 40) {
+              const arcGlow = Math.max(0, 1 - ringDiff / 38);
+              const innerFade = dist < radius ? Math.max(0, 1 - (radius - dist) / (radius * 0.45)) * 0.35 : 0;
+              const pulse = 0.85 + 0.15 * Math.sin(time * 0.02 + x * 0.015);
+              const alpha = Math.min(1, (arcGlow * 0.85 + innerFade) * pulse);
+
+              if (alpha > 0.03) {
+                ctx.fillStyle = arcGlow > 0.45
+                  ? `rgba(244, 244, 245, ${alpha})`
+                  : `rgba(16, 185, 129, ${alpha})`;
+                const dotSize = arcGlow > 0.5 ? 2.2 : 1.4;
+                ctx.fillRect(x, y, dotSize, dotSize);
+              }
+            }
+          }
+        }
+        time += 1;
+        requestAnimationFrame(draw);
+      };
+      draw();
+    }
+
+    // Scroll-reveal presentation slides
+    const revealEls = document.querySelectorAll('.reveal-slide');
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('opacity-100', 'translate-y-0');
+              entry.target.classList.remove('opacity-0', 'translate-y-6');
+            }
+          }
+        },
+        { threshold: 0.12 }
+      );
+      revealEls.forEach((el) => {
+        el.classList.add('transition-all', 'duration-700', 'opacity-0', 'translate-y-6');
+        observer.observe(el);
+      });
+    }
   </script>
 </BaseLayout>
