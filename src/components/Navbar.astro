@@ -253,6 +253,17 @@ const memberShort = user?.id ? `#${String(user.id).padStart(3, '0')}` : null;
   const iconOpen = document.getElementById('icon-open');
   const iconClose = document.getElementById('icon-close');
 
+  const closeMenu = () => {
+    if (!menu || menu.classList.contains('hidden')) return;
+    menu.classList.add('opacity-0', '-translate-y-2');
+    setTimeout(() => {
+      menu.classList.add('hidden');
+    }, 180);
+    iconOpen?.classList.remove('hidden');
+    iconClose?.classList.add('hidden');
+    btn?.setAttribute('aria-expanded', 'false');
+  };
+
   btn?.addEventListener('click', () => {
     const isHidden = menu?.classList.contains('hidden');
     if (isHidden) {
@@ -264,13 +275,14 @@ const memberShort = user?.id ? `#${String(user.id).padStart(3, '0')}` : null;
       iconClose?.classList.remove('hidden');
       btn.setAttribute('aria-expanded', 'true');
     } else {
-      menu?.classList.add('opacity-0', '-translate-y-2');
-      setTimeout(() => {
-        menu?.classList.add('hidden');
-      }, 180);
-      iconOpen?.classList.remove('hidden');
-      iconClose?.classList.add('hidden');
-      btn.setAttribute('aria-expanded', 'false');
+      closeMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu && !menu.classList.contains('hidden')) {
+      closeMenu();
+      btn?.focus();
     }
   });
 </script>
