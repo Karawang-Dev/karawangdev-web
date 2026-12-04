@@ -17,6 +17,18 @@ export interface ProjectItem {
   repo_url: string;
   tech_stack: string | null;
   is_active: number;
+  category: string;
+  author_username: string | null;
+  author_avatar: string | null;
+}
+
+export interface CreateMemberProjectInput {
+  name: string;
+  description: string;
+  repoUrl: string;
+  techStack: string | null;
+  authorUsername: string;
+  authorAvatar: string | null;
 }
 
 export interface GitHubUserInput {
@@ -76,18 +88,43 @@ export async function getEvents(db: D1Database): Promise<EventItem[]> {
   }
 }
 
-export async function getActiveProjects(db: D1Database): Promise<ProjectItem[]> {
+export async function getActiveProjects(db: D1Database, category: 'official' | 'member' = 'official'): Promise<ProjectItem[]> {
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, tech_stack, is_active
+        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
          FROM projects
-         WHERE is_active = 1
-         ORDER BY id ASC`
+         WHERE is_active = 1 AND category = ?
+         ORDER BY id DESC`
       )
+      .bind(category)
       .all<ProjectItem>();
     return results ?? [];
   } catch {
     return [];
   }
+}
+
+export async function createMemberProject(db: D1Database, input: CreateMemberProjectInput): Promise<void> {
+  const baseSlug = input.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const slug = `${baseSlug || 'project'}-${Date.now().toString(36)}`;
+
+  await db
+    .prepare(
+      `INSERT INTO projects (name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar)
+       VALUES (?, ?, ?, ?, ?, 1, 'member', ?, ?)`
+    )
+    .bind(
+      input.name,
+      slug,
+      input.description,
+      input.repoUrl,
+      input.techStack,
+      input.authorUsername,
+      input.authorAvatar
+    )
+    .run();
 }

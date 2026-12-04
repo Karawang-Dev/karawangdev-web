@@ -1,0 +1,40 @@
+import type { APIRoute } from 'astro';
+import { getSessionUser } from '../../../lib/auth';
+import { createMemberProject } from '../../../lib/db';
+
+export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => {
+  const env = locals.runtime?.env;
+  if (!env?.DB || !env?.SESSION_SECRET) {
+    return new Response('Server environment is not configured.', { status: 500 });
+  }
+
+  const user = await getSessionUser(cookies, env.SESSION_SECRET);
+  if (!user) {
+    return new Response('Unauthorized. Please login with GitHub first.', { status: 401 });
+  }
+
+  const formData = await request.formData();
+  const name = String(formData.get('name') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const repoUrl = String(formData.get('repo_url') ?? '').trim();
+  const techStack = String(formData.get('tech_stack') ?? '').trim();
+
+  if (!name || !description || !repoUrl) {
+    return new Response('Name, description, and repository URL are required.', { status: 400 });
+  }
+
+  if (!repoUrl.startsWith('https://')) {
+    return new Response('Repository URL must start with https://', { status: 400 });
+  }
+
+  await createMemberProject(env.DB, {
+    name,
+    description,
+    repoUrl,
+    techStack: techStack || null,
+    authorUsername: user.username,
+    authorAvatar: user.avatarUrl,
+  });
+
+  return redirect('/#member-projects', 303);
+};
