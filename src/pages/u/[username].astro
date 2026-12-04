@@ -66,11 +66,11 @@ const pageTitle = member
   ? `${member.name || '@' + member.username} (${memberCode}) — KarawangDev`
   : 'Member Tidak Ditemukan — KarawangDev';
 const pageDescription = member
-  ? `Profil developer ${memberCode} (@${member.username}) di komunitas KarawangDev.`
+  ? `${tier?.label || 'MEMBER'} · ${builderEntry ? `Builder Rank #${String(builderEntry.builder_rank).padStart(2, '0')} (${builderEntry.score} PTS) · ` : ''}${member.role || 'Developer'} di ${member.zone || 'Karawang'}.${member.bio ? ' ' + member.bio : ''}`
   : 'Halaman profil anggota komunitas developer KarawangDev.';
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription}>
+<BaseLayout title={pageTitle} description={pageDescription} type="profile">
   <Navbar user={viewer} activePath="/profile" />
 
   <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">

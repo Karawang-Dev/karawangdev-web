@@ -2,12 +2,26 @@
 interface Props {
   title?: string;
   description?: string;
+  image?: string;
+  imageAlt?: string;
+  type?: 'website' | 'profile';
 }
 
 const {
   title = 'KarawangDev — Komunitas Developer Karawang',
-  description = 'Wajah utama komunitas developer di Karawang. Wadah kolaborasi, belajar bersama, event teknologi, dan project open-source lokal.',
+  description = 'Wajah utama komunitas developer di Karawang. Wadah kolaborasi, showcase open-source, leaderboard developer, dan meetup teknologi lokal.',
+  image = '/og-cover.png',
+  imageAlt = 'KarawangDev — Komunitas Developer & Open-Source Karawang',
+  type = 'website',
 } = Astro.props;
+
+const canonicalOrigin = Astro.url.hostname.endsWith('karawangdev.my.id')
+  ? 'https://karawangdev.my.id'
+  : Astro.url.origin;
+const canonicalUrl = new URL(Astro.url.pathname, canonicalOrigin).toString();
+const ogImageUrl = image.startsWith('http')
+  ? image
+  : new URL(image, canonicalOrigin).toString();
 ---
 
 <!doctype html>
@@ -16,8 +30,33 @@ const {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    <meta name="theme-color" content="#050507" />
+    <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/webp" href="/logo.webp" />
+    <link rel="apple-touch-icon" href="/logo.webp" />
     <title>{title}</title>
+
+    <!-- Open Graph (WhatsApp, Telegram, Facebook, LinkedIn, Discord) -->
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="KarawangDev" />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:secure_url" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalUrl} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={imageAlt} />
     <script is:inline>
       (() => {
         try {
