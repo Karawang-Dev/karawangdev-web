@@ -98,113 +98,63 @@ function formatDate(isoDate: string): string {
     </div>
   </header>
 
-  <main class="relative bg-[#0a0a0b]">
-    <!-- Hero with Interactive 3D Particle Globe -->
-    <section class="relative overflow-hidden border-b border-zinc-800/80 py-16 md:py-24">
+  <main class="bg-[#09090b]">
+    <!-- Hero (Swiss Brutalist-Minimal) -->
+    <section class="border-b border-zinc-800 py-20 md:py-28">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <div class="lg:col-span-7">
-            <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">
-              KARAWANGDEV // OPEN-SOURCE COLLECTIVE
-            </p>
-            <h1 class="mt-5 text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
-              Kode Lokal, <span class="font-accent text-emerald-400">dampak global.</span>
-            </h1>
-            <p class="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-              Komunitas developer Karawang untuk membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya nyata ke ekosistem.
-            </p>
+        <p class="font-mono text-xs uppercase tracking-[0.15em] text-emerald-400">
+          KARAWANGDEV // -6.30°S 107.30°E
+        </p>
+        <h1 class="mt-4 max-w-4xl text-5xl font-semibold tracking-tight text-zinc-50 sm:text-6xl lg:text-7xl lg:leading-[1.04]">
+          Kode Lokal, <span class="font-accent text-emerald-400">dampak global.</span>
+        </h1>
+        <p class="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+          Komunitas developer Karawang. Tempat membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya nyata.
+        </p>
 
-            <div class="mt-8 flex flex-wrap items-center gap-3">
-              {
-                user ? (
-                  <a
-                    href="#member-projects"
-                    class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-                  >
-                    Pamerkan Project (@{user.username}) →
-                  </a>
-                ) : (
-                  <a
-                    href="/api/auth/login"
-                    class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-                  >
-                    Gabung via GitHub →
-                  </a>
-                )
-              }
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          {
+            user ? (
               <a
-                href="#projects"
-                class="inline-flex min-h-[42px] items-center rounded-lg border border-zinc-800 bg-zinc-900/60 px-5 py-2 text-sm font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-50 transition-colors"
+                href="#member-projects"
+                class="inline-flex min-h-[44px] items-center bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
               >
-                Lihat Showcase
+                Pamerkan Project (@{user.username}) →
               </a>
-            </div>
-          </div>
-
-          <!-- Interactive 3D Globe Canvas -->
-          <div class="relative flex items-center justify-center lg:col-span-5">
-            <div class="relative h-[320px] w-[320px] sm:h-[360px] sm:w-[360px]">
-              <canvas id="hero-3d-globe" class="h-full w-full cursor-grab active:cursor-grabbing"></canvas>
-              <div class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-zinc-800 bg-zinc-950/90 px-3 py-1 font-mono text-[10px] text-zinc-400">
-                -6.30°S 107.30°E • DRAG / HOVER
-              </div>
-            </div>
-          </div>
+            ) : (
+              <a
+                href="/api/auth/login"
+                class="inline-flex min-h-[44px] items-center bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
+              >
+                Gabung via GitHub →
+              </a>
+            )
+          }
+          <a
+            href="#member-projects"
+            class="inline-flex min-h-[44px] items-center border border-zinc-800 bg-zinc-950 px-5 py-2.5 text-sm font-medium text-zinc-300 hover:border-zinc-600 hover:text-zinc-50 transition-colors"
+          >
+            Lihat Showcase
+          </a>
         </div>
 
-        <!-- Hover-Glow Stats Strip -->
-        <div class="mt-14 grid grid-cols-1 border border-zinc-800/80 sm:grid-cols-3">
-          <div class="glow-card group relative overflow-hidden border-b border-zinc-800/80 p-6 transition-colors hover:bg-zinc-900/50 sm:border-b-0 sm:border-r">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">01 / Anggota</p>
+        <!-- 1px Swiss Stats Bar -->
+        <div class="mt-16 grid grid-cols-1 border border-zinc-800 sm:grid-cols-3">
+          <div class="border-b border-zinc-800 p-6 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">01 / Anggota</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{memberCount}</p>
-            <p class="mt-1 text-xs text-zinc-400">Terverifikasi via GitHub OAuth</p>
           </div>
-          <div class="glow-card group relative overflow-hidden border-b border-zinc-800/80 p-6 transition-colors hover:bg-zinc-900/50 sm:border-b-0 sm:border-r">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">02 / Project</p>
+          <div class="border-b border-zinc-800 p-6 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">02 / Project</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
-            <p class="mt-1 text-xs text-zinc-400">Open-source utama &amp; karya anggota</p>
           </div>
-          <div class="glow-card group relative overflow-hidden p-6 transition-colors hover:bg-zinc-900/50">
-            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500 group-hover:text-emerald-400 transition-colors">03 / Meetup</p>
+          <div class="p-6">
+            <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">03 / Meetup</p>
             <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{upcomingEvents.length}</p>
-            <p class="mt-1 text-xs text-zinc-400">Agenda diskusi &amp; sharing lokal</p>
           </div>
-        </div>
-      </div>
-
-      <!-- Infinite Tech Stack Marquee -->
-      <div class="mt-14 border-t border-zinc-800/80 bg-zinc-950/60 py-3.5 overflow-hidden">
-        <div class="flex w-max animate-[marquee_28s_linear_infinite] gap-8 whitespace-nowrap font-mono text-xs text-zinc-500">
-          <span>TYPESCRIPT</span><span class="text-emerald-500">•</span>
-          <span>ASTRO</span><span class="text-emerald-500">•</span>
-          <span>CLOUDFLARE D1</span><span class="text-emerald-500">•</span>
-          <span>GO</span><span class="text-emerald-500">•</span>
-          <span>RUST</span><span class="text-emerald-500">•</span>
-          <span>FLUTTER</span><span class="text-emerald-500">•</span>
-          <span>NEXT.JS</span><span class="text-emerald-500">•</span>
-          <span>PYTHON</span><span class="text-emerald-500">•</span>
-          <span>DOCKER</span><span class="text-emerald-500">•</span>
-          <span>TAILWIND CSS</span><span class="text-emerald-500">•</span>
-          <span>TYPESCRIPT</span><span class="text-emerald-500">•</span>
-          <span>ASTRO</span><span class="text-emerald-500">•</span>
-          <span>CLOUDFLARE D1</span><span class="text-emerald-500">•</span>
-          <span>GO</span><span class="text-emerald-500">•</span>
-          <span>RUST</span><span class="text-emerald-500">•</span>
-          <span>FLUTTER</span><span class="text-emerald-500">•</span>
-          <span>NEXT.JS</span><span class="text-emerald-500">•</span>
-          <span>PYTHON</span><span class="text-emerald-500">•</span>
-          <span>DOCKER</span><span class="text-emerald-500">•</span>
-          <span>TAILWIND CSS</span>
         </div>
       </div>
     </section>
-
-    <style>
-      @keyframes marquee {
-        0% { transform: translateX(0); }
-        100% { transform: translateX(-50%); }
-      }
-    </style>
 
     <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
 
