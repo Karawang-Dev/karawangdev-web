@@ -120,3 +120,33 @@ export function consumeOAuthStateCookie(cookies: AstroCookies): string | undefin
   cookies.delete(OAUTH_STATE_COOKIE, { path: '/' });
   return value;
 }
+
+const VOTER_COOKIE = 'kd_voter_id';
+
+/** Returns a stable voter identifier for authenticated members or persistent anonymous browsers. */
+export function resolveVoterKey(
+  cookies: AstroCookies,
+  user: SessionUser | null,
+  options?: { createIfMissing?: boolean; isProd?: boolean }
+): string {
+  if (user) {
+    return `gh:${user.id}`;
+  }
+  const existing = cookies.get(VOTER_COOKIE)?.value;
+  if (existing && /^[a-zA-Z0-9_-]{12,64}$/.test(existing)) {
+    return `anon:${existing}`;
+  }
+  if (!options?.createIfMissing) {
+    return '';
+  }
+
+  const generated = crypto.randomUUID();
+  cookies.set(VOTER_COOKIE, generated, {
+    httpOnly: true,
+    secure: Boolean(options.isProd),
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  return `anon:${generated}`;
+}

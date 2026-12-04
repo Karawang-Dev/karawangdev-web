@@ -22,6 +22,12 @@ export interface ProjectItem {
   author_avatar: string | null;
 }
 
+export interface RankedProjectItem extends ProjectItem {
+  upvotes: number;
+  has_voted: boolean;
+  rank: number;
+}
+
 export interface CreateMemberProjectInput {
   name: string;
   description: string;
@@ -207,4 +213,81 @@ export async function createMemberProject(db: D1Database, input: CreateMemberPro
       input.authorAvatar
     )
     .run();
+}
+
+export async function getRankedMemberProjects(
+  db: D1Database,
+  voterKey: string = ''
+): Promise<RankedProjectItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT
+           p.id, p.name, p.slug, p.description, p.repo_url, p.tech_stack,
+           p.is_active, p.category, p.author_username, p.author_avatar,
+           COUNT(u.id) as upvotes,
+           MAX(CASE WHEN ? != '' AND u.voter_key = ? THEN 1 ELSE 0 END) as voted_flag
+         FROM projects p
+         LEFT JOIN project_upvotes u ON u.project_id = p.id
+         WHERE p.is_active = 1 AND p.category = 'member'
+         GROUP BY p.id
+         ORDER BY upvotes DESC, p.id DESC`
+      )
+      .bind(voterKey, voterKey)
+      .all<ProjectItem & { upvotes: number; voted_flag: number }>();
+
+    return (results ?? []).map((row, index) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      repo_url: row.repo_url,
+      tech_stack: row.tech_stack,
+      is_active: row.is_active,
+      category: row.category,
+      author_username: row.author_username,
+      author_avatar: row.author_avatar,
+      upvotes: Number(row.upvotes ?? 0),
+      has_voted: Number(row.voted_flag ?? 0) > 0,
+      rank: index + 1,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function toggleProjectUpvote(
+  db: D1Database,
+  projectId: number,
+  voterKey: string,
+  memberUsername: string | null = null
+): Promise<{ voted: boolean; found: boolean }> {
+  const target = await db
+    .prepare(`SELECT id FROM projects WHERE id = ? AND is_active = 1 AND category = 'member' LIMIT 1`)
+    .bind(projectId)
+    .first<{ id: number }>();
+
+  if (!target) {
+    return { voted: false, found: false };
+  }
+
+  const existing = await db
+    .prepare(`SELECT id FROM project_upvotes WHERE project_id = ? AND voter_key = ? LIMIT 1`)
+    .bind(projectId, voterKey)
+    .first<{ id: number }>();
+
+  if (existing) {
+    await db.prepare(`DELETE FROM project_upvotes WHERE id = ?`).bind(existing.id).run();
+    return { voted: false, found: true };
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO project_upvotes (project_id, voter_key, member_username)
+       VALUES (?, ?, ?)`
+    )
+    .bind(projectId, voterKey, memberUsername)
+    .run();
+
+  return { voted: true, found: true };
 }
