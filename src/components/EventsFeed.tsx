@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Calendar, ExternalLink, Handshake, MapPin, Sparkles } from 'lucide-react';
+import { AlertTriangle, Calendar, CalendarPlus, Download, ExternalLink, Handshake, MapPin, Sparkles } from 'lucide-react';
 import type { EventItem } from '../lib/db';
 
 interface EventsFeedProps {
@@ -8,7 +8,65 @@ interface EventsFeedProps {
 
 type EventFilter = 'all' | 'official' | 'partner';
 
+function parseEventStart(raw: string): Date | null {
+  const normalized = raw.trim().replace(/\s*WIB$/i, '+07:00').replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2:00');
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function toIcsUtcStamp(d: Date): string {
+  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function buildGoogleCalendarUrl(event: EventItem): string | null {
+  const start = parseEventStart(event.event_date);
+  if (!start) return null;
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: event.title,
+    dates: `${toIcsUtcStamp(start)}/${toIcsUtcStamp(end)}`,
+    details: event.registration_url ? `${event.description}\n\nDaftar: ${event.registration_url}` : event.description,
+    location: event.location,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function downloadEventIcs(event: EventItem): void {
+  const start = parseEventStart(event.event_date);
+  if (!start) return;
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const escapeIcs = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//KarawangDev//Events//ID',
+    'BEGIN:VEVENT',
+    `UID:kd-event-${event.id}@karawangdev.my.id`,
+    `DTSTAMP:${toIcsUtcStamp(new Date())}`,
+    `DTSTART:${toIcsUtcStamp(start)}`,
+    `DTEND:${toIcsUtcStamp(end)}`,
+    `SUMMARY:${escapeIcs(event.title)}`,
+    `DESCRIPTION:${escapeIcs(event.description)}`,
+    `LOCATION:${escapeIcs(event.location)}`,
+    ...(event.registration_url ? [`URL:${event.registration_url}`] : []),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${event.slug || `karawangdev-event-${event.id}`}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function formatEventDate(isoDate: string): string {
+  const d = parseEventStart(isoDate);
+  if (!d) return isoDate;
   try {
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
@@ -16,7 +74,7 @@ function formatEventDate(isoDate: string): string {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-    }).format(new Date(isoDate));
+    }).format(d);
   } catch {
     return isoDate;
   }
@@ -178,17 +236,42 @@ export default function EventsFeed({ events }: EventsFeedProps) {
                       Simulasi Demo — Pendaftaran Belum Aktif
                     </span>
                   ) : (
-                    event.registration_url && (
-                      <a
-                        href={event.registration_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
-                      >
-                        Info &amp; Daftar
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:justify-end">
+                      {buildGoogleCalendarUrl(event) && (
+                        <>
+                          <a
+                            href={buildGoogleCalendarUrl(event)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2.5 py-1 font-mono text-[10px] font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-300 dark:hover:text-emerald-400"
+                            title="Tambahkan ke Google Calendar"
+                          >
+                            <CalendarPlus className="h-3 w-3" />
+                            GCal
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => downloadEventIcs(event)}
+                            className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2.5 py-1 font-mono text-[10px] font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-300 dark:hover:text-emerald-400"
+                            title="Unduh file kalender (.ics)"
+                          >
+                            <Download className="h-3 w-3" />
+                            .ics
+                          </button>
+                        </>
+                      )}
+                      {event.registration_url && (
+                        <a
+                          href={event.registration_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                        >
+                          Info &amp; Daftar
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               </article>

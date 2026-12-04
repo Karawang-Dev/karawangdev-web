@@ -5,6 +5,8 @@ interface Props {
   image?: string;
   imageAlt?: string;
   type?: 'website' | 'profile';
+  noindex?: boolean;
+  structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
@@ -13,6 +15,8 @@ const {
   image = '/og-cover.png',
   imageAlt = 'KarawangDev — Komunitas Developer & Open-Source Karawang',
   type = 'website',
+  noindex = false,
+  structuredData,
 } = Astro.props;
 
 const canonicalOrigin = Astro.url.hostname.endsWith('karawangdev.my.id')
@@ -22,6 +26,37 @@ const canonicalUrl = new URL(Astro.url.pathname, canonicalOrigin).toString();
 const ogImageUrl = image.startsWith('http')
   ? image
   : new URL(image, canonicalOrigin).toString();
+
+const globalSchemas: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'KarawangDev',
+    url: canonicalOrigin,
+    logo: `${canonicalOrigin}/logo.webp`,
+    description: 'Komunitas developer dan ekosistem open-source lokal di Karawang, Indonesia.',
+    areaServed: 'Karawang, Jawa Barat, Indonesia',
+    sameAs: [
+      'https://github.com/karawang-dev',
+      'https://instagram.com/karawangdev',
+      'https://www.linkedin.com/company/karawangdev',
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'KarawangDev',
+    url: canonicalOrigin,
+    inLanguage: 'id-ID',
+  },
+];
+
+const extraSchemas = structuredData
+  ? Array.isArray(structuredData)
+    ? structuredData
+    : [structuredData]
+  : [];
+const allSchemas = [...globalSchemas, ...extraSchemas];
 ---
 
 <!doctype html>
@@ -30,6 +65,7 @@ const ogImageUrl = image.startsWith('http')
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#050507" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/webp" href="/logo.webp" />
@@ -57,6 +93,7 @@ const ogImageUrl = image.startsWith('http')
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="twitter:image:alt" content={imageAlt} />
+    <script type="application/ld+json" set:html={JSON.stringify(allSchemas)} />
     <script is:inline>
       (() => {
         try {

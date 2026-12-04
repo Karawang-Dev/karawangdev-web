@@ -22,6 +22,7 @@ const initialData = isAdmin && db ? await getAdminDashboardData(db) : null;
 <BaseLayout
   title="Admin Console — KarawangDev"
   description="Panel internal admin KarawangDev untuk moderasi partner, agenda event, showcase repo, dan akses pengurus."
+  noindex={true}
 >
   <Navbar user={user} activePath="/admin" />
 

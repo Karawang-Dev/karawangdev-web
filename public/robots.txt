@@ -1,0 +1,54 @@
+User-agent: *
+Allow: /
+Allow: /_astro/
+Allow: /og-cover.png
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.xml
+Disallow: /admin
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /profile
+
+# Open access for AI Search & Answer Engines
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /api/admin/
+Disallow: /api/auth/
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+User-agent: Diffbot
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+Host: https://karawangdev.my.id
+Sitemap: https://karawangdev.my.id/sitemap.xml

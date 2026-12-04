@@ -13,11 +13,34 @@ const db = env?.DB;
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const events = db ? await getEvents(db) : [];
 const partners = db ? await getActivePartners(db) : [];
+
+const realEventSchemas = events
+  .filter((ev) => Number(ev.is_demo) === 0)
+  .map((ev) => ({
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: ev.title,
+    description: ev.description,
+    startDate: ev.event_date,
+    eventStatus: 'https://schema.org/EventScheduled',
+    location: {
+      '@type': 'Place',
+      name: ev.location,
+      address: 'Karawang, Jawa Barat, Indonesia',
+    },
+    organizer: {
+      '@type': 'Organization',
+      name: ev.partner_name ? `${ev.partner_name} & KarawangDev` : 'KarawangDev',
+      url: ev.partner_website_url || 'https://karawangdev.my.id',
+    },
+    ...(ev.registration_url ? { url: ev.registration_url } : {}),
+  }));
 ---
 
 <BaseLayout
   title="Events & Partner Agenda — KarawangDev"
   description="Jadwal meetup resmi KarawangDev dan kolaborasi event dari Community Partner teknologi di Karawang."
+  structuredData={realEventSchemas}
 >
   <Navbar user={user} activePath="/events" />
 
