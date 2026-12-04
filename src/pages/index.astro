@@ -23,25 +23,25 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 
   <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
     <!-- 1. Full-Viewport Experimental Hero with Interactive Aurora Mesh Canvas -->
-    <section class="relative flex min-h-screen flex-col justify-between px-4 pt-28 pb-12 sm:px-8">
+    <section class="relative flex min-h-[100dvh] flex-col justify-between px-4 pt-28 pb-10 sm:px-8 sm:pb-12">
       <canvas id="exp-aurora-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
 
       <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
         <div
           data-reveal
           style="--reveal-delay: 40ms"
-          class="mb-6 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400"
+          class="mb-6 flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400 sm:text-[11px] sm:tracking-[0.2em]"
         >
-          <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
+          <span class="inline-block h-2 w-2 shrink-0 animate-ping rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
           <span>EXPERIMENTAL COLLECTIVE // -6.30°S 107.30°E</span>
         </div>
 
         <h1 class="text-[clamp(3rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-950 dark:text-zinc-50">
-          <span class="block overflow-hidden">
-            <span class="scramble-text block" data-reveal="mask" style="--reveal-delay: 110ms" data-value="KARAWANG">KARAWANG</span>
+          <span class="block" data-reveal="mask" style="--reveal-delay: 110ms">
+            <span class="mask-inner scramble-text" data-value="KARAWANG">KARAWANG</span>
           </span>
-          <span class="block overflow-hidden">
-            <span class="scramble-text block text-emerald-600 dark:text-emerald-400" data-reveal="mask" style="--reveal-delay: 200ms" data-value="BUILDERS.">BUILDERS.</span>
+          <span class="block text-emerald-600 dark:text-emerald-400" data-reveal="mask" style="--reveal-delay: 200ms">
+            <span class="mask-inner scramble-text" data-value="BUILDERS.">BUILDERS.</span>
           </span>
         </h1>
 

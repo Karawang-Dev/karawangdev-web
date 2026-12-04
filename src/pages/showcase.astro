@@ -25,8 +25,10 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">01 // SHOWCASE</p>
-          <h1 class="mt-2 overflow-hidden text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
-            <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">Karya Anggota</span>
+          <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+            <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
+              <span class="mask-inner">Karya Anggota</span>
+            </span>
           </h1>
           <p data-reveal style="--reveal-delay: 190ms" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Pilih repository GitHub Anda dan pamerkan langsung ke komunitas KarawangDev.
