@@ -3,7 +3,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import RepoPicker from '../components/RepoPicker';
-import { BorderBeam } from '../components/magicui/border-beam';
 import { FlickeringGrid } from '../components/magicui/flickering-grid';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects } from '../lib/db';
@@ -12,7 +11,27 @@ const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
+
+const sections = [
+  {
+    code: '01 // OFFICIAL LAB',
+    title: 'Project Resmi KarawangDev',
+    subtitle: 'Inisiatif open-source inti yang dikelola bersama oleh kolektif KarawangDev.',
+    items: officialProjects,
+    isOfficial: true,
+    emptyText: 'BELUM ADA PROJECT RESMI YANG AKTIF.',
+  },
+  {
+    code: '02 // COMMUNITY BUILDS',
+    title: 'Karya Anggota',
+    subtitle: 'Repository dan eksperimen nyata yang dikirimkan langsung oleh developer Karawang.',
+    items: memberProjects,
+    isOfficial: false,
+    emptyText: 'BELUM ADA PROJECT ANGGOTA YANG DIPAMERKAN.',
+  },
+];
 ---
 
 <BaseLayout title="Showcase — KarawangDev">
@@ -22,105 +41,138 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
     <FlickeringGrid client:only="react" maxOpacity={0.14} className="opacity-60" />
 
     <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex flex-col gap-5 border-b border-zinc-200 pb-8 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">01 // SHOWCASE</p>
+          <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+            SHOWCASE // OPEN SOURCE
+          </p>
           <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
             <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
-              <span class="mask-inner">Karya Anggota</span>
+              <span class="mask-inner">Karya &amp; Lab</span>
             </span>
           </h1>
-          <p data-reveal style="--reveal-delay: 190ms" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Pilih repository GitHub Anda dan pamerkan langsung ke komunitas KarawangDev.
+          <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
+            Eksplorasi project resmi KarawangDev dan repository open-source karya developer lokal.
           </p>
+        </div>
+
+        <div data-reveal style="--reveal-delay: 240ms" class="shrink-0">
+          {
+            user ? (
+              <button
+                id="toggle-submit-project"
+                type="button"
+                class="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-50 shadow-sm transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+              >
+                + Pamerkan Project
+              </button>
+            ) : (
+              <a
+                href="/api/auth/login"
+                class="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-50 shadow-sm transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+              >
+                Login GitHub untuk Submit →
+              </a>
+            )
+          }
         </div>
       </div>
 
-      {
-        user ? (
-          <div data-reveal style="--reveal-delay: 240ms" class="relative rounded-xl">
-            <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />
-            <BorderBeam client:only="react" size={120} duration={8} />
-          </div>
-        ) : (
-          <div data-reveal style="--reveal-delay: 240ms" class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-6 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none sm:flex-row sm:items-center">
-            <p class="text-sm text-zinc-600 dark:text-zinc-400">
-              Login dengan GitHub untuk memilih repository dan langsung memamerkannya di sini.
-            </p>
-            <a
-              href="/api/auth/login"
-              class="inline-flex shrink-0 items-center rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-50 hover:bg-emerald-600 transition-colors dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
-            >
-              Login with GitHub →
-            </a>
-          </div>
-        )
-      }
+      {user && <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />}
 
-      {
-        memberProjects.length === 0 ? (
-          <div data-reveal style="--reveal-delay: 280ms" class="mt-10 rounded-2xl border border-dashed border-zinc-300 p-12 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
-            BELUM ADA PROJECT YANG DIPAMERKAN.
+      {sections.map((section, sIdx) => (
+        <section class={sIdx === 0 ? 'mt-12' : 'mt-16 border-t border-zinc-200 pt-12 dark:border-white/10'}>
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                {section.code}
+              </p>
+              <h2 data-reveal style="--reveal-delay: 60ms" class="mt-1.5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+                {section.title}
+              </h2>
+              <p data-reveal style="--reveal-delay: 110ms" class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                {section.subtitle}
+              </p>
+            </div>
+            <p class="font-mono text-xs text-zinc-500">{section.items.length} project</p>
           </div>
-        ) : (
-          <div class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {memberProjects.map((project, idx) => {
-              const tags = project.tech_stack
-                ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
-                : [];
-              return (
-                <article
-                  data-reveal
-                  style={`--reveal-delay: ${Math.min(idx, 8) * 65}ms`}
-                  class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-transform duration-200 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50"
-                >
-                  <div>
-                    <div class="flex items-center justify-between gap-2">
-                      <h2 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
-                        {project.name}
-                      </h2>
-                      {project.author_username && (
-                        <a
-                          href={`/u/${project.author_username}`}
-                          class="rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
-                        >
-                          @{project.author_username}
-                        </a>
-                      )}
-                    </div>
-                    <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{project.description}</p>
-                  </div>
-                  <div class="mt-6">
-                    {tags.length > 0 && (
-                      <div class="mb-4 flex flex-wrap gap-1.5">
-                        {tags.slice(0, 4).map((tag) => (
-                          <span class="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
-                            {tag}
+
+          {section.items.length === 0 ? (
+            <div data-reveal style="--reveal-delay: 140ms" class="mt-6 rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
+              {section.emptyText}
+            </div>
+          ) : (
+            <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {section.items.map((project, idx) => {
+                const tags = project.tech_stack
+                  ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
+                  : [];
+                return (
+                  <article
+                    data-reveal
+                    style={`--reveal-delay: ${Math.min(idx, 8) * 65}ms`}
+                    class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-transform duration-200 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50"
+                  >
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
+                          {project.name}
+                        </h3>
+                        {section.isOfficial ? (
+                          <span class="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                            Official
                           </span>
-                        ))}
+                        ) : (
+                          project.author_username && (
+                            <a
+                              href={`/u/${project.author_username}`}
+                              class="shrink-0 rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                            >
+                              @{project.author_username}
+                            </a>
+                          )
+                        )}
                       </div>
-                    )}
-                    <a
-                      href={project.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                    >
-                      Open Repo ↗
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )
-      }
+                      <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{project.description}</p>
+                    </div>
+
+                    <div class="mt-6">
+                      {tags.length > 0 && (
+                        <div class="mb-4 flex flex-wrap gap-1.5">
+                          {tags.slice(0, 4).map((tag) => (
+                            <span class="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <a
+                        href={project.repo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                      >
+                        Open Repo ↗
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   </main>
 
   <Footer />
 
   <script>
+    const submitToggleBtn = document.getElementById('toggle-submit-project');
+    submitToggleBtn?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('repo-picker:toggle'));
+    });
+
     document.querySelectorAll('.tilt-card').forEach((card) => {
       const el = card as HTMLElement;
       el.addEventListener('mousemove', (e) => {

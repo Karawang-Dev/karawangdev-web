@@ -41,5 +41,5 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
     return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });
   }
 
-  return redirect('/#member-projects', 303);
+  return redirect('/showcase', 303);
 };

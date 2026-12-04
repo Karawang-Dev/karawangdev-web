@@ -27,19 +27,37 @@ const LANG_COLORS: Record<string, string> = {
 };
 
 export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
+  const [open, setOpen] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [repos, setRepos] = useState<RepoItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<RepoItem | null>(null);
   const [liveUrl, setLiveUrl] = useState('');
 
   useEffect(() => {
+    const onToggle = () => setOpen((prev) => !prev);
+    const onOpen = () => setOpen(true);
+    window.addEventListener('repo-picker:toggle', onToggle);
+    window.addEventListener('repo-picker:open', onOpen);
+    return () => {
+      window.removeEventListener('repo-picker:toggle', onToggle);
+      window.removeEventListener('repo-picker:open', onOpen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open || hasLoaded) return;
     let active = true;
+    setLoading(true);
     async function load() {
       try {
         const items = await fetchMemberGithubRepos(username);
-        if (active) setRepos(items);
+        if (active) {
+          setRepos(items);
+          setHasLoaded(true);
+        }
       } catch {
         if (active) setError('Gagal memuat daftar repository GitHub.');
       } finally {
@@ -50,7 +68,7 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
     return () => {
       active = false;
     };
-  }, [username]);
+  }, [open, hasLoaded, username]);
 
   const filtered = search.trim()
     ? repos.filter(
@@ -61,8 +79,10 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
       )
     : repos;
 
+  if (!open) return null;
+
   return (
-    <Card className="mt-8 p-6">
+    <Card className="mt-8 border-emerald-500/35 p-6 shadow-lg dark:border-emerald-400/30">
       <form action="/api/projects" method="POST">
         <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -80,15 +100,24 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
               </p>
             </div>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari repository..."
-              className="pl-9 text-xs"
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari repository..."
+                className="pl-9 text-xs"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="shrink-0 rounded-full border border-zinc-300 px-3 py-1.5 font-mono text-[11px] text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:text-zinc-400 dark:hover:text-zinc-100"
+            >
+              Tutup
+            </button>
           </div>
         </div>
 
