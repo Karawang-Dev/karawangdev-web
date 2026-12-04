@@ -308,106 +308,77 @@ function formatDate(isoDate: string): string {
       {
         user ? (
           <form
+            id="showcase-form"
             action="/api/projects"
             method="POST"
-            class="mt-8 rounded-xl border border-zinc-800 bg-zinc-900/70 p-6"
+            class="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 shadow-xl"
           >
-            <h3 class="text-base font-semibold text-zinc-100">
-              Pamerkan Project Anda (@{user.username})
-            </h3>
-            <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div class="md:col-span-2">
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <label for="github-repo-search" class="block text-xs font-medium text-zinc-400">
-                    Pilih dari Repository GitHub (@{user.username})
-                  </label>
-                  <input
-                    id="github-repo-search"
-                    type="search"
-                    placeholder="Cari repository..."
-                    class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none sm:w-56"
+            <div class="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex items-center gap-3">
+                {user.avatarUrl && (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.username}
+                    class="h-10 w-10 rounded-full border border-zinc-700 object-cover"
                   />
-                </div>
-                <div
-                  id="github-repo-picker"
-                  data-username={user.username}
-                  class="mt-2.5 grid max-h-60 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2.5 sm:grid-cols-2"
-                >
-                  <p class="col-span-full py-4 text-center text-xs text-zinc-500">
-                    Memuat daftar repository Anda...
+                )}
+                <div>
+                  <h3 class="text-base font-semibold text-zinc-100">
+                    Pamerkan Project Anda
+                  </h3>
+                  <p class="text-xs text-zinc-400">
+                    Pilih langsung repository GitHub dari <span class="font-mono text-emerald-400">@{user.username}</span>
                   </p>
                 </div>
               </div>
-              <div class="md:col-span-2">
-                <label for="project-repo" class="block text-xs font-medium text-zinc-400">
-                  URL Repository (GitHub / GitLab)
-                </label>
-                <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                  <input
-                    id="project-repo"
-                    name="repo_url"
-                    type="url"
-                    required
-                    placeholder="https://github.com/username/repo"
-                    class="w-full flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
-                  />
-                  <button
-                    id="fetch-repo-btn"
-                    type="button"
-                    class="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-100 hover:border-emerald-500 hover:text-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50"
-                  >
-                    Ambil dari Repo
-                  </button>
-                </div>
-                <p id="repo-fetch-status" class="mt-1.5 hidden text-xs"></p>
-              </div>
-              <div class="md:col-span-2">
-                <label for="project-name" class="block text-xs font-medium text-zinc-400">
-                  Nama Project
-                </label>
+              <div class="relative w-full sm:w-64">
                 <input
-                  id="project-name"
-                  name="name"
-                  type="text"
-                  required
-                  placeholder="misal: karawang-cli"
-                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  id="github-repo-search"
+                  type="search"
+                  placeholder="Cari repository..."
+                  class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
                 />
-              </div>
-              <div class="md:col-span-2">
-                <label for="project-desc" class="block text-xs font-medium text-zinc-400">
-                  Deskripsi Singkat
-                </label>
-                <input
-                  id="project-desc"
-                  name="description"
-                  type="text"
-                  required
-                  placeholder="Jelaskan fungsi utama project Anda dalam 1-2 kalimat."
-                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div class="md:col-span-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div class="flex-1">
-                  <label for="project-tech" class="block text-xs font-medium text-zinc-400">
-                    Tech Stack (pisahkan dengan koma)
-                  </label>
-                  <input
-                    id="project-tech"
-                    name="tech_stack"
-                    type="text"
-                    placeholder="Astro, TypeScript, Cloudflare"
-                    class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  class="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  Publikasikan Project
-                </button>
               </div>
             </div>
+
+            <div
+              id="github-repo-picker"
+              data-username={user.username}
+              class="mt-5 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2"
+            >
+              <div class="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-10 text-center">
+                <p class="text-xs text-zinc-400">Memuat daftar repository GitHub Anda...</p>
+              </div>
+            </div>
+
+            <input id="project-repo" name="repo_url" type="hidden" required />
+            <input id="project-name" name="name" type="hidden" required />
+            <input id="project-desc" name="description" type="hidden" required />
+            <input id="project-tech" name="tech_stack" type="hidden" />
+
+            <div class="mt-5 flex flex-col gap-3 border-t border-zinc-800/80 pt-5 sm:flex-row sm:items-end sm:justify-between">
+              <div class="flex-1">
+                <label for="project-live-url" class="block text-xs font-medium text-zinc-400">
+                  Live Demo / Preview URL <span class="text-zinc-600">(opsional)</span>
+                </label>
+                <input
+                  id="project-live-url"
+                  name="live_url"
+                  type="url"
+                  placeholder="https://project-anda.pages.dev"
+                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <button
+                id="publish-project-btn"
+                type="submit"
+                disabled
+                class="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-lg bg-emerald-500 px-6 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Publikasikan Project
+              </button>
+            </div>
+            <p id="repo-fetch-status" class="mt-2 hidden text-xs"></p>
           </form>
         ) : (
           <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 sm:flex-row sm:items-center">
@@ -519,8 +490,23 @@ function formatDate(isoDate: string): string {
     const nameInput = document.getElementById('project-name') as HTMLInputElement | null;
     const descInput = document.getElementById('project-desc') as HTMLInputElement | null;
     const techInput = document.getElementById('project-tech') as HTMLInputElement | null;
-    const fetchBtn = document.getElementById('fetch-repo-btn') as HTMLButtonElement | null;
+    const publishBtn = document.getElementById('publish-project-btn') as HTMLButtonElement | null;
     const statusEl = document.getElementById('repo-fetch-status');
+
+    const LANG_COLORS: Record<string, string> = {
+      TypeScript: '#3178c6',
+      JavaScript: '#f1e05a',
+      Astro: '#ff5a03',
+      Python: '#3572A5',
+      Go: '#00ADD8',
+      Rust: '#dea584',
+      Dart: '#00B4AB',
+      PHP: '#4F5D95',
+      HTML: '#e34c26',
+      CSS: '#563d7c',
+      Vue: '#41b883',
+      Svelte: '#ff3e00',
+    };
 
     interface RepoItem {
       name: string;
@@ -556,52 +542,89 @@ function formatDate(isoDate: string): string {
         const isSelected = selectedRepoUrl === repo.repo_url;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `flex flex-col items-start justify-between rounded-lg border p-3 text-left transition-colors ${
+        btn.className = `group flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
           isSelected
-            ? 'border-emerald-500 bg-emerald-500/10'
-            : 'border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 hover:bg-zinc-900'
+            ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40'
+            : 'border-zinc-800 bg-zinc-950/80 hover:border-zinc-700 hover:bg-zinc-900'
         }`;
 
         const topRow = document.createElement('div');
-        topRow.className = 'flex w-full items-center justify-between gap-2';
+        topRow.className = 'flex w-full items-start justify-between gap-2';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'flex min-w-0 items-center gap-2';
 
         const title = document.createElement('span');
-        title.className = 'truncate font-mono text-xs font-semibold text-zinc-100';
+        title.className = 'truncate font-mono text-sm font-semibold text-zinc-100 group-hover:text-emerald-400 transition-colors';
         title.textContent = repo.name;
 
-        const badge = document.createElement('span');
-        badge.className = `shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+        const visBadge = document.createElement('span');
+        visBadge.className = 'shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-medium text-zinc-400';
+        visBadge.textContent = 'Public';
+
+        titleWrap.appendChild(title);
+        titleWrap.appendChild(visBadge);
+
+        const selectBadge = document.createElement('span');
+        selectBadge.className = `shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
           isSelected
             ? 'bg-emerald-500 text-zinc-950'
-            : 'bg-zinc-800 text-zinc-400'
+            : 'bg-zinc-800/90 text-zinc-400 group-hover:text-zinc-200'
         }`;
-        badge.textContent = isSelected ? 'Dipilih' : repo.stars > 0 ? `★ ${repo.stars}` : 'Pilih';
+        selectBadge.textContent = isSelected ? '✓ Dipilih' : 'Pilih';
 
-        topRow.appendChild(title);
-        topRow.appendChild(badge);
+        topRow.appendChild(titleWrap);
+        topRow.appendChild(selectBadge);
         btn.appendChild(topRow);
 
-        if (repo.description) {
-          const desc = document.createElement('p');
-          desc.className = 'mt-1 line-clamp-1 w-full text-[11px] text-zinc-400';
-          desc.textContent = repo.description;
-          btn.appendChild(desc);
+        const desc = document.createElement('p');
+        desc.className = 'mt-2 line-clamp-2 min-h-[2.25rem] w-full text-xs leading-relaxed text-zinc-400';
+        desc.textContent = repo.description || 'Tidak ada deskripsi repository.';
+        btn.appendChild(desc);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'mt-3 flex flex-wrap items-center gap-3 text-[11px] text-zinc-400';
+
+        const techList = repo.tech_stack
+          ? repo.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
+          : [];
+        const primaryLang = techList[0];
+
+        if (primaryLang) {
+          const langWrap = document.createElement('span');
+          langWrap.className = 'inline-flex items-center gap-1.5 font-medium text-zinc-300';
+          const dot = document.createElement('span');
+          dot.className = 'h-2.5 w-2.5 rounded-full';
+          dot.style.backgroundColor = LANG_COLORS[primaryLang] || '#10b981';
+          langWrap.appendChild(dot);
+          langWrap.appendChild(document.createTextNode(primaryLang));
+          metaRow.appendChild(langWrap);
         }
 
-        if (repo.tech_stack) {
-          const tech = document.createElement('p');
-          tech.className = 'mt-1.5 truncate w-full font-mono text-[10px] text-emerald-400/80';
-          tech.textContent = repo.tech_stack;
-          btn.appendChild(tech);
+        if (repo.stars > 0) {
+          const starsWrap = document.createElement('span');
+          starsWrap.className = 'inline-flex items-center gap-1 text-zinc-400';
+          starsWrap.textContent = `★ ${repo.stars}`;
+          metaRow.appendChild(starsWrap);
         }
+
+        for (const topic of techList.slice(1, 4)) {
+          const pill = document.createElement('span');
+          pill.className = 'rounded-full bg-zinc-800/80 px-2 py-0.5 font-mono text-[10px] text-zinc-300';
+          pill.textContent = topic;
+          metaRow.appendChild(pill);
+        }
+
+        btn.appendChild(metaRow);
 
         btn.addEventListener('click', () => {
           selectedRepoUrl = repo.repo_url;
           if (repoInput) repoInput.value = repo.repo_url;
           if (nameInput) nameInput.value = repo.name;
-          if (descInput) descInput.value = repo.description;
+          if (descInput) descInput.value = repo.description || `Project ${repo.name} oleh @${repoPicker.dataset.username}`;
           if (techInput) techInput.value = repo.tech_stack;
-          setStatus(`Terpilih: ${repo.name}. Silakan periksa kembali sebelum dipublikasikan.`);
+          if (publishBtn) publishBtn.disabled = false;
+          setStatus(`Siap dipublikasikan: ${repo.name}`);
           renderRepoCards(repoSearch?.value || '');
         });
 
@@ -681,49 +704,5 @@ function formatDate(isoDate: string): string {
       statusEl.className = `mt-1.5 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
     }
 
-    async function fetchRepoInfo() {
-      if (!repoInput || !fetchBtn) return;
-      const url = repoInput.value.trim();
-      if (!url) {
-        setStatus('Masukkan URL repository GitHub atau GitLab terlebih dahulu.', true);
-        repoInput.focus();
-        return;
-      }
-
-      fetchBtn.disabled = true;
-      const originalText = fetchBtn.textContent;
-      fetchBtn.textContent = 'Mengambil...';
-      setStatus('Membaca metadata repository...');
-
-      try {
-        const res = await fetch(`/api/projects/repo-info?url=${encodeURIComponent(url)}`);
-        const data = (await res.json()) as {
-          name?: string;
-          description?: string;
-          tech_stack?: string;
-          repo_url?: string;
-          error?: string;
-        };
-
-        if (!res.ok) {
-          setStatus(data.error || 'Gagal mengambil data repository.', true);
-          return;
-        }
-
-        if (nameInput && data.name) nameInput.value = data.name;
-        if (descInput && data.description) descInput.value = data.description;
-        if (techInput && data.tech_stack) techInput.value = data.tech_stack;
-        if (data.repo_url) repoInput.value = data.repo_url;
-
-        setStatus('Berhasil mengambil data repo. Silakan periksa kembali sebelum dipublikasikan.');
-      } catch {
-        setStatus('Gagal terhubung ke server. Coba lagi.', true);
-      } finally {
-        fetchBtn.disabled = false;
-        fetchBtn.textContent = originalText || 'Ambil dari Repo';
-      }
-    }
-
-    fetchBtn?.addEventListener('click', fetchRepoInfo);
   </script>
 </BaseLayout>
