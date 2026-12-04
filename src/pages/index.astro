@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import KarawangMap from '../components/KarawangMap';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
 
@@ -99,7 +100,14 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
       }
     </style>
 
-    <!-- 3. Quick Navigation Hub -->
+    <!-- 3. Interactive Peta Karawang (Sawah, Kota & Industri) -->
+    <KarawangMap
+      client:only="react"
+      memberCount={memberCount}
+      projectCount={officialProjects.length + memberProjects.length}
+    />
+
+    <!-- 4. Quick Navigation Hub -->
     <section class="py-20">
       <div class="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 sm:px-8 md:grid-cols-2">
         <a
