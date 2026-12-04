@@ -97,7 +97,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
     </section>
 
     <!-- 2. Oversized Kinetic Marquee -->
-    <div class="border-y border-zinc-950/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden dark:border-white/10">
+    <div class="relative z-20 border-y border-zinc-950/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden shadow-[0_-12px_32px_rgba(0,0,0,0.18)] dark:border-white/10">
       <div class="flex w-max animate-[marquee_18s_linear_infinite] gap-8 whitespace-nowrap font-mono text-sm font-black uppercase tracking-widest">
         <span>OPEN SOURCE KARAWANG</span><span>✦</span>
         <span>SHIP FAST</span><span>✦</span>
@@ -244,10 +244,12 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             float minDim = min(u_res.x, u_res.y);
             vec2 uv = gl_FragCoord.xy / u_res.xy;
             vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / minDim;
-            p.y -= u_scroll * 0.42;
-            p *= 1.0 + u_scroll * 0.08;
+            // Positive +y shifts sample upward in WebGL space so contours lag behind downward page scroll
+            p.y += u_scroll * 0.78;
+            p *= 1.0 + u_scroll * 0.14;
             vec2 mPos = (u_mouse * u_res.xy - 0.5 * u_res.xy) / minDim;
-            mPos.y -= u_scroll * 0.42;
+            mPos.y += u_scroll * 0.78;
+            mPos *= 1.0 + u_scroll * 0.14;
 
             float eps = 0.0025;
             float h0 = elevation(p, mPos, u_mouseActive, u_time);
@@ -265,9 +267,9 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             float minorLine = 1.0 - smoothstep(0.35 * u_dpr, 1.25 * u_dpr, pxMinor);
             float majorLine = 1.0 - smoothstep(0.55 * u_dpr, 1.55 * u_dpr, pxMajor);
 
-            // Faint cartographic coordinate cross-ticks drifting at an intermediate parallax plane
+            // Faint cartographic coordinate cross-ticks drifting slower than scroll
             float gridStep = 72.0 * u_dpr;
-            vec2 gridCoord = vec2(gl_FragCoord.x, gl_FragCoord.y - u_scroll * 140.0 * u_dpr);
+            vec2 gridCoord = vec2(gl_FragCoord.x, gl_FragCoord.y + u_scroll * 320.0 * u_dpr);
             vec2 g = abs(fract(gridCoord / gridStep - 0.5) - 0.5) * gridStep;
             float tick = (1.0 - smoothstep(0.5 * u_dpr, 1.2 * u_dpr, min(g.x, g.y))) *
                          (1.0 - smoothstep(3.5 * u_dpr, 6.0 * u_dpr, max(g.x, g.y)));
@@ -403,12 +405,12 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 
             if (!reduceMotion) {
               if (heroForeground) {
-                heroForeground.style.transform = `translate3d(0, ${(curScroll * 95).toFixed(2)}px, 0)`;
-                heroForeground.style.opacity = String(Math.max(0.15, 1 - curScroll * 0.85));
+                heroForeground.style.transform = `translate3d(0, ${(curScroll * 235).toFixed(2)}px, 0) scale(${(1 - curScroll * 0.05).toFixed(4)})`;
+                heroForeground.style.opacity = String(Math.max(0.18, 1 - curScroll * 0.72));
               }
               if (heroTelemetry) {
-                heroTelemetry.style.transform = `translate3d(0, ${(curScroll * 42).toFixed(2)}px, 0)`;
-                heroTelemetry.style.opacity = String(Math.max(0.2, 1 - curScroll * 0.75));
+                heroTelemetry.style.transform = `translate3d(0, ${(curScroll * 105).toFixed(2)}px, 0)`;
+                heroTelemetry.style.opacity = String(Math.max(0.25, 1 - curScroll * 0.65));
               }
             }
 

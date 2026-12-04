@@ -41,6 +41,7 @@
       uniform float u_dpr;
       uniform float u_time;
       uniform float u_isDark;
+      uniform float u_horizon;
 
       void main() {
         float cssW = u_res.x / u_dpr;
@@ -70,7 +71,7 @@
 
         vec2 texUV = vec2(
           (cellCenter.x - offsetX) / drawW,
-          cellCenter.y / drawH
+          (cellCenter.y + (1.0 - u_horizon) * drawH * 0.22) / drawH
         );
 
         float inBounds =
@@ -185,6 +186,7 @@
     const uDpr = gl.getUniformLocation(prog, 'u_dpr');
     const uTime = gl.getUniformLocation(prog, 'u_time');
     const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
+    const uHorizon = gl.getUniformLocation(prog, 'u_horizon');
 
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -256,12 +258,29 @@
     let isVisible = false;
     let rafId = 0;
     const startTime = performance.now();
+    let targetHorizon = 1.0;
+    let curHorizon = 1.0;
+
+    const updateHorizon = () => {
+      if (reduceMotion) {
+        targetHorizon = 1.0;
+        return;
+      }
+      const rect = parent.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const entered = Math.max(0, vh - rect.top);
+      const span = Math.max(1, Math.min(rect.height * 0.85, vh * 0.75));
+      targetHorizon = Math.min(1.0, Math.max(0.0, entered / span));
+    };
+    window.addEventListener('scroll', updateHorizon, { passive: true });
+    updateHorizon();
 
     const drawFrame = (now: number) => {
       const isDark = document.documentElement.classList.contains('dark') ? 1.0 : 0.0;
       currentMouseX += (targetMouseX - currentMouseX) * 0.16;
       currentMouseY += (targetMouseY - currentMouseY) * 0.16;
       currentActive += (targetActive - currentActive) * 0.08;
+      curHorizon = reduceMotion ? 1.0 : curHorizon + (targetHorizon - curHorizon) * 0.14;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -275,6 +294,7 @@
       gl.uniform1f(uDpr, dpr);
       gl.uniform1f(uTime, reduceMotion ? 0 : (now - startTime) * 0.001);
       gl.uniform1f(uIsDark, isDark);
+      gl.uniform1f(uHorizon, curHorizon);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
