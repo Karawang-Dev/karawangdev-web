@@ -98,127 +98,64 @@ function formatDate(isoDate: string): string {
     </div>
   </header>
 
-  <main class="relative bg-[#050505]">
-    <!-- Slide 1: Dot-Matrix Horizon Hero -->
-    <section class="relative flex min-h-[88vh] flex-col items-center justify-center overflow-hidden border-b border-zinc-900 px-4 py-20 text-center">
-      <canvas
-        id="horizon-canvas"
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 h-full w-full"
-      ></canvas>
-
-      <div class="relative z-10 mx-auto max-w-3xl">
-        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/80 px-3.5 py-1 font-mono text-[11px] tracking-widest text-emerald-400 backdrop-blur">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-          KARAWANG_DEV // -6.30°S 107.30°E
-        </div>
-        <h1 class="text-5xl font-bold tracking-tighter text-zinc-50 sm:text-7xl lg:text-[5rem] lg:leading-[1.02]">
-          Kode Lokal.<br />
-          <span class="text-emerald-400">Dampak Global.</span>
-        </h1>
-        <p class="mx-auto mt-6 max-w-xl text-base leading-relaxed text-zinc-400 md:text-lg">
-          Kolektif engineer, builder, dan pegiat open-source di Karawang.
-        </p>
-
-        <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
-          {
-            user ? (
-              <a
-                href="#member-projects"
-                class="inline-flex min-h-[46px] items-center gap-2.5 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-              >
-                <span>Pamerkan Project (@{user.username})</span>
-                <kbd class="rounded bg-zinc-950/20 px-1.5 py-0.5 font-mono text-[10px]">P</kbd>
-              </a>
-            ) : (
-              <a
-                href="/api/auth/login"
-                class="inline-flex min-h-[46px] items-center gap-2.5 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
-              >
-                <span>Gabung via GitHub</span>
-                <kbd class="rounded bg-zinc-950/20 px-1.5 py-0.5 font-mono text-[10px]">↵</kbd>
-              </a>
-            )
-          }
-          <a
-            href="#karawang-map"
-            class="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 px-6 py-2.5 text-sm font-medium text-zinc-300 backdrop-blur hover:border-zinc-700 hover:text-zinc-50 transition-colors"
-          >
-            Scroll untuk Eksplorasi ↓
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Slide 2: Scroll-Reveal Peta Karawang & Ekosistem -->
-    <section id="karawang-map" class="reveal-slide border-b border-zinc-900 py-20 md:py-28">
+  <main class="relative bg-[#0a0a0b]">
+    <!-- Hero (OpenClaw Swiss-Editorial Style) -->
+    <section class="border-b border-zinc-800/80 py-20 md:py-28">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
-          <div class="lg:col-span-5">
-            <p class="font-mono text-xs uppercase tracking-widest text-emerald-400">01 // Peta Ekosistem</p>
-            <h2 class="mt-3 text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
-              Dari Lumbung Padi ke Hub Teknologi.
-            </h2>
-            <p class="mt-4 text-sm leading-relaxed text-zinc-400 sm:text-base">
-              Menghubungkan talenta digital dari pusat kota, kawasan industri (KIIC &amp; Suryacipta), hingga kampus lokal dalam satu jaringan open-source.
-            </p>
+        <div class="max-w-3xl">
+          <p class="font-mono text-xs uppercase tracking-[0.12em] text-emerald-400">
+            KARAWANGDEV // OPEN-SOURCE COLLECTIVE
+          </p>
+          <h1 class="mt-5 text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
+            Kode Lokal, <span class="font-accent text-emerald-400">dampak global.</span>
+          </h1>
+          <p class="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+            Komunitas developer Karawang untuk membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya nyata ke ekosistem.
+          </p>
 
-            <div class="mt-8 grid grid-cols-3 gap-3">
-              <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
-                <p class="font-mono text-[10px] uppercase text-zinc-500">Anggota</p>
-                <p class="mt-1 font-mono text-2xl font-bold text-zinc-50">{memberCount}</p>
-              </div>
-              <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
-                <p class="font-mono text-[10px] uppercase text-zinc-500">Project</p>
-                <p class="mt-1 font-mono text-2xl font-bold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
-              </div>
-              <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
-                <p class="font-mono text-[10px] uppercase text-zinc-500">Meetup</p>
-                <p class="mt-1 font-mono text-2xl font-bold text-zinc-50">{upcomingEvents.length}</p>
-              </div>
-            </div>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            {
+              user ? (
+                <a
+                  href="#member-projects"
+                  class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
+                >
+                  Pamerkan Project (@{user.username}) →
+                </a>
+              ) : (
+                <a
+                  href="/api/auth/login"
+                  class="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors"
+                >
+                  Gabung via GitHub →
+                </a>
+              )
+            }
+            <a
+              href="#projects"
+              class="inline-flex min-h-[42px] items-center rounded-lg border border-zinc-800 bg-zinc-900/60 px-5 py-2 text-sm font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-50 transition-colors"
+            >
+              Lihat Showcase
+            </a>
           </div>
+        </div>
 
-          <!-- Dot-Matrix Vector Map of Karawang -->
-          <div class="lg:col-span-7">
-            <div class="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-              <div class="mb-4 flex items-center justify-between font-mono text-[11px] text-zinc-500">
-                <span>MAP // KAB. KARAWANG, JAWA BARAT</span>
-                <span class="text-emerald-400">● ACTIVE NODES</span>
-              </div>
-              <svg viewBox="0 0 600 320" class="h-auto w-full" aria-label="Peta Ekosistem KarawangDev">
-                <defs>
-                  <pattern id="map-dots" width="12" height="12" patternUnits="userSpaceOnUse">
-                    <circle cx="2" cy="2" r="1" fill="#27272a" />
-                  </pattern>
-                </defs>
-                <rect width="600" height="320" fill="url(#map-dots)" rx="12" />
-                <!-- Stylized Karawang Territory Outline -->
-                <path
-                  d="M120 70 L240 45 L390 65 L490 125 L460 225 L340 275 L190 250 L105 165 Z"
-                  fill="#10b981"
-                  fill-opacity="0.06"
-                  stroke="#10b981"
-                  stroke-opacity="0.35"
-                  stroke-width="1.5"
-                  stroke-dasharray="4 4"
-                />
-                <!-- Network Connections -->
-                <path d="M210 155 L320 120 L405 185 L210 155" fill="none" stroke="#10b981" stroke-opacity="0.3" stroke-width="1.2" />
-                <!-- Node 1: Pusat Kota Karawang -->
-                <circle cx="320" cy="120" r="14" fill="#10b981" fill-opacity="0.15" />
-                <circle cx="320" cy="120" r="5" fill="#10b981" />
-                <text x="335" y="124" fill="#f4f4f5" font-family="monospace" font-size="11" font-weight="600">Pusat Kota Karawang</text>
-                <!-- Node 2: Kawasan Industri (KIIC / Suryacipta) -->
-                <circle cx="210" cy="155" r="12" fill="#10b981" fill-opacity="0.15" />
-                <circle cx="210" cy="155" r="4.5" fill="#34d399" />
-                <text x="115" y="182" fill="#a1a1aa" font-family="monospace" font-size="10">KIIC / Industri</text>
-                <!-- Node 3: Kampus / Unsika -->
-                <circle cx="405" cy="185" r="12" fill="#10b981" fill-opacity="0.15" />
-                <circle cx="405" cy="185" r="4.5" fill="#34d399" />
-                <text x="420" y="189" fill="#a1a1aa" font-family="monospace" font-size="10">Kampus / Unsika</text>
-              </svg>
-            </div>
+        <!-- Swiss 1px-bordered Stats & Ecosystem Strip -->
+        <div class="mt-16 grid grid-cols-1 border border-zinc-800/80 sm:grid-cols-3">
+          <div class="border-b border-zinc-800/80 p-6 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">01 / Anggota</p>
+            <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{memberCount}</p>
+            <p class="mt-1 text-xs text-zinc-400">Terverifikasi via GitHub OAuth</p>
+          </div>
+          <div class="border-b border-zinc-800/80 p-6 sm:border-b-0 sm:border-r">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">02 / Project</p>
+            <p class="mt-2 font-mono text-3xl font-semibold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
+            <p class="mt-1 text-xs text-zinc-400">Open-source utama &amp; karya anggota</p>
+          </div>
+          <div class="p-6">
+            <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-500">03 / Meetup</p>
+            <p class="mt-2 font-mono text-3xl font-semibold text-zinc-50">{upcomingEvents.length}</p>
+            <p class="mt-1 text-xs text-zinc-400">Agenda diskusi &amp; sharing lokal</p>
           </div>
         </div>
       </div>
