@@ -61,8 +61,9 @@
           drawH = max(drawH, u_res.y * 0.48);
           drawW = drawH * texAspect;
         } else {
-          drawH = max(drawH, u_res.y * 0.94);
-          drawW = max(u_res.x, drawH * texAspect);
+          // Cap height inside the desktop footer so hills, SUTET, and chimneys never clip at the top
+          drawH = min(drawH, u_res.y * 0.88);
+          drawW = min(u_res.x, drawH * 2.55);
         }
         float offsetX = (u_res.x - drawW) * 0.5;
 
@@ -71,9 +72,10 @@
           cellCenter.y / drawH
         );
 
+        float edgeX = drawW < u_res.x - 2.0 ? 0.07 : 0.015;
         float inBounds =
-          smoothstep(0.0, 0.02, texUV.x) *
-          (1.0 - smoothstep(0.98, 1.0, texUV.x)) *
+          smoothstep(0.0, edgeX, texUV.x) *
+          (1.0 - smoothstep(1.0 - edgeX, 1.0, texUV.x)) *
           step(0.0, texUV.y) *
           (1.0 - smoothstep(0.97, 1.0, texUV.y));
 
@@ -88,7 +90,11 @@
         float mDist = length(cellCenter - u_mouse);
         float mInfluence = u_mouseActive * exp(-pow(mDist / (135.0 * u_dpr), 2.0));
 
-        float tone = pow(smoothstep(0.04, 0.92, rawLum), 0.95);
+        float darkTone = pow(smoothstep(0.04, 0.92, rawLum), 0.95);
+        // Lift dark sawah terrace slopes selectively in Light Mode while keeping empty sky spotless
+        float sawahBoost = (1.0 - zoneMix) * 0.12 * smoothstep(0.035, 0.14, rawLum);
+        float lightTone = pow(smoothstep(0.025, 0.72, rawLum), 0.60) + sawahBoost;
+        float tone = mix(lightTone, darkTone, u_isDark);
         if (tone > 0.03) {
           tone += tone * (1.0 - zoneMix) * (wind - 0.5) * 0.09;
           tone += tone * zoneMix * (indPulse - 0.5) * 0.07;
@@ -108,16 +114,17 @@
         vec3 darkCol = mix(dSawah, dInd, zoneMix);
         darkCol = mix(darkCol, vec3(0.92, 1.0, 0.96), mInfluence * 0.42);
 
-        // Light mode palette (crisp architectural ink engraving: deep forest green & slate-amber)
-        vec3 lSawah = mix(vec3(0.18, 0.52, 0.38), vec3(0.02, 0.35, 0.24), smoothstep(0.20, 0.92, tone));
-        vec3 lInd = mix(vec3(0.16, 0.32, 0.42), vec3(0.68, 0.38, 0.04), smoothstep(0.32, 0.92, tone));
+        // Light mode palette (deep botanical forest ink & technical slate-copper on light paper)
+        vec3 lSawah = mix(vec3(0.06, 0.38, 0.24), vec3(0.01, 0.20, 0.12), smoothstep(0.16, 0.85, tone));
+        vec3 lInd = mix(vec3(0.12, 0.22, 0.32), vec3(0.60, 0.28, 0.02), smoothstep(0.25, 0.88, tone));
         vec3 lightCol = mix(lSawah, lInd, zoneMix);
-        lightCol = mix(lightCol, vec3(0.04, 0.28, 0.18), mInfluence * 0.45);
+        lightCol = mix(lightCol, vec3(0.02, 0.22, 0.14), mInfluence * 0.45);
 
         vec3 finalCol = mix(lightCol, darkCol, u_isDark);
 
         float topEdgeFade = smoothstep(0.0, 36.0 * u_dpr, u_res.y - cellCenter.y);
-        float alpha = dotMask * smoothstep(0.03, 0.36, tone) * mix(0.84, 0.94, u_isDark) * topEdgeFade;
+        float toneAlpha = mix(smoothstep(0.02, 0.22, tone), smoothstep(0.03, 0.36, tone), u_isDark);
+        float alpha = dotMask * toneAlpha * 0.94 * topEdgeFade;
 
         gl_FragColor = vec4(finalCol * alpha, alpha);
       }
