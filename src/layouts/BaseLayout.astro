@@ -48,22 +48,22 @@ const {
       html {
         color-scheme: light;
         scrollbar-width: thin;
-        scrollbar-color: #a1a1aa #f0f2ef;
+        scrollbar-color: rgba(5, 150, 105, 0.55) #eceee9;
       }
 
       html.dark {
         color-scheme: dark;
         scrollbar-width: thin;
-        scrollbar-color: #27272a #050507;
+        scrollbar-color: rgba(16, 185, 129, 0.55) #050507;
       }
 
       ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
+        width: 9px;
+        height: 9px;
       }
 
       ::-webkit-scrollbar-track {
-        background: #f0f2ef;
+        background: #eceee9;
       }
 
       html.dark ::-webkit-scrollbar-track {
@@ -71,27 +71,41 @@ const {
       }
 
       ::-webkit-scrollbar-thumb {
-        background-color: #a1a1aa;
+        background-color: rgba(5, 150, 105, 0.48);
         border-radius: 9999px;
-        border: 2px solid #f0f2ef;
+        border: 2px solid #eceee9;
       }
 
       ::-webkit-scrollbar-thumb:hover {
-        background-color: #059669;
+        background-color: #047857;
       }
 
       html.dark ::-webkit-scrollbar-thumb {
-        background-color: #27272a;
+        background-color: rgba(16, 185, 129, 0.48);
         border: 2px solid #050507;
       }
 
       html.dark ::-webkit-scrollbar-thumb:hover {
-        background-color: #10b981;
+        background-color: #34d399;
       }
 
       :focus-visible {
         outline: 2px solid #10b981;
         outline-offset: 2px;
+      }
+
+      @media (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+        html.kd-custom-cursor,
+        html.kd-custom-cursor * {
+          cursor: none !important;
+        }
+
+        html.kd-custom-cursor input,
+        html.kd-custom-cursor textarea,
+        html.kd-custom-cursor select,
+        html.kd-custom-cursor [contenteditable='true'] {
+          cursor: text !important;
+        }
       }
 
       body {
@@ -322,6 +336,107 @@ const {
             behavior: reduceMotion ? 'auto' : 'smooth',
           });
         });
+
+        // Custom Desktop Telemetry Mouse Cursor
+        const supportsFinePointer =
+          window.matchMedia('(pointer: fine) and (hover: hover)').matches && !reduceMotion;
+
+        if (supportsFinePointer) {
+          const cursorRing = document.getElementById('kd-cursor-ring') as HTMLDivElement | null;
+          const cursorDot = document.getElementById('kd-cursor-dot') as HTMLDivElement | null;
+
+          if (cursorRing && cursorDot) {
+            let tx = -100;
+            let ty = -100;
+            let rx = -100;
+            let ry = -100;
+            let cursorVisible = false;
+            let isHovering = false;
+            let isTextField = false;
+            let isPressed = false;
+            let cursorRaf = 0;
+
+            const renderCursor = () => {
+              rx += (tx - rx) * 0.22;
+              ry += (ty - ry) * 0.22;
+
+              const ringScale = isTextField ? 0.5 : isPressed ? 0.82 : isHovering ? 1.55 : 1;
+              const dotScale = isTextField ? 0 : isPressed ? 1.35 : isHovering ? 0.65 : 1;
+
+              cursorDot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%) scale(${dotScale})`;
+              cursorDot.style.opacity = cursorVisible && !isTextField ? '1' : '0';
+
+              cursorRing.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(${ringScale})`;
+              cursorRing.style.opacity = cursorVisible && !isTextField ? '1' : '0';
+
+              cursorRing.classList.toggle('border-emerald-400', isHovering);
+              cursorRing.classList.toggle('bg-emerald-500/10', isHovering);
+
+              if (cursorVisible) {
+                cursorRaf = requestAnimationFrame(renderCursor);
+              } else {
+                cursorRaf = 0;
+              }
+            };
+
+            const syncHoverState = (target: EventTarget | null) => {
+              if (!(target instanceof Element)) return;
+              isTextField = Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+              isHovering =
+                !isTextField &&
+                Boolean(target.closest('a, button, [role="button"], label, summary, [data-cursor="pointer"]'));
+            };
+
+            window.addEventListener(
+              'mousemove',
+              (e) => {
+                tx = e.clientX;
+                ty = e.clientY;
+                if (!cursorVisible) {
+                  rx = tx;
+                  ry = ty;
+                  cursorVisible = true;
+                  document.documentElement.classList.add('kd-custom-cursor');
+                }
+                syncHoverState(e.target);
+                if (!cursorRaf) {
+                  cursorRaf = requestAnimationFrame(renderCursor);
+                }
+              },
+              { passive: true }
+            );
+
+            document.addEventListener(
+              'mouseover',
+              (e) => {
+                syncHoverState(e.target);
+              },
+              { passive: true }
+            );
+
+            window.addEventListener(
+              'mousedown',
+              () => {
+                isPressed = true;
+              },
+              { passive: true }
+            );
+
+            window.addEventListener(
+              'mouseup',
+              () => {
+                isPressed = false;
+              },
+              { passive: true }
+            );
+
+            document.documentElement.addEventListener('mouseleave', () => {
+              cursorVisible = false;
+              cursorDot.style.opacity = '0';
+              cursorRing.style.opacity = '0';
+            });
+          }
+        }
       };
 
       if (document.readyState === 'loading') {
@@ -330,5 +445,17 @@ const {
         initMotionAndScrollUX();
       }
     </script>
+
+    <!-- Custom Telemetry Cursor Elements (desktop fine pointer only) -->
+    <div
+      id="kd-cursor-ring"
+      aria-hidden="true"
+      class="pointer-events-none fixed left-0 top-0 z-[90] h-7 w-7 rounded-full border border-emerald-600/60 opacity-0 transition-[opacity,background-color,border-color] duration-150 will-change-transform dark:border-emerald-400/60"
+    ></div>
+    <div
+      id="kd-cursor-dot"
+      aria-hidden="true"
+      class="pointer-events-none fixed left-0 top-0 z-[91] h-1.5 w-1.5 rounded-full bg-emerald-600 opacity-0 shadow-[0_0_8px_rgba(16,185,129,0.85)] transition-opacity duration-150 will-change-transform dark:bg-emerald-400"
+    ></div>
   </body>
 </html>
