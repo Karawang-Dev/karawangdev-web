@@ -11,4 +11,11 @@ export default defineConfig({
     },
   }),
   integrations: [tailwind(), react()],
+  vite: {
+    resolve: {
+      alias: {
+        'react-dom/server': 'react-dom/server.edge',
+      },
+    },
+  },
 });
