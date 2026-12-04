@@ -15,14 +15,6 @@ const memberProjects = db ? await getActiveProjects(db, 'member') : [];
 
 const upcomingEvents = events.filter((e) => e.status === 'upcoming');
 
-const allTags = Array.from(
-  new Set(
-    memberProjects
-      .flatMap((p) => (p.tech_stack ? p.tech_stack.split(',').map((t) => t.trim()) : []))
-      .filter(Boolean)
-  )
-).slice(0, 8);
-
 function formatDate(isoDate: string): string {
   try {
     return new Intl.DateTimeFormat('id-ID', {
@@ -39,49 +31,39 @@ function formatDate(isoDate: string): string {
 ---
 
 <BaseLayout>
-  <!-- Header -->
-  <header class="sticky top-0 z-40 border-b border-zinc-900 bg-[#0a0a0a]/90 backdrop-blur-md">
-    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-      <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-50">
-        <img src="/logo.webp" alt="Logo KarawangDev" class="h-6 w-6 rounded object-contain" width="24" height="24" />
-        <span>KarawangDev</span>
+  <!-- Floating Glassmorphic Dock Header (Experimental) -->
+  <header class="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+    <div class="flex items-center gap-4 rounded-full border border-white/10 bg-zinc-950/70 px-4 py-2 shadow-2xl backdrop-blur-xl sm:gap-6 sm:px-6">
+      <a href="/" class="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-zinc-50">
+        <img src="/logo.webp" alt="Logo KarawangDev" class="h-5 w-5 rounded-full object-contain" width="20" height="20" />
+        <span>KRAWANG.DEV</span>
       </a>
 
-      <nav aria-label="Navigasi utama" class="hidden items-center gap-6 text-xs font-medium text-zinc-400 md:flex">
-        <a href="#fitur" class="hover:text-zinc-100 transition-colors">Ekosistem</a>
-        <a href="#member-projects" class="hover:text-zinc-100 transition-colors">Showcase</a>
-        <a href="#events" class="hover:text-zinc-100 transition-colors">Event</a>
+      <nav aria-label="Navigasi utama" class="hidden items-center gap-5 font-mono text-[11px] uppercase tracking-wider text-zinc-400 md:flex">
+        <a href="#member-projects" class="hover:text-emerald-400 transition-colors">Showcase</a>
+        <a href="#events" class="hover:text-emerald-400 transition-colors">Agenda</a>
       </nav>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2">
         {
           user ? (
             <div class="flex items-center gap-2">
-              <div class="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 text-xs">
-                {user.avatarUrl && (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.username}
-                    class="h-4 w-4 rounded-full object-cover"
-                    width="16"
-                    height="16"
-                  />
-                )}
-                <span class="font-mono text-zinc-200">@{user.username}</span>
-              </div>
+              <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
+                @{user.username}
+              </span>
               <a
                 href="/api/auth/logout"
-                class="rounded-full border border-zinc-800 px-3 py-1 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-100 transition-colors"
+                class="rounded-full border border-zinc-800 px-2.5 py-1 font-mono text-[11px] text-zinc-400 hover:text-zinc-100"
               >
-                Keluar
+                Exit
               </a>
             </div>
           ) : (
             <a
               href="/api/auth/login"
-              class="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
+              class="rounded-full bg-emerald-400 px-3.5 py-1 font-mono text-[11px] font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
             >
-              Login with GitHub <span>→</span>
+              GitHub Login ↗
             </a>
           )
         }
@@ -89,246 +71,114 @@ function formatDate(isoDate: string): string {
     </div>
   </header>
 
-  <main class="bg-[#0a0a0a] text-zinc-100">
-    <!-- 1. Hero + Interactive Framed Product Window -->
-    <section class="pt-16 pb-20 md:pt-24 md:pb-28">
-      <div class="mx-auto max-w-5xl px-4 sm:px-6">
-        <div class="max-w-2xl">
-          <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/70 px-3 py-1 font-mono text-[11px] text-emerald-400">
-            <span class="relative flex h-2 w-2">
-              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-            </span>
-            KARAWANGDEV // -6.30°S 107.30°E
-          </div>
-          <h1 class="text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
-            Kode Lokal.<br />
-            <span class="font-accent text-emerald-400">Dampak Global.</span>
-          </h1>
-          <p class="mt-4 text-sm leading-relaxed text-zinc-400 sm:text-base">
-            Komunitas developer Karawang untuk membangun software open-source, berbagi arsitektur di meetup rutin, dan memamerkan karya langsung dari GitHub.
+  <main class="relative overflow-hidden bg-[#050507] text-zinc-100">
+    <!-- 1. Full-Viewport Experimental Hero with Interactive Aurora Mesh Canvas -->
+    <section class="relative flex min-h-screen flex-col justify-between px-4 pt-28 pb-12 sm:px-8">
+      <canvas id="exp-aurora-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+
+      <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
+        <div class="mb-6 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-400">
+          <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
+          <span>EXPERIMENTAL COLLECTIVE // -6.30°S 107.30°E</span>
+        </div>
+
+        <h1 class="text-[clamp(3.2rem,10vw,8.5rem)] font-black uppercase leading-[0.88] tracking-tighter text-zinc-50">
+          <span class="scramble-text block" data-value="KARAWANG">KARAWANG</span>
+          <span class="scramble-text block text-emerald-400" data-value="BUILDERS.">BUILDERS.</span>
+        </h1>
+
+        <div class="mt-10 grid grid-cols-1 gap-8 md:grid-cols-12 md:items-end">
+          <p class="max-w-md text-sm leading-relaxed text-zinc-400 md:col-span-6 md:text-base">
+            Bukan sekadar komunitas. Ini laboratorium terbuka untuk engineer, hacker, dan kreator di Karawang yang membangun software nyata.
           </p>
-          <div class="mt-7 flex flex-wrap items-center gap-3">
+
+          <div class="flex flex-wrap items-center gap-4 md:col-span-6 md:justify-end">
             {
               user ? (
                 <a
                   href="#member-projects"
-                  class="inline-flex items-center gap-2 rounded-full bg-zinc-50 px-5 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition-all hover:scale-[1.02]"
+                  class="magnetic-btn inline-flex items-center gap-3 rounded-full bg-zinc-50 px-7 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-transform duration-150 hover:bg-emerald-400"
                 >
-                  Pamerkan Project (@{user.username}) <span>→</span>
+                  <span>Pamerkan Repo</span>
+                  <span>→</span>
                 </a>
               ) : (
                 <a
                   href="/api/auth/login"
-                  class="inline-flex items-center gap-2 rounded-full bg-zinc-50 px-5 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition-all hover:scale-[1.02]"
+                  class="magnetic-btn inline-flex items-center gap-3 rounded-full bg-zinc-50 px-7 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition-transform duration-150 hover:bg-emerald-400"
                 >
-                  Gabung via GitHub <span>→</span>
+                  <span>Gabung Kolektif</span>
+                  <span>→</span>
                 </a>
               )
             }
-            <a
-              href="#member-projects"
-              class="inline-flex items-center rounded-full border border-zinc-800 bg-zinc-900/60 px-5 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition-colors"
-            >
-              Eksplorasi Showcase
-            </a>
           </div>
         </div>
+      </div>
 
-        <!-- Interactive Framed Product Showcase Window with Animated Dot-Matrix Backdrop -->
-        <div class="relative mt-12 overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#111113] p-3 shadow-2xl sm:p-5">
-          <canvas id="hero-dot-backdrop" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
-
-          <div class="relative z-10 overflow-hidden rounded-xl border border-zinc-800 bg-[#0d0d0f]/95 backdrop-blur">
-            <!-- Window Topbar -->
-            <div class="flex items-center justify-between border-b border-zinc-800/80 bg-[#141416] px-4 py-2.5">
-              <div class="flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 rounded-full bg-rose-500/70"></span>
-                <span class="h-2.5 w-2.5 rounded-full bg-amber-500/70"></span>
-                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/70"></span>
-              </div>
-              <div id="hero-cmd-bar" class="rounded-md border border-zinc-800 bg-[#0a0a0a] px-3 py-0.5 font-mono text-[11px] text-zinc-400">
-                karawangdev --showcase
-              </div>
-              <span class="font-mono text-[10px] text-emerald-400">● LIVE</span>
-            </div>
-
-            <!-- Interactive Window Body -->
-            <div class="grid grid-cols-1 md:grid-cols-12">
-              <!-- Sidebar Tabs -->
-              <div class="border-b border-zinc-800/80 bg-[#111113] p-4 md:col-span-4 md:border-b-0 md:border-r">
-                <p class="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Navigasi Portal</p>
-                <div class="mt-3 space-y-2" role="tablist" aria-label="Preview Portal">
-                  <button
-                    type="button"
-                    data-tab="showcase"
-                    class="hero-tab flex w-full items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-left text-xs font-medium text-emerald-300 transition-colors"
-                  >
-                    <span>Project Showcase</span>
-                    <span class="font-mono text-xs">{officialProjects.length + memberProjects.length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-tab="members"
-                    class="hero-tab flex w-full items-center justify-between rounded-lg border border-zinc-800/80 bg-[#161618] px-3 py-2 text-left text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
-                  >
-                    <span>Anggota Terdaftar</span>
-                    <span class="font-mono text-xs">{memberCount}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-tab="events"
-                    class="hero-tab flex w-full items-center justify-between rounded-lg border border-zinc-800/80 bg-[#161618] px-3 py-2 text-left text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
-                  >
-                    <span>Agenda Meetup</span>
-                    <span class="font-mono text-xs">{upcomingEvents.length}</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Dynamic Tab Content -->
-              <div class="p-5 md:col-span-8">
-                <div id="tab-panel-showcase" class="hero-panel">
-                  <div class="flex items-center justify-between">
-                    <p class="font-mono text-[11px] text-zinc-400">SHOWCASE // REPOSITORY TERBARU</p>
-                    <span class="rounded bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">GitHub Sync</span>
-                  </div>
-                  <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {
-                      (memberProjects.length > 0 ? memberProjects : officialProjects).slice(0, 2).map((p) => (
-                        <div class="rounded-xl border border-zinc-800 bg-[#141416] p-4 hover:border-emerald-500/40 transition-colors">
-                          <p class="font-mono text-xs font-semibold text-zinc-100">{p.name}</p>
-                          <p class="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-400">{p.description}</p>
-                          <p class="mt-3 font-mono text-[10px] text-emerald-400">@{p.author_username || 'karawangdev'}</p>
-                        </div>
-                      ))
-                    }
-                  </div>
-                </div>
-
-                <div id="tab-panel-members" class="hero-panel hidden">
-                  <p class="font-mono text-[11px] text-zinc-400">ANGGOTA // GITHUB OAUTH VERIFIED</p>
-                  <div class="mt-4 rounded-xl border border-zinc-800 bg-[#141416] p-5">
-                    <p class="font-mono text-3xl font-bold text-zinc-50">{memberCount} Developer</p>
-                    <p class="mt-2 text-xs text-zinc-400">
-                      Engineer, mahasiswa IT, dan builder lokal di Karawang yang terhubung via GitHub OAuth.
-                    </p>
-                  </div>
-                </div>
-
-                <div id="tab-panel-events" class="hero-panel hidden">
-                  <p class="font-mono text-[11px] text-zinc-400">AGENDA // MEETUP MENDATANG</p>
-                  <div class="mt-4 space-y-2.5">
-                    {
-                      upcomingEvents.slice(0, 2).map((ev) => (
-                        <div class="flex items-center justify-between rounded-xl border border-zinc-800 bg-[#141416] p-3.5">
-                          <div>
-                            <p class="text-xs font-semibold text-zinc-100">{ev.title}</p>
-                            <p class="mt-0.5 text-[11px] text-zinc-400">{ev.location}</p>
-                          </div>
-                          <span class="font-mono text-[10px] text-emerald-400">{formatDate(ev.event_date)}</span>
-                        </div>
-                      ))
-                    }
-                    {
-                      upcomingEvents.length === 0 && (
-                        <p class="text-xs text-zinc-500">Belum ada agenda meetup terjadwal.</p>
-                      )
-                    }
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+      <!-- Bottom Live Telemetry Bar -->
+      <div class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-white/10 pt-6 font-mono">
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-zinc-500">Members</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-50">{memberCount}</p>
+        </div>
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-zinc-500">Shipped</p>
+          <p class="mt-1 text-2xl font-bold text-emerald-400">{officialProjects.length + memberProjects.length}</p>
+        </div>
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-zinc-500">Meetups</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-50">{upcomingEvents.length}</p>
         </div>
       </div>
     </section>
 
-    <!-- 2. Bento Feature Cards (Scroll-Reveal + Cursor Spotlight) -->
-    <section id="fitur" class="reveal-slide border-t border-zinc-900 py-20">
-      <div class="mx-auto max-w-5xl px-4 sm:px-6">
-        <h2 class="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
-          Dibangun untuk builder.<br />
-          <span class="text-zinc-500">Tanpa ribet.</span>
-        </h2>
-
-        <div class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div class="spotlight-card relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#111113] p-6 transition-colors hover:border-zinc-700">
-            <div class="rounded-xl border border-zinc-800 bg-[#0a0a0a] p-4">
-              <div class="flex items-center justify-between font-mono text-[11px]">
-                <span class="text-zinc-200">karawangdev-web</span>
-                <span class="rounded bg-emerald-500 px-2 py-0.5 text-[10px] font-semibold text-zinc-950">✓ Dipilih</span>
-              </div>
-              <p class="mt-2 text-[11px] text-zinc-500">TypeScript • Astro • Cloudflare D1</p>
-            </div>
-            <h3 class="mt-5 text-base font-semibold text-zinc-100">Pilih Repo dalam Satu Klik</h3>
-            <p class="mt-1.5 text-sm text-zinc-400">
-              Tidak perlu ketik ulang nama, deskripsi, atau tech stack. Pilih langsung dari daftar repository GitHub Anda.
-            </p>
-          </div>
-
-          <div class="spotlight-card relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#111113] p-6 transition-colors hover:border-zinc-700">
-            <div class="rounded-xl border border-zinc-800 bg-[#0a0a0a] p-4">
-              <div class="flex items-center justify-between font-mono text-[11px]">
-                <span class="text-zinc-200">Karawang Tech Meetup</span>
-                <span class="inline-flex items-center gap-1.5 text-emerald-400">
-                  <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span>
-                  Offline
-                </span>
-              </div>
-              <p class="mt-2 text-[11px] text-zinc-500">Diskusi arsitektur, live coding &amp; networking lokal.</p>
-            </div>
-            <h3 class="mt-5 text-base font-semibold text-zinc-100">Meetup &amp; Kolaborasi Rutin</h3>
-            <p class="mt-1.5 text-sm text-zinc-400">
-              Temukan sesama engineer di Karawang, dari kawasan industri hingga kampus lokal.
-            </p>
-          </div>
-        </div>
+    <!-- 2. Oversized Kinetic Marquee -->
+    <div class="border-y border-white/10 bg-emerald-400 py-3 text-zinc-950 overflow-hidden">
+      <div class="flex w-max animate-[marquee_18s_linear_infinite] gap-8 whitespace-nowrap font-mono text-sm font-black uppercase tracking-widest">
+        <span>OPEN SOURCE KARAWANG</span><span>✦</span>
+        <span>SHIP FAST</span><span>✦</span>
+        <span>GITHUB SYNC</span><span>✦</span>
+        <span>NO BOILERPLATE</span><span>✦</span>
+        <span>CLOUDFLARE EDGE</span><span>✦</span>
+        <span>OPEN SOURCE KARAWANG</span><span>✦</span>
+        <span>SHIP FAST</span><span>✦</span>
+        <span>GITHUB SYNC</span><span>✦</span>
+        <span>NO BOILERPLATE</span><span>✦</span>
+        <span>CLOUDFLARE EDGE</span>
       </div>
-    </section>
+    </div>
 
-    <!-- 3. Showcase Project Anggota (Filterable + Scroll-Reveal) -->
-    <section id="member-projects" class="reveal-slide border-t border-zinc-900 py-20">
-      <div class="mx-auto max-w-5xl px-4 sm:px-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <style>
+      @keyframes marquee {
+        0% { transform: translateX(0); }
+        100% { transform: translateX(-50%); }
+      }
+    </style>
+
+    <!-- 3. Showcase Project Anggota (3D Tilt Cards + RepoPicker) -->
+    <section id="member-projects" class="py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-8">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 class="text-3xl font-semibold tracking-tight text-zinc-50">Showcase Karya Anggota</h2>
-            <p class="mt-1.5 text-sm text-zinc-400">Project open-source yang dipamerkan langsung oleh anggota KarawangDev.</p>
+            <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">01 // SHOWCASE</p>
+            <h2 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
+              Karya Anggota
+            </h2>
           </div>
-
-          {allTags.length > 0 && (
-            <div class="flex flex-wrap gap-1.5" id="showcase-filters">
-              <button
-                type="button"
-                data-filter="all"
-                class="filter-pill rounded-full bg-zinc-50 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-950 transition-colors"
-              >
-                Semua
-              </button>
-              {allTags.map((tag) => (
-                <button
-                  type="button"
-                  data-filter={tag.toLowerCase()}
-                  class="filter-pill rounded-full border border-zinc-800 bg-[#111113] px-3 py-1 font-mono text-[11px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition-colors"
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {
           user ? (
             <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />
           ) : (
-            <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-800 bg-[#111113] p-6 sm:flex-row sm:items-center">
+            <div class="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 backdrop-blur sm:flex-row sm:items-center">
               <p class="text-sm text-zinc-400">
-                Ingin memamerkan repository Anda? Login dengan GitHub terlebih dahulu.
+                Login dengan GitHub untuk memilih repository dan langsung memamerkannya di sini.
               </p>
               <a
                 href="/api/auth/login"
-                class="inline-flex min-h-[40px] shrink-0 items-center rounded-full bg-zinc-50 px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
+                class="inline-flex shrink-0 items-center rounded-full bg-emerald-400 px-5 py-2.5 font-mono text-xs font-bold uppercase text-zinc-950 hover:bg-emerald-300 transition-colors"
               >
                 Login with GitHub →
               </a>
@@ -338,25 +188,26 @@ function formatDate(isoDate: string): string {
 
         {
           memberProjects.length === 0 ? (
-            <div class="mt-8 rounded-2xl border border-dashed border-zinc-800 p-10 text-center text-sm text-zinc-500">
-              Belum ada project anggota yang dipamerkan.
+            <div class="mt-10 rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
+              BELUM ADA PROJECT YANG DIPAMERKAN.
             </div>
           ) : (
-            <div id="member-projects-grid" class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {memberProjects.map((project) => {
                 const tags = project.tech_stack
                   ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                   : [];
                 return (
-                  <article
-                    data-tags={tags.map((t) => t.toLowerCase()).join(',')}
-                    class="spotlight-card project-card flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-[#111113] p-6 hover:border-zinc-700 transition-all"
-                  >
+                  <article class="tilt-card group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/90 p-6 transition-transform duration-200 hover:border-emerald-400/50">
                     <div>
                       <div class="flex items-center justify-between gap-2">
-                        <h3 class="font-mono text-sm font-semibold text-zinc-50">{project.name}</h3>
+                        <h3 class="font-mono text-base font-bold text-zinc-50 group-hover:text-emerald-400 transition-colors">
+                          {project.name}
+                        </h3>
                         {project.author_username && (
-                          <span class="font-mono text-xs text-zinc-500">@{project.author_username}</span>
+                          <span class="rounded-full border border-white/10 px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                            @{project.author_username}
+                          </span>
                         )}
                       </div>
                       <p class="mt-3 text-sm leading-relaxed text-zinc-400">{project.description}</p>
@@ -365,7 +216,7 @@ function formatDate(isoDate: string): string {
                       {tags.length > 0 && (
                         <div class="mb-4 flex flex-wrap gap-1.5">
                           {tags.slice(0, 4).map((tag) => (
-                            <span class="rounded-md border border-zinc-800 bg-[#0a0a0a] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                            <span class="rounded bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
                               {tag}
                             </span>
                           ))}
@@ -375,9 +226,9 @@ function formatDate(isoDate: string): string {
                         href={project.repo_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center font-mono text-xs font-medium text-emerald-400 hover:underline"
+                        class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-400 hover:underline"
                       >
-                        Lihat Repository ↗
+                        Open Repo ↗
                       </a>
                     </div>
                   </article>
@@ -389,27 +240,30 @@ function formatDate(isoDate: string): string {
       </div>
     </section>
 
-    <!-- 4. Event Komunitas -->
-    <section id="events" class="reveal-slide border-t border-zinc-900 py-20">
-      <div class="mx-auto max-w-5xl px-4 sm:px-6">
-        <h2 class="text-3xl font-semibold tracking-tight text-zinc-50">Agenda &amp; Meetup</h2>
+    <!-- 4. Agenda & Meetup -->
+    <section id="events" class="border-t border-white/10 py-24">
+      <div class="mx-auto max-w-6xl px-4 sm:px-8">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">02 // AGENDA</p>
+        <h2 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-50 sm:text-5xl">
+          Meetup &amp; Lab
+        </h2>
 
         {
           upcomingEvents.length === 0 ? (
-            <div class="mt-8 rounded-2xl border border-dashed border-zinc-800 p-10 text-center text-sm text-zinc-500">
-              Belum ada agenda event mendatang.
+            <div class="mt-8 rounded-2xl border border-dashed border-white/10 p-12 text-center font-mono text-xs text-zinc-500">
+              BELUM ADA AGENDA MENDATANG.
             </div>
           ) : (
             <div class="mt-8 space-y-3">
               {upcomingEvents.map((event) => (
-                <div class="spotlight-card flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800/80 bg-[#111113] p-5 sm:flex-row sm:items-center hover:border-zinc-700 transition-colors">
+                <div class="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-zinc-950/80 p-6 sm:flex-row sm:items-center hover:border-emerald-400/40 transition-colors">
                   <div>
-                    <h3 class="text-base font-semibold text-zinc-100">{event.title}</h3>
+                    <h3 class="text-lg font-bold text-zinc-100">{event.title}</h3>
                     <p class="mt-1 text-sm text-zinc-400">{event.description}</p>
                   </div>
                   <div class="shrink-0 text-left sm:text-right">
-                    <p class="font-mono text-xs text-emerald-400">{formatDate(event.event_date)}</p>
-                    <p class="mt-0.5 text-xs text-zinc-500">{event.location}</p>
+                    <p class="font-mono text-xs font-bold text-emerald-400">{formatDate(event.event_date)}</p>
+                    <p class="mt-1 font-mono text-xs text-zinc-500">{event.location}</p>
                   </div>
                 </div>
               ))}
@@ -420,409 +274,94 @@ function formatDate(isoDate: string): string {
     </section>
   </main>
 
-  <!-- Footer with Interactive Mouse-Ripple Dot-Matrix Wordmark -->
-  <footer class="border-t border-zinc-900 bg-[#0a0a0a] pt-14 pb-10">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-      <div class="mb-10 overflow-hidden">
-        <canvas id="footer-dotmatrix-logo" class="h-24 w-full cursor-crosshair sm:h-32" aria-label="KarawangDev"></canvas>
-      </div>
-      <div class="flex flex-col items-center justify-between gap-4 border-t border-zinc-900 pt-6 text-xs text-zinc-500 sm:flex-row">
-        <p>KarawangDev — Komunitas Developer Karawang.</p>
-        <p class="font-mono">Built with Astro &amp; Cloudflare D1</p>
-      </div>
+  <footer class="border-t border-white/10 bg-[#050507] py-10">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 font-mono text-xs text-zinc-500 sm:flex-row sm:px-8">
+      <p>KARAWANGDEV // EXPERIMENTAL COLLECTIVE</p>
+      <p>ASTRO + CLOUDFLARE D1</p>
     </div>
   </footer>
 
   <script>
-    // 1. Interactive Hero Tabs
-    const heroTabs = document.querySelectorAll('.hero-tab');
-    const heroPanels = document.querySelectorAll('.hero-panel');
-    const cmdBar = document.getElementById('hero-cmd-bar');
-
-    heroTabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const target = (tab as HTMLElement).dataset.tab;
-        heroTabs.forEach((t) => {
-          t.classList.remove('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300', 'font-medium');
-          t.classList.add('border-zinc-800/80', 'bg-[#161618]', 'text-zinc-400');
-        });
-        tab.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300', 'font-medium');
-        tab.classList.remove('border-zinc-800/80', 'bg-[#161618]', 'text-zinc-400');
-
-        heroPanels.forEach((p) => p.classList.add('hidden'));
-        document.getElementById(`tab-panel-${target}`)?.classList.remove('hidden');
-        if (cmdBar) cmdBar.textContent = `karawangdev --${target}`;
-      });
-    });
-
-    // 2. Animated Dot-Matrix Backdrop in Hero Window
-    const heroBgCanvas = document.getElementById('hero-dot-backdrop') as HTMLCanvasElement | null;
-    if (heroBgCanvas) {
-      const ctx = heroBgCanvas.getContext('2d');
+    // 1. Interactive Aurora / Fluid Mesh Canvas
+    const canvas = document.getElementById('exp-aurora-canvas') as HTMLCanvasElement | null;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
       let t = 0;
-      const resizeBg = () => {
-        heroBgCanvas.width = heroBgCanvas.offsetWidth;
-        heroBgCanvas.height = heroBgCanvas.offsetHeight;
-      };
-      resizeBg();
-      window.addEventListener('resize', resizeBg);
+      let mx = 0.5;
+      let my = 0.5;
 
-      const drawBg = () => {
+      const resize = () => {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+      };
+      resize();
+      window.addEventListener('resize', resize);
+
+      window.addEventListener('mousemove', (e) => {
+        mx = e.clientX / window.innerWidth;
+        my = e.clientY / window.innerHeight;
+      });
+
+      const draw = () => {
         if (!ctx) return;
-        const w = heroBgCanvas.width;
-        const h = heroBgCanvas.height;
+        const w = canvas.width;
+        const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
-        const step = 16;
-        for (let y = 8; y < h; y += step) {
-          for (let x = 8; x < w; x += step) {
-            const wave = Math.sin(x * 0.02 + t) * Math.cos(y * 0.02 - t * 0.7);
-            const alpha = 0.08 + Math.max(0, wave) * 0.16;
-            ctx.fillStyle = wave > 0.4 ? `rgba(16, 185, 129, ${alpha})` : `rgba(161, 161, 170, ${alpha})`;
-            ctx.fillRect(x, y, 1.5, 1.5);
-          }
-        }
-        t += 0.02;
-        requestAnimationFrame(drawBg);
-      };
-      drawBg();
-    }
 
-    // 3. Scroll-Reveal
-    const revealEls = document.querySelectorAll('.reveal-slide');
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('opacity-100', 'translate-y-0');
-              entry.target.classList.remove('opacity-0', 'translate-y-6');
-            }
-          }
-        },
-        { threshold: 0.08 }
-      );
-      revealEls.forEach((el) => {
-        el.classList.add('transition-all', 'duration-700', 'opacity-0', 'translate-y-6');
-        observer.observe(el);
-      });
-    }
-
-    // 4. Filterable Member Showcase
-    const filterPills = document.querySelectorAll('.filter-pill');
-    const projectCards = document.querySelectorAll('.project-card');
-    filterPills.forEach((pill) => {
-      pill.addEventListener('click', () => {
-        const filter = (pill as HTMLElement).dataset.filter || 'all';
-        filterPills.forEach((p) => {
-          p.classList.remove('bg-zinc-50', 'text-zinc-950', 'font-semibold');
-          p.classList.add('border', 'border-zinc-800', 'bg-[#111113]', 'text-zinc-400');
-        });
-        pill.classList.add('bg-zinc-50', 'text-zinc-950', 'font-semibold');
-        pill.classList.remove('border', 'border-zinc-800', 'bg-[#111113]', 'text-zinc-400');
-
-        projectCards.forEach((card) => {
-          const tags = ((card as HTMLElement).dataset.tags || '').split(',');
-          if (filter === 'all' || tags.includes(filter)) {
-            card.classList.remove('hidden');
-          } else {
-            card.classList.add('hidden');
-          }
-        });
-      });
-    });
-
-    // 5. GitHub Repo Picker
-    const repoPicker = document.getElementById('github-repo-picker') as HTMLDivElement | null;
-    const repoSearch = document.getElementById('github-repo-search') as HTMLInputElement | null;
-    const repoInput = document.getElementById('project-repo') as HTMLInputElement | null;
-    const nameInput = document.getElementById('project-name') as HTMLInputElement | null;
-    const descInput = document.getElementById('project-desc') as HTMLInputElement | null;
-    const techInput = document.getElementById('project-tech') as HTMLInputElement | null;
-    const publishBtn = document.getElementById('publish-project-btn') as HTMLButtonElement | null;
-    const statusEl = document.getElementById('repo-fetch-status');
-
-    const LANG_COLORS: Record<string, string> = {
-      TypeScript: '#3178c6',
-      JavaScript: '#f1e05a',
-      Astro: '#ff5a03',
-      Python: '#3572A5',
-      Go: '#00ADD8',
-      Rust: '#dea584',
-      Dart: '#00B4AB',
-      PHP: '#4F5D95',
-      HTML: '#e34c26',
-      CSS: '#563d7c',
-      Vue: '#41b883',
-      Svelte: '#ff3e00',
-    };
-
-    interface RepoItem {
-      name: string;
-      description: string;
-      repo_url: string;
-      tech_stack: string;
-      stars: number;
-    }
-
-    let myRepos: RepoItem[] = [];
-    let selectedRepoUrl = '';
-
-    function setStatus(message: string, isError = false) {
-      if (!statusEl) return;
-      statusEl.textContent = message;
-      statusEl.className = `mt-2 text-xs ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
-    }
-
-    function renderRepoCards(filter = '') {
-      if (!repoPicker) return;
-      const q = filter.trim().toLowerCase();
-      const filtered = q
-        ? myRepos.filter(
-            (r) =>
-              r.name.toLowerCase().includes(q) ||
-              r.description.toLowerCase().includes(q) ||
-              r.tech_stack.toLowerCase().includes(q)
-          )
-        : myRepos;
-
-      if (filtered.length === 0) {
-        repoPicker.innerHTML =
-          '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Tidak ada repository yang cocok.</p>';
-        return;
-      }
-
-      repoPicker.innerHTML = '';
-      for (const repo of filtered) {
-        const isSelected = selectedRepoUrl === repo.repo_url;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `group flex flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
-          isSelected
-            ? 'border-emerald-500 bg-emerald-500/10'
-            : 'border-zinc-800 bg-[#0a0a0a] hover:border-zinc-600'
-        }`;
-
-        const topRow = document.createElement('div');
-        topRow.className = 'flex w-full items-start justify-between gap-2';
-
-        const titleWrap = document.createElement('div');
-        titleWrap.className = 'flex min-w-0 items-center gap-2';
-
-        const title = document.createElement('span');
-        title.className = 'truncate font-mono text-sm font-semibold text-zinc-100 group-hover:text-emerald-400 transition-colors';
-        title.textContent = repo.name;
-
-        const visBadge = document.createElement('span');
-        visBadge.className = 'shrink-0 rounded border border-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500';
-        visBadge.textContent = 'Public';
-
-        titleWrap.appendChild(title);
-        titleWrap.appendChild(visBadge);
-
-        const selectBadge = document.createElement('span');
-        selectBadge.className = `shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
-          isSelected ? 'bg-emerald-500 text-zinc-950' : 'bg-zinc-900 text-zinc-400 group-hover:text-zinc-200'
-        }`;
-        selectBadge.textContent = isSelected ? '✓ Dipilih' : 'Pilih';
-
-        topRow.appendChild(titleWrap);
-        topRow.appendChild(selectBadge);
-        btn.appendChild(topRow);
-
-        const desc = document.createElement('p');
-        desc.className = 'mt-2 line-clamp-2 min-h-[2.25rem] w-full text-xs leading-relaxed text-zinc-400';
-        desc.textContent = repo.description || 'Tidak ada deskripsi repository.';
-        btn.appendChild(desc);
-
-        const metaRow = document.createElement('div');
-        metaRow.className = 'mt-3 flex flex-wrap items-center gap-3 text-[11px] text-zinc-400';
-
-        const techList = repo.tech_stack
-          ? repo.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
-          : [];
-        const primaryLang = techList[0];
-
-        if (primaryLang) {
-          const langWrap = document.createElement('span');
-          langWrap.className = 'inline-flex items-center gap-1.5 font-medium text-zinc-300';
-          const dot = document.createElement('span');
-          dot.className = 'h-2 w-2 rounded-full';
-          dot.style.backgroundColor = LANG_COLORS[primaryLang] || '#10b981';
-          langWrap.appendChild(dot);
-          langWrap.appendChild(document.createTextNode(primaryLang));
-          metaRow.appendChild(langWrap);
-        }
-
-        if (repo.stars > 0) {
-          const starsWrap = document.createElement('span');
-          starsWrap.className = 'font-mono text-zinc-400';
-          starsWrap.textContent = `★ ${repo.stars}`;
-          metaRow.appendChild(starsWrap);
-        }
-
-        btn.appendChild(metaRow);
-
-        btn.addEventListener('click', () => {
-          selectedRepoUrl = repo.repo_url;
-          if (repoInput) repoInput.value = repo.repo_url;
-          if (nameInput) nameInput.value = repo.name;
-          if (descInput) descInput.value = repo.description || `Project ${repo.name} oleh @${repoPicker.dataset.username}`;
-          if (techInput) techInput.value = repo.tech_stack;
-          if (publishBtn) publishBtn.disabled = false;
-          setStatus(`Siap dipublikasikan: ${repo.name}`);
-          renderRepoCards(repoSearch?.value || '');
-        });
-
-        repoPicker.appendChild(btn);
-      }
-    }
-
-    async function loadMyRepos() {
-      if (!repoPicker) return;
-      const username = repoPicker.dataset.username;
-      try {
-        const res = await fetch('/api/projects/my-repos');
-        if (res.ok) {
-          const data = (await res.json()) as { repos?: RepoItem[] };
-          myRepos = data.repos || [];
-        } else if (username) {
-          const ghRes = await fetch(
-            `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=30&type=owner`,
-            { headers: { Accept: 'application/vnd.github+json' } }
-          );
-          if (!ghRes.ok) {
-            repoPicker.innerHTML =
-              '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
-            return;
-          }
-          const ghRepos = (await ghRes.json()) as Array<{
-            name: string;
-            description: string | null;
-            html_url: string;
-            language: string | null;
-            topics?: string[];
-            fork: boolean;
-            stargazers_count: number;
-          }>;
-          myRepos = ghRepos
-            .filter((r) => !r.fork)
-            .map((r) => {
-              const tech = new Set<string>();
-              if (r.language) tech.add(r.language);
-              if (Array.isArray(r.topics)) {
-                for (const t of r.topics.slice(0, 5)) {
-                  if (t) tech.add(t);
-                }
-              }
-              return {
-                name: r.name,
-                description: r.description || '',
-                repo_url: r.html_url,
-                tech_stack: Array.from(tech).join(', '),
-                stars: r.stargazers_count,
-              };
-            });
-        } else {
-          repoPicker.innerHTML =
-            '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
-          return;
-        }
-
-        renderRepoCards();
-      } catch {
-        repoPicker.innerHTML =
-          '<p class="col-span-full py-6 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
-      }
-    }
-
-    repoSearch?.addEventListener('input', () => {
-      renderRepoCards(repoSearch.value);
-    });
-
-    if (repoPicker) {
-      loadMyRepos();
-    }
-
-    // 6. Interactive Mouse-Ripple Dot-Matrix Wordmark in Footer
-    const footerCanvas = document.getElementById('footer-dotmatrix-logo') as HTMLCanvasElement | null;
-    if (footerCanvas) {
-      let mouseX = -999;
-      let mouseY = -999;
-      let dots: Array<{ x: number; y: number; r: number; color: string }> = [];
-
-      const buildDots = () => {
-        const rect = footerCanvas.getBoundingClientRect();
-        footerCanvas.width = rect.width;
-        footerCanvas.height = rect.height;
-        dots = [];
-
-        const off = document.createElement('canvas');
-        off.width = rect.width;
-        off.height = rect.height;
-        const octx = off.getContext('2d');
-        if (!octx) return;
-
-        const fontSize = Math.min(rect.width * 0.145, rect.height * 0.78);
-        octx.fillStyle = '#ffffff';
-        octx.font = `700 ${fontSize}px Switzer, Inter, sans-serif`;
-        octx.textAlign = 'center';
-        octx.textBaseline = 'middle';
-        octx.fillText('KarawangDev', rect.width / 2, rect.height / 2);
-
-        const imgData = octx.getImageData(0, 0, off.width, off.height).data;
-        const step = 6;
-        for (let y = 0; y < off.height; y += step) {
-          for (let x = 0; x < off.width; x += step) {
-            const alpha = imgData[(y * off.width + x) * 4 + 3];
-            if (alpha > 80) {
-              dots.push({
-                x,
-                y,
-                r: (alpha / 255) * 2.1,
-                color: x > off.width * 0.62 ? 'rgba(16, 185, 129, 0.9)' : 'rgba(244, 244, 245, 0.85)',
-              });
-            }
-          }
-        }
-      };
-
-      const renderFooter = () => {
-        const ctx = footerCanvas.getContext('2d');
-        if (!ctx) return;
-        ctx.clearRect(0, 0, footerCanvas.width, footerCanvas.height);
-
-        for (const d of dots) {
-          const dx = d.x - mouseX;
-          const dy = d.y - mouseY;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          let ox = d.x;
-          let oy = d.y;
-          if (dist < 60 && dist > 0) {
-            const force = (60 - dist) / 60;
-            ox += (dx / dist) * force * 14;
-            oy += (dy / dist) * force * 14;
-          }
-          ctx.fillStyle = d.color;
+        // Draw dynamic flowing energy ribbons
+        for (let i = 0; i < 3; i++) {
           ctx.beginPath();
-          ctx.arc(ox, oy, d.r, 0, Math.PI * 2);
-          ctx.fill();
+          const yBase = h * (0.35 + i * 0.18);
+          for (let x = 0; x <= w; x += 24) {
+            const wave =
+              Math.sin(x * 0.004 + t + i * 1.4) * 60 +
+              Math.cos(x * 0.008 - t * 0.8 + mx * 3) * 35;
+            const y = yBase + wave + (my - 0.5) * 80;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = i === 1 ? 'rgba(16, 185, 129, 0.28)' : 'rgba(52, 211, 153, 0.12)';
+          ctx.lineWidth = i === 1 ? 2 : 1;
+          ctx.stroke();
         }
-        requestAnimationFrame(renderFooter);
+
+        t += 0.015;
+        requestAnimationFrame(draw);
       };
-
-      footerCanvas.addEventListener('mousemove', (e) => {
-        const rect = footerCanvas.getBoundingClientRect();
-        mouseX = e.clientX - rect.left;
-        mouseY = e.clientY - rect.top;
-      });
-      footerCanvas.addEventListener('mouseleave', () => {
-        mouseX = -999;
-        mouseY = -999;
-      });
-
-      buildDots();
-      renderFooter();
-      window.addEventListener('resize', buildDots);
+      draw();
     }
+
+    // 2. Text Scramble Effect on Hero Headline
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#*';
+    document.querySelectorAll('.scramble-text').forEach((el) => {
+      const target = (el as HTMLElement).dataset.value || '';
+      const scramble = () => {
+        let iter = 0;
+        const interval = setInterval(() => {
+          el.textContent = target
+            .split('')
+            .map((c, idx) => (idx < iter ? target[idx] : chars[Math.floor(Math.random() * chars.length)]))
+            .join('');
+          if (iter >= target.length) clearInterval(interval);
+          iter += 1 / 2;
+        }, 30);
+      };
+      scramble();
+      el.addEventListener('mouseenter', scramble);
+    });
+
+    // 3. 3D Perspective Tilt on Showcase Cards
+    document.querySelectorAll('.tilt-card').forEach((card) => {
+      const el = card as HTMLElement;
+      el.addEventListener('mousemove', (e) => {
+        const rect = el.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        el.style.transform = `perspective(800px) rotateX(${-y * 8}deg) rotateY(${x * 8}deg) scale(1.02)`;
+      });
+      el.addEventListener('mouseleave', () => {
+        el.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)';
+      });
+    });
   </script>
 </BaseLayout>
