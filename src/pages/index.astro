@@ -23,11 +23,11 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
   <Navbar user={user} activePath="/" />
 
   <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
-    <!-- 1. Full-Viewport Experimental Hero with Interactive Topographic Contours Shader -->
-    <section class="relative flex min-h-[100dvh] flex-col justify-between px-4 pt-28 pb-10 sm:px-8 sm:pb-12">
+    <!-- 1. Full-Viewport Experimental Hero with Interactive Topographic Contours Parallax -->
+    <section class="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-4 pt-28 pb-10 sm:px-8 sm:pb-12">
       <canvas id="hero-topo-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
 
-      <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
+      <div id="hero-foreground" class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center will-change-transform">
         <div
           data-reveal
           style="--reveal-delay: 40ms"
@@ -78,7 +78,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
       </div>
 
       <!-- Bottom Live Telemetry Bar -->
-      <div class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-zinc-200 pt-6 font-mono dark:border-white/10">
+      <div id="hero-telemetry" class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-zinc-200 pt-6 font-mono will-change-transform dark:border-white/10">
         <div data-reveal style="--reveal-delay: 420ms">
           <p class="text-[10px] uppercase tracking-widest text-zinc-500">Members</p>
           <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50" data-countup={memberCount}>{memberCount}</p>
@@ -210,6 +210,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           uniform float u_mouseActive;
           uniform float u_dpr;
           uniform float u_isDark;
+          uniform float u_scroll;
 
           float hash(vec2 p) {
             return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -243,7 +244,10 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             float minDim = min(u_res.x, u_res.y);
             vec2 uv = gl_FragCoord.xy / u_res.xy;
             vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / minDim;
+            p.y -= u_scroll * 0.42;
+            p *= 1.0 + u_scroll * 0.08;
             vec2 mPos = (u_mouse * u_res.xy - 0.5 * u_res.xy) / minDim;
+            mPos.y -= u_scroll * 0.42;
 
             float eps = 0.0025;
             float h0 = elevation(p, mPos, u_mouseActive, u_time);
@@ -261,9 +265,10 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             float minorLine = 1.0 - smoothstep(0.35 * u_dpr, 1.25 * u_dpr, pxMinor);
             float majorLine = 1.0 - smoothstep(0.55 * u_dpr, 1.55 * u_dpr, pxMajor);
 
-            // Faint cartographic coordinate cross-ticks every 72 CSS px
+            // Faint cartographic coordinate cross-ticks drifting at an intermediate parallax plane
             float gridStep = 72.0 * u_dpr;
-            vec2 g = abs(fract(gl_FragCoord.xy / gridStep - 0.5) - 0.5) * gridStep;
+            vec2 gridCoord = vec2(gl_FragCoord.x, gl_FragCoord.y - u_scroll * 140.0 * u_dpr);
+            vec2 g = abs(fract(gridCoord / gridStep - 0.5) - 0.5) * gridStep;
             float tick = (1.0 - smoothstep(0.5 * u_dpr, 1.2 * u_dpr, min(g.x, g.y))) *
                          (1.0 - smoothstep(3.5 * u_dpr, 6.0 * u_dpr, max(g.x, g.y)));
 
@@ -334,6 +339,10 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           const uMouseActive = gl.getUniformLocation(prog, 'u_mouseActive');
           const uDpr = gl.getUniformLocation(prog, 'u_dpr');
           const uIsDark = gl.getUniformLocation(prog, 'u_isDark');
+          const uScroll = gl.getUniformLocation(prog, 'u_scroll');
+
+          const heroForeground = document.getElementById('hero-foreground') as HTMLElement | null;
+          const heroTelemetry = document.getElementById('hero-telemetry') as HTMLElement | null;
 
           let dpr = Math.min(window.devicePixelRatio || 1, 2);
           let targetMx = 0.5;
@@ -342,6 +351,15 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           let curMy = 0.5;
           let targetActive = 0;
           let curActive = 0;
+          let targetScroll = 0;
+          let curScroll = 0;
+
+          const updateTargetScroll = () => {
+            const heroH = Math.max(heroSection.offsetHeight, window.innerHeight || 800);
+            targetScroll = Math.min(1.15, Math.max(0, window.scrollY / heroH));
+          };
+          window.addEventListener('scroll', updateTargetScroll, { passive: true });
+          updateTargetScroll();
 
           heroSection.addEventListener('pointermove', (e) => {
             const rect = canvas.getBoundingClientRect();
@@ -381,6 +399,18 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             curMx += (targetMx - curMx) * 0.12;
             curMy += (targetMy - curMy) * 0.12;
             curActive += (targetActive - curActive) * 0.08;
+            curScroll = reduceMotion ? 0 : curScroll + (targetScroll - curScroll) * 0.14;
+
+            if (!reduceMotion) {
+              if (heroForeground) {
+                heroForeground.style.transform = `translate3d(0, ${(curScroll * 95).toFixed(2)}px, 0)`;
+                heroForeground.style.opacity = String(Math.max(0.15, 1 - curScroll * 0.85));
+              }
+              if (heroTelemetry) {
+                heroTelemetry.style.transform = `translate3d(0, ${(curScroll * 42).toFixed(2)}px, 0)`;
+                heroTelemetry.style.opacity = String(Math.max(0.2, 1 - curScroll * 0.75));
+              }
+            }
 
             gl.uniform2f(uRes, canvas.width, canvas.height);
             gl.uniform1f(uTime, reduceMotion ? 1.4 : (now - start) * 0.001);
@@ -388,6 +418,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
             gl.uniform1f(uMouseActive, curActive);
             gl.uniform1f(uDpr, dpr);
             gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
+            gl.uniform1f(uScroll, curScroll);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           };
 
