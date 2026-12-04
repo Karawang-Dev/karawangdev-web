@@ -4,14 +4,16 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import KarawangMap from '../components/KarawangMap';
 import Milestones from '../components/Milestones.astro';
+import MemberSpotlight from '../components/MemberSpotlight';
 import { getSessionUser } from '../lib/auth';
-import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
+import { getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
-const memberCount = db ? await getMemberCount(db) : 0;
+const builderMembers = db ? await getBuilderLeaderboard(db) : [];
+const memberCount = builderMembers.length;
 const events = db ? await getEvents(db) : [];
 const officialProjects = db ? await getActiveProjects(db, 'official') : [];
 const memberProjects = db ? await getActiveProjects(db, 'member') : [];
@@ -130,7 +132,16 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
     <!-- 4. KarawangDev Milestones (Chronology) -->
     <Milestones />
 
-    <!-- 5. Quick Navigation Hub -->
+    <!-- 5. Rotating Member Spotlight & Join CTA -->
+    <MemberSpotlight
+      client:only="react"
+      members={builderMembers}
+      totalMemberCount={memberCount}
+      viewerUsername={user?.username ?? null}
+      viewerId={user?.id ?? null}
+    />
+
+    <!-- 6. Quick Navigation Hub -->
     <section class="border-t border-zinc-200 py-20 dark:border-white/10">
       <div class="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 sm:px-8 md:grid-cols-3">
         <a
