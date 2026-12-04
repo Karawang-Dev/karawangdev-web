@@ -394,11 +394,16 @@ function formatDate(isoDate: string): string {
     </section>
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-zinc-900 bg-[#0a0a0a] py-12">
-    <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6">
-      <p>KarawangDev — Komunitas Developer Karawang.</p>
-      <p class="font-mono">Built with Astro &amp; Cloudflare D1</p>
+  <!-- Footer with Giant Dot-Matrix Wordmark -->
+  <footer class="border-t border-zinc-900 bg-[#0a0a0a] pt-14 pb-10">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+      <div class="mb-10 overflow-hidden">
+        <canvas id="footer-dotmatrix-logo" class="h-24 w-full sm:h-32" aria-label="KarawangDev"></canvas>
+      </div>
+      <div class="flex flex-col items-center justify-between gap-4 border-t border-zinc-900 pt-6 text-xs text-zinc-500 sm:flex-row">
+        <p>KarawangDev — Komunitas Developer Karawang.</p>
+        <p class="font-mono">Built with Astro &amp; Cloudflare D1</p>
+      </div>
     </div>
   </footer>
 
@@ -612,6 +617,50 @@ function formatDate(isoDate: string): string {
 
     if (repoPicker) {
       loadMyRepos();
+    }
+
+    // Giant Dot-Matrix Wordmark in Footer (Ask.ai style)
+    const footerCanvas = document.getElementById('footer-dotmatrix-logo') as HTMLCanvasElement | null;
+    if (footerCanvas) {
+      const renderDotMatrix = () => {
+        const ctx = footerCanvas.getContext('2d');
+        if (!ctx) return;
+        const rect = footerCanvas.getBoundingClientRect();
+        footerCanvas.width = rect.width;
+        footerCanvas.height = rect.height;
+
+        const off = document.createElement('canvas');
+        off.width = rect.width;
+        off.height = rect.height;
+        const octx = off.getContext('2d');
+        if (!octx) return;
+
+        const fontSize = Math.min(rect.width * 0.145, rect.height * 0.78);
+        octx.fillStyle = '#ffffff';
+        octx.font = `700 ${fontSize}px Switzer, Inter, sans-serif`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText('KarawangDev', rect.width / 2, rect.height / 2);
+
+        const imgData = octx.getImageData(0, 0, off.width, off.height).data;
+        ctx.clearRect(0, 0, footerCanvas.width, footerCanvas.height);
+
+        const step = 6;
+        for (let y = 0; y < off.height; y += step) {
+          for (let x = 0; x < off.width; x += step) {
+            const alpha = imgData[(y * off.width + x) * 4 + 3];
+            if (alpha > 80) {
+              const r = (alpha / 255) * 2.1;
+              ctx.fillStyle = x > off.width * 0.62 ? 'rgba(16, 185, 129, 0.85)' : 'rgba(244, 244, 245, 0.85)';
+              ctx.beginPath();
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      };
+      renderDotMatrix();
+      window.addEventListener('resize', renderDotMatrix);
     }
   </script>
 </BaseLayout>
