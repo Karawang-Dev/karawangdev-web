@@ -317,16 +317,26 @@ function formatDate(isoDate: string): string {
             </h3>
             <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div class="md:col-span-2">
-                <label for="github-repo-picker" class="block text-xs font-medium text-zinc-400">
-                  Pilih dari Repository GitHub (@{user.username})
-                </label>
-                <select
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <label for="github-repo-search" class="block text-xs font-medium text-zinc-400">
+                    Pilih dari Repository GitHub (@{user.username})
+                  </label>
+                  <input
+                    id="github-repo-search"
+                    type="search"
+                    placeholder="Cari repository..."
+                    class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:border-emerald-500 focus:outline-none sm:w-56"
+                  />
+                </div>
+                <div
                   id="github-repo-picker"
                   data-username={user.username}
-                  class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                  class="mt-2.5 grid max-h-60 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2.5 sm:grid-cols-2"
                 >
-                  <option value="">Memuat daftar repository Anda...</option>
-                </select>
+                  <p class="col-span-full py-4 text-center text-xs text-zinc-500">
+                    Memuat daftar repository Anda...
+                  </p>
+                </div>
               </div>
               <div class="md:col-span-2">
                 <label for="project-repo" class="block text-xs font-medium text-zinc-400">
@@ -503,7 +513,8 @@ function formatDate(isoDate: string): string {
   </footer>
 
   <script>
-    const repoPicker = document.getElementById('github-repo-picker') as HTMLSelectElement | null;
+    const repoPicker = document.getElementById('github-repo-picker') as HTMLDivElement | null;
+    const repoSearch = document.getElementById('github-repo-search') as HTMLInputElement | null;
     const repoInput = document.getElementById('project-repo') as HTMLInputElement | null;
     const nameInput = document.getElementById('project-name') as HTMLInputElement | null;
     const descInput = document.getElementById('project-desc') as HTMLInputElement | null;
@@ -520,6 +531,83 @@ function formatDate(isoDate: string): string {
     }
 
     let myRepos: RepoItem[] = [];
+    let selectedRepoUrl = '';
+
+    function renderRepoCards(filter = '') {
+      if (!repoPicker) return;
+      const q = filter.trim().toLowerCase();
+      const filtered = q
+        ? myRepos.filter(
+            (r) =>
+              r.name.toLowerCase().includes(q) ||
+              r.description.toLowerCase().includes(q) ||
+              r.tech_stack.toLowerCase().includes(q)
+          )
+        : myRepos;
+
+      if (filtered.length === 0) {
+        repoPicker.innerHTML =
+          '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Tidak ada repository yang cocok.</p>';
+        return;
+      }
+
+      repoPicker.innerHTML = '';
+      for (const repo of filtered) {
+        const isSelected = selectedRepoUrl === repo.repo_url;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex flex-col items-start justify-between rounded-lg border p-3 text-left transition-colors ${
+          isSelected
+            ? 'border-emerald-500 bg-emerald-500/10'
+            : 'border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 hover:bg-zinc-900'
+        }`;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex w-full items-center justify-between gap-2';
+
+        const title = document.createElement('span');
+        title.className = 'truncate font-mono text-xs font-semibold text-zinc-100';
+        title.textContent = repo.name;
+
+        const badge = document.createElement('span');
+        badge.className = `shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+          isSelected
+            ? 'bg-emerald-500 text-zinc-950'
+            : 'bg-zinc-800 text-zinc-400'
+        }`;
+        badge.textContent = isSelected ? 'Dipilih' : repo.stars > 0 ? `★ ${repo.stars}` : 'Pilih';
+
+        topRow.appendChild(title);
+        topRow.appendChild(badge);
+        btn.appendChild(topRow);
+
+        if (repo.description) {
+          const desc = document.createElement('p');
+          desc.className = 'mt-1 line-clamp-1 w-full text-[11px] text-zinc-400';
+          desc.textContent = repo.description;
+          btn.appendChild(desc);
+        }
+
+        if (repo.tech_stack) {
+          const tech = document.createElement('p');
+          tech.className = 'mt-1.5 truncate w-full font-mono text-[10px] text-emerald-400/80';
+          tech.textContent = repo.tech_stack;
+          btn.appendChild(tech);
+        }
+
+        btn.addEventListener('click', () => {
+          selectedRepoUrl = repo.repo_url;
+          if (repoInput) repoInput.value = repo.repo_url;
+          if (nameInput) nameInput.value = repo.name;
+          if (descInput) descInput.value = repo.description;
+          if (techInput) techInput.value = repo.tech_stack;
+          setStatus(`Terpilih: ${repo.name}. Silakan periksa kembali sebelum dipublikasikan.`);
+          renderRepoCards(repoSearch?.value || '');
+        });
+
+        repoPicker.appendChild(btn);
+      }
+    }
 
     async function loadMyRepos() {
       if (!repoPicker) return;
@@ -530,13 +618,13 @@ function formatDate(isoDate: string): string {
           const data = (await res.json()) as { repos?: RepoItem[] };
           myRepos = data.repos || [];
         } else if (username) {
-          // Fallback to client-side GitHub API if server IP is rate-limited
           const ghRes = await fetch(
             `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=30&type=owner`,
             { headers: { Accept: 'application/vnd.github+json' } }
           );
           if (!ghRes.ok) {
-            repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo (gunakan URL manual di bawah)</option>';
+            repoPicker.innerHTML =
+              '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo (gunakan URL manual di bawah).</p>';
             return;
           }
           const ghRepos = (await ghRes.json()) as Array<{
@@ -567,34 +655,20 @@ function formatDate(isoDate: string): string {
               };
             });
         } else {
-          repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo (gunakan URL manual di bawah)</option>';
+          repoPicker.innerHTML =
+            '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo (gunakan URL manual di bawah).</p>';
           return;
         }
 
-        if (myRepos.length === 0) {
-          repoPicker.innerHTML = '<option value="">Tidak ada repo publik ditemukan</option>';
-          return;
-        }
-        repoPicker.innerHTML =
-          '<option value="">-- Pilih repository Anda --</option>' +
-          myRepos
-            .map((r, i) => `<option value="${i}">${r.name}${r.stars > 0 ? ` (★ ${r.stars})` : ''}</option>`)
-            .join('');
+        renderRepoCards();
       } catch {
-        repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo</option>';
+        repoPicker.innerHTML =
+          '<p class="col-span-full py-4 text-center text-xs text-zinc-500">Gagal memuat daftar repo.</p>';
       }
     }
 
-    repoPicker?.addEventListener('change', () => {
-      const idx = repoPicker.value;
-      if (idx === '') return;
-      const repo = myRepos[Number(idx)];
-      if (!repo) return;
-      if (repoInput) repoInput.value = repo.repo_url;
-      if (nameInput) nameInput.value = repo.name;
-      if (descInput) descInput.value = repo.description;
-      if (techInput) techInput.value = repo.tech_stack;
-      setStatus(`Terpilih: ${repo.name}. Silakan periksa kembali sebelum dipublikasikan.`);
+    repoSearch?.addEventListener('input', () => {
+      renderRepoCards(repoSearch.value);
     });
 
     if (repoPicker) {
