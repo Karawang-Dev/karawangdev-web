@@ -2,13 +2,13 @@
 import FooterHalftoneShader from './FooterHalftoneShader.astro';
 ---
 
-<footer class="relative overflow-hidden border-t border-white/10 bg-[#050507] pt-16 pb-10 text-zinc-400">
+<footer class="relative overflow-hidden border-t border-white/10 bg-[#050507] pt-14 pb-6 text-zinc-400">
   <FooterHalftoneShader />
 
-  <!-- Subtle top & text scrim so links stay sharp while dot-art sawah & industri shine across the horizon -->
+  <!-- Top-only fade so navigation links remain sharp while leaving the lower halftone landscape completely clear -->
   <div
     aria-hidden="true"
-    class="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050507]/95 via-[#050507]/60 to-[#050507]/35"
+    class="pointer-events-none absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-[#050507] via-[#050507]/85 to-transparent"
   ></div>
 
   <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
@@ -70,10 +70,10 @@ import FooterHalftoneShader from './FooterHalftoneShader.astro';
       </div>
     </div>
 
-    <!-- Breathing room revealing the glowing halftone sawah & industrial skyline -->
-    <div class="mt-20 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 font-mono text-[11px] text-zinc-400 sm:mt-28 sm:flex-row">
+    <!-- Unobstructed panoramic showcase stage for the micro-halftone sawah & industrial horizon -->
+    <div class="mt-36 sm:mt-56 md:mt-64 flex flex-col items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#050507]/75 px-4 py-3 font-mono text-[11px] text-zinc-300 backdrop-blur-sm sm:flex-row">
       <p>© 2026 KarawangDev. Open-Source Community.</p>
-      <p>Sawah Terasering × Kawasan Industri // Halftone Shader</p>
+      <p>Sawah Terasering × Kawasan Industri // Micro-Halftone GLSL</p>
     </div>
   </div>
 </footer>

@@ -1,5 +1,5 @@
 ---
-// WebGL GLSL halftone dot-matrix shader converting /footer-landscape.webp into animated dots.
+// High-density micro-halftone WebGL shader sampling /footer-landscape.webp (2048x1024 POT).
 ---
 
 <canvas
@@ -19,7 +19,7 @@
     const gl = canvas.getContext('webgl', {
       alpha: true,
       antialias: false,
-      powerPreference: 'low-power',
+      powerPreference: 'high-performance',
     });
     if (!gl) return;
 
@@ -42,21 +42,20 @@
       uniform float u_time;
 
       void main() {
-        // Fine dot pitch scaled by DPR for crisp Retina halftone dots
-        float pitchCss = u_res.x / u_dpr < 640.0 ? 5.2 : 6.2;
+        // Ultra-fine stipple/halftone pitch (~2.3px mobile, ~2.8px desktop)
+        float cssW = u_res.x / u_dpr;
+        float pitchCss = cssW < 640.0 ? 2.3 : 2.8;
         float pitch = pitchCss * u_dpr;
 
         vec2 cellIdx = floor(gl_FragCoord.xy / pitch);
         vec2 cellCenter = (cellIdx + 0.5) * pitch;
         vec2 local = (gl_FragCoord.xy - cellCenter) / pitch; // -0.5 .. 0.5
 
-        // Compute bottom-anchored aspect-preserving placement for the landscape panorama
+        // Preserve natural 2:1 panoramic aspect without vertical squashing
         float texAspect = u_texSize.x / u_texSize.y;
-        float drawW = min(u_res.x, u_res.y * texAspect * 1.06);
-        // Ensure full width coverage on mobile viewports so both sawah & industry remain visible
-        if (u_res.x / u_dpr < 768.0) {
-          drawW = u_res.x;
-        }
+        float drawW = cssW < 768.0
+          ? u_res.x
+          : min(u_res.x, max(u_res.y * texAspect * 1.18, 1180.0 * u_dpr));
         float drawH = drawW / texAspect;
         float offsetX = (u_res.x - drawW) * 0.5;
 
@@ -65,66 +64,71 @@
           cellCenter.y / drawH
         );
 
-        // Smooth edge feathering if viewport is wider than drawW
-        float insideX = smoothstep(0.0, 0.06, texUV.x) * (1.0 - smoothstep(0.94, 1.0, texUV.x));
-        float insideY = step(0.0, texUV.y) * (1.0 - smoothstep(0.96, 1.0, texUV.y));
-        float inBounds = insideX * insideY;
+        float inBounds =
+          smoothstep(0.0, 0.04, texUV.x) *
+          (1.0 - smoothstep(0.96, 1.0, texUV.x)) *
+          step(0.0, texUV.y) *
+          (1.0 - smoothstep(0.98, 1.0, texUV.y));
 
-        vec2 clampedUV = clamp(texUV, 0.0, 1.0);
-        float lum = texture2D(u_tex, clampedUV).r * inBounds;
+        vec2 uv = clamp(texUV, 0.0, 1.0);
+        // Sample center + slight micro-sharpen so fine terrace ridges & SUTET lattice stay sharp
+        float epsX = (0.75 * pitch) / max(drawW, 1.0);
+        float epsY = (0.75 * pitch) / max(drawH, 1.0);
+        float c0 = texture2D(u_tex, uv).r;
+        float cMax = max(
+          c0,
+          max(
+            max(texture2D(u_tex, uv + vec2(epsX, 0.0)).r, texture2D(u_tex, uv - vec2(epsX, 0.0)).r),
+            max(texture2D(u_tex, uv + vec2(0.0, epsY)).r, texture2D(u_tex, uv - vec2(0.0, epsY)).r)
+          ) * 0.82
+        );
+        float rawLum = mix(c0, cMax, 0.35) * inBounds;
 
-        // Zone split: left (0..0.46) Sawah Karawang, right (0.56..1.0) Kawasan Industri
-        float zoneMix = smoothstep(0.36, 0.68, clampedUV.x);
+        // Zone blend: Left = Sawah Karawang, Right = Kawasan Industri
+        float zoneMix = smoothstep(0.38, 0.64, uv.x);
 
-        // Subtle wind breeze ripple on sawah terraces + electrical telemetry pulse on industry
-        float sawahWave = sin(clampedUV.x * 20.0 - u_time * 1.45 + clampedUV.y * 9.0) * 0.5 + 0.5;
-        float industryPulse = sin(u_time * 2.4 + cellIdx.x * 0.41 + cellIdx.y * 0.27) * 0.5 + 0.5;
+        // Subtle organic motion
+        float wind = sin(uv.x * 22.0 - u_time * 1.35 + uv.y * 10.0) * 0.5 + 0.5;
+        float indBeacon = sin(u_time * 2.2 + cellIdx.x * 0.31 + cellIdx.y * 0.19) * 0.5 + 0.5;
 
-        // Pointer spotlight / ripple
+        // Cursor spotlight reveal
         float mDist = length(cellCenter - u_mouse);
-        float mRadius = 150.0 * u_dpr;
-        float mInfluence = u_mouseActive * exp(-pow(mDist / mRadius, 2.0));
+        float mInfluence = u_mouseActive * exp(-pow(mDist / (125.0 * u_dpr), 2.0));
 
-        float modulatedLum = lum;
-        if (lum > 0.03) {
-          modulatedLum += lum * (1.0 - zoneMix) * (sawahWave - 0.45) * 0.14;
-          modulatedLum += lum * zoneMix * (industryPulse - 0.4) * 0.12;
-          modulatedLum += mInfluence * 0.34;
+        // Clean high-contrast tone curve: pure black background stays clean (no gray noise)
+        float tone = smoothstep(0.05, 0.90, rawLum);
+        tone = pow(tone, 0.76);
+
+        if (tone > 0.01) {
+          tone += tone * (1.0 - zoneMix) * (wind - 0.5) * 0.10;
+          tone += tone * zoneMix * (indBeacon - 0.5) * 0.08;
+          tone += mInfluence * 0.28;
         } else {
-          // Very faint architectural ambient dot matrix near bottom / cursor hover
-          float bottomFade = 1.0 - smoothstep(0.0, u_res.y * 0.72, cellCenter.y);
-          modulatedLum = max(modulatedLum, bottomFade * 0.055 + mInfluence * 0.16);
+          // Only wake faint micro-dots right under the cursor hover
+          tone = mInfluence * 0.22;
         }
-        modulatedLum = clamp(modulatedLum, 0.0, 1.0);
+        tone = clamp(tone, 0.0, 1.0);
 
-        // Halftone radius inside cell (max radius 0.47 of cell pitch)
-        float radius = mix(0.05, 0.46, pow(modulatedLum, 0.85));
-        float dist = length(local);
-        float aa = 1.15 / pitch;
-        float dotAlpha = 1.0 - smoothstep(radius - aa, radius + aa, dist);
+        // Micro halftone circle SDF
+        float radius = tone * 0.49;
+        float aa = max(0.85 / pitch, 0.04);
+        float dotMask = (1.0 - smoothstep(radius - aa, radius + aa, length(local))) * step(0.025, tone);
 
-        // Semantic Karawang color grading across dot-matrix
-        vec3 sawahLow = vec3(0.04, 0.48, 0.34);     // deep paddy emerald
-        vec3 sawahHigh = vec3(0.20, 0.92, 0.62);    // sunlit emerald leaf
-        vec3 indLow = vec3(0.09, 0.54, 0.66);       // industrial cyan steel
-        vec3 indHigh = vec3(0.96, 0.70, 0.22);      // warm factory / tower beacon amber
+        // Crisp high-definition color palette (emerald sawah -> cool cyan & warm amber industry)
+        vec3 sawahDeep = vec3(0.06, 0.58, 0.40);
+        vec3 sawahBright = vec3(0.62, 0.98, 0.82);
+        vec3 indCool = vec3(0.28, 0.76, 0.92);
+        vec3 indAmber = vec3(0.99, 0.80, 0.36);
 
-        vec3 sawahCol = mix(sawahLow, sawahHigh, clamp(lum * 1.15 + sawahWave * 0.25, 0.0, 1.0));
-        vec3 indCol = mix(indLow, indHigh, smoothstep(0.55, 0.98, lum) * 0.75 + industryPulse * 0.18);
-        vec3 baseCol = mix(sawahCol, indCol, zoneMix);
+        vec3 sawahCol = mix(sawahDeep, sawahBright, smoothstep(0.18, 0.92, tone));
+        vec3 indCol = mix(indCool, indAmber, smoothstep(0.45, 0.95, tone));
+        vec3 finalCol = mix(sawahCol, indCol, zoneMix);
 
-        // Ambient idle zinc tint when luminance is purely background noise
-        vec3 ambientCol = vec3(0.28, 0.34, 0.36);
-        vec3 col = mix(ambientCol, baseCol, smoothstep(0.04, 0.22, lum + mInfluence * 0.25));
+        // Cursor highlight boost
+        finalCol = mix(finalCol, vec3(0.92, 1.0, 0.96), mInfluence * 0.45);
 
-        // Brighten dots directly under cursor
-        col = mix(col, vec3(0.82, 0.98, 0.90), mInfluence * 0.42);
-
-        // Final visibility curve: keeps top readable & silhouette vivid
-        float alpha = dotAlpha * mix(0.22, 0.92, smoothstep(0.03, 0.55, modulatedLum));
-        alpha *= mix(0.32, 1.0, 1.0 - smoothstep(u_res.y * 0.68, u_res.y, cellCenter.y) * 0.65);
-
-        gl_FragColor = vec4(col * alpha, alpha);
+        float alpha = dotMask * smoothstep(0.02, 0.35, tone) * 0.95;
+        gl_FragColor = vec4(finalCol * alpha, alpha);
       }
     `;
 
@@ -178,22 +182,25 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-    // 1x1 black placeholder prior to texture load
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([0]));
 
-    let texW = 1280;
-    let texH = 615;
+    let texW = 2048;
+    let texH = 1024;
     let texReady = false;
 
     const img = new Image();
     img.src = '/footer-landscape.webp';
     img.onload = () => {
-      texW = img.naturalWidth || 1280;
-      texH = img.naturalHeight || 615;
+      texW = img.naturalWidth || 2048;
+      texH = img.naturalHeight || 1024;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      // Enable trilinear mipmaps when texture is Power-of-Two (2048x1024)
+      if ((texW & (texW - 1)) === 0 && (texH & (texH - 1)) === 0) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
       texReady = true;
       drawFrame(performance.now());
     };
@@ -242,8 +249,8 @@
     const startTime = performance.now();
 
     const drawFrame = (now: number) => {
-      currentMouseX += (targetMouseX - currentMouseX) * 0.14;
-      currentMouseY += (targetMouseY - currentMouseY) * 0.14;
+      currentMouseX += (targetMouseX - currentMouseX) * 0.16;
+      currentMouseY += (targetMouseY - currentMouseY) * 0.16;
       currentActive += (targetActive - currentActive) * 0.08;
 
       gl.clearColor(0, 0, 0, 0);
