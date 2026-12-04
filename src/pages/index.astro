@@ -26,6 +26,7 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
     <!-- 1. Full-Viewport Experimental Hero with Interactive Topographic Contours Parallax -->
     <section class="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-4 pt-28 pb-10 sm:px-8 sm:pb-12">
       <canvas id="hero-topo-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+      <canvas id="hero-particles-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 z-[5] h-full w-full"></canvas>
 
       <div id="hero-foreground" class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center will-change-transform">
         <div
@@ -454,6 +455,265 @@ const upcomingEvents = events.filter((e) => e.status === 'upcoming');
           if (reduceMotion) drawFrame(performance.now());
           else rafId = requestAnimationFrame(tick);
         }
+      }
+    }
+
+    // 1b. Hero Elevation Telemetry Particles & Radar Sonar Pings
+    const pCanvas = document.getElementById('hero-particles-canvas') as HTMLCanvasElement | null;
+    if (pCanvas && pCanvas.parentElement) {
+      const pHero = pCanvas.parentElement;
+      const ctx = pCanvas.getContext('2d');
+      if (ctx) {
+        interface TelemetryParticle {
+          x: number;
+          y: number;
+          vx: number;
+          vy: number;
+          r: number;
+          depth: number;
+          isCross: boolean;
+          isAmber: boolean;
+          phase: number;
+          alpha: number;
+        }
+        interface RadarPing {
+          x: number;
+          y: number;
+          age: number;
+          duration: number;
+          maxRadius: number;
+        }
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let pDpr = Math.min(window.devicePixelRatio || 1, 2);
+        let cssW = pHero.clientWidth || 1200;
+        let cssH = pHero.clientHeight || 800;
+
+        const particles: TelemetryParticle[] = [];
+        const pings: RadarPing[] = [];
+
+        const seedParticles = () => {
+          particles.length = 0;
+          const count = cssW < 640 ? 18 : 30;
+          for (let i = 0; i < count; i++) {
+            particles.push({
+              x: Math.random() * cssW,
+              y: Math.random() * cssH,
+              vx: (Math.random() - 0.5) * 0.22,
+              vy: -(0.16 + Math.random() * 0.28),
+              r: 1.2 + Math.random() * 1.6,
+              depth: 0.35 + Math.random() * 0.85,
+              isCross: i % 4 === 0,
+              isAmber: i % 9 === 0,
+              phase: Math.random() * Math.PI * 2,
+              alpha: 0.32 + Math.random() * 0.45,
+            });
+          }
+        };
+
+        const resizeParticles = () => {
+          pDpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = pHero.getBoundingClientRect();
+          cssW = Math.max(1, rect.width);
+          cssH = Math.max(1, rect.height);
+          pCanvas.width = Math.floor(cssW * pDpr);
+          pCanvas.height = Math.floor(cssH * pDpr);
+          ctx.setTransform(pDpr, 0, 0, pDpr, 0, 0);
+          if (particles.length === 0) seedParticles();
+        };
+
+        let pmx = -9999;
+        let pmy = -9999;
+        let pmActive = false;
+
+        pHero.addEventListener('pointermove', (e) => {
+          const rect = pCanvas.getBoundingClientRect();
+          pmx = e.clientX - rect.left;
+          pmy = e.clientY - rect.top;
+          pmActive = true;
+        });
+        pHero.addEventListener('pointerleave', () => {
+          pmActive = false;
+        });
+
+        let lastPingSpawn = 0;
+        let lastFrameTime = performance.now();
+        let pVisible = true;
+        let pRaf = 0;
+
+        const spawnPing = (now: number) => {
+          lastPingSpawn = now;
+          pings.push({
+            x: cssW * (0.14 + Math.random() * 0.72),
+            y: cssH * (0.16 + Math.random() * 0.68),
+            age: 0,
+            duration: 2400,
+            maxRadius: cssW < 640 ? 44 : 68,
+          });
+          if (pings.length > 3) pings.shift();
+        };
+
+        const renderParticles = (now: number) => {
+          const dt = Math.min(48, Math.max(0, now - lastFrameTime));
+          lastFrameTime = now;
+          const isDark = document.documentElement.classList.contains('dark');
+          const scrollParallax = Math.min(1.2, Math.max(0, window.scrollY / Math.max(cssH, 1)));
+
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          if (!reduceMotion && now - lastPingSpawn > 2900) {
+            spawnPing(now);
+          }
+
+          // Render expanding topographic radar pings
+          for (let i = pings.length - 1; i >= 0; i--) {
+            const ping = pings[i];
+            if (!reduceMotion) ping.age += dt;
+            const t = ping.age / ping.duration;
+            if (t >= 1) {
+              pings.splice(i, 1);
+              continue;
+            }
+            const eased = 1 - Math.pow(1 - t, 3);
+            const py = ping.y + scrollParallax * 140;
+            const ringAlpha = (1 - t) * (isDark ? 0.38 : 0.28);
+
+            ctx.beginPath();
+            ctx.arc(ping.x, py, 4 + eased * ping.maxRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = isDark
+              ? `rgba(52, 211, 153, ${ringAlpha.toFixed(3)})`
+              : `rgba(5, 150, 105, ${ringAlpha.toFixed(3)})`;
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(ping.x, py, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = isDark
+              ? `rgba(110, 231, 183, ${(ringAlpha * 1.4).toFixed(3)})`
+              : `rgba(4, 120, 87, ${(ringAlpha * 1.4).toFixed(3)})`;
+            ctx.fill();
+          }
+
+          // Render drifting telemetry sparks & coordinate crosshairs with multi-depth parallax
+          for (const pt of particles) {
+            if (!reduceMotion) {
+              pt.x += pt.vx * (dt / 16) + Math.sin(now * 0.0008 + pt.phase) * 0.14;
+              pt.y += pt.vy * (dt / 16);
+              if (pt.y < -12) {
+                pt.y = cssH + 12;
+                pt.x = Math.random() * cssW;
+              }
+              if (pt.x < -12) pt.x = cssW + 12;
+              if (pt.x > cssW + 12) pt.x = -12;
+            }
+
+            let drawX = pt.x;
+            let drawY = pt.y + scrollParallax * (120 + pt.depth * 170);
+            if (drawY > cssH + 20) drawY -= cssH + 20;
+
+            let boost = 0;
+            if (pmActive && !reduceMotion) {
+              const dx = drawX - pmx;
+              const dy = drawY - pmy;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 150 && dist > 0.1) {
+                const influence = 1 - dist / 150;
+                drawX += (dx / dist) * influence * 10 * pt.depth;
+                drawY += (dy / dist) * influence * 10 * pt.depth;
+                boost = influence;
+
+                // Hair-thin telemetry link to nearby cursor
+                ctx.beginPath();
+                ctx.moveTo(drawX, drawY);
+                ctx.lineTo(pmx, pmy);
+                ctx.strokeStyle = isDark
+                  ? `rgba(52, 211, 153, ${(influence * 0.16).toFixed(3)})`
+                  : `rgba(5, 150, 105, ${(influence * 0.14).toFixed(3)})`;
+                ctx.lineWidth = 0.75;
+                ctx.stroke();
+              }
+            }
+
+            const pulse = 0.78 + 0.22 * Math.sin(now * 0.0022 + pt.phase);
+            const alpha = Math.min(0.95, (pt.alpha + boost * 0.4) * pulse);
+            const col = pt.isAmber
+              ? isDark
+                ? `rgba(251, 191, 36, ${alpha.toFixed(3)})`
+                : `rgba(180, 83, 9, ${alpha.toFixed(3)})`
+              : isDark
+                ? `rgba(52, 211, 153, ${alpha.toFixed(3)})`
+                : `rgba(4, 120, 87, ${alpha.toFixed(3)})`;
+
+            if (pt.isCross) {
+              const arm = 2.8 + boost * 1.4;
+              ctx.strokeStyle = col;
+              ctx.lineWidth = 1.1;
+              ctx.beginPath();
+              ctx.moveTo(drawX - arm, drawY);
+              ctx.lineTo(drawX + arm, drawY);
+              ctx.moveTo(drawX, drawY - arm);
+              ctx.lineTo(drawX, drawY + arm);
+              ctx.stroke();
+            } else {
+              const radius = pt.r * (0.75 + pt.depth * 0.45 + boost * 0.35);
+              ctx.beginPath();
+              ctx.arc(drawX, drawY, radius, 0, Math.PI * 2);
+              ctx.fillStyle = col;
+              ctx.fill();
+
+              if (pt.depth > 0.85 || boost > 0.25) {
+                ctx.beginPath();
+                ctx.arc(drawX, drawY, radius * 2.6, 0, Math.PI * 2);
+                ctx.fillStyle = isDark
+                  ? `rgba(52, 211, 153, ${(alpha * 0.14).toFixed(3)})`
+                  : `rgba(5, 150, 105, ${(alpha * 0.10).toFixed(3)})`;
+                ctx.fill();
+              }
+            }
+          }
+        };
+
+        const pTick = (now: number) => {
+          if (!pVisible) {
+            pRaf = 0;
+            return;
+          }
+          renderParticles(now);
+          if (!reduceMotion) {
+            pRaf = requestAnimationFrame(pTick);
+          } else {
+            pRaf = 0;
+          }
+        };
+
+        const pRo = new ResizeObserver(() => {
+          resizeParticles();
+          renderParticles(performance.now());
+        });
+        pRo.observe(pHero);
+        resizeParticles();
+        spawnPing(performance.now() - 600);
+
+        const pIo = new IntersectionObserver(
+          (entries) => {
+            pVisible = entries.some((entry) => entry.isIntersecting);
+            if (pVisible) {
+              if (reduceMotion) renderParticles(performance.now());
+              else if (!pRaf) pRaf = requestAnimationFrame(pTick);
+            } else if (pRaf) {
+              cancelAnimationFrame(pRaf);
+              pRaf = 0;
+            }
+          },
+          { threshold: 0.01 }
+        );
+        pIo.observe(pHero);
+
+        const pMo = new MutationObserver(() => renderParticles(performance.now()));
+        pMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+        if (reduceMotion) renderParticles(performance.now());
+        else pRaf = requestAnimationFrame(pTick);
       }
     }
 
