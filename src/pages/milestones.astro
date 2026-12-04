@@ -1,0 +1,168 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import Milestones from '../components/Milestones.astro';
+import { getSessionUser } from '../lib/auth';
+import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+const memberCount = db ? await getMemberCount(db) : 0;
+const officialProjects = db ? await getActiveProjects(db, 'official') : [];
+const memberProjects = db ? await getActiveProjects(db, 'member') : [];
+const events = db ? await getEvents(db) : [];
+
+const principles = [
+  {
+    code: '01 // SHIP FIRST',
+    title: 'Eksekusi Lebih Penting dari Wacana',
+    body: 'Setelah sempat vakum setahun, fokus utama sekarang sederhana: fitur kecil yang benar-benar rilis dan dipakai jauh lebih berguna daripada roadmap panjang di slide.',
+  },
+  {
+    code: '02 // OPEN ACCESS',
+    title: 'Terbuka Tanpa Gatekeeping',
+    body: 'Junior, senior, indie maker, atau sekadar hobi ngoprek di Karawang punya panggung yang sama—mulai dari Member Pass, Showcase Upvote, hingga kontribusi repo bersama.',
+  },
+  {
+    code: '03 // LOCAL ROOTS',
+    title: 'Dari Karawang untuk Ekosistem Global',
+    body: 'Menyatukan engineer lintas kawasan industri dan kampus di Karawang untuk membangun solusi nyata dan software open-source yang tahan uji.',
+  },
+];
+---
+
+<BaseLayout
+  title="Milestones — KarawangDev"
+  description="Kronologi lengkap perjalanan KarawangDev: dari ide awal, hiatus setahun penuh, hingga reboot penuh di 2026."
+>
+  <Navbar user={user} activePath="/milestones" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      <!-- Page Hero -->
+      <div class="border-b border-zinc-200 pb-10 dark:border-white/10">
+        <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          LOGBOOK // CHRONOLOGY
+        </p>
+        <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+          <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
+            <span class="mask-inner">Dari Vakum</span>
+          </span>
+          <span data-reveal="mask" style="--reveal-delay: 190ms" class="block text-emerald-600 dark:text-emerald-400">
+            <span class="mask-inner">Jalan Lagi.</span>
+          </span>
+        </h1>
+        <p data-reveal style="--reveal-delay: 250ms" class="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+          KarawangDev sempat hiatus hampir setahun penuh setelah pertama kali dibuat. Halaman ini mencatat linimasa jujur kami—mulai dari commit perdana, fase tidur panjang, hingga reboot penuh di akhir 2026.
+        </p>
+
+        <!-- Live Telemetry Strip -->
+        <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 font-mono">
+          <div data-reveal style="--reveal-delay: 280ms" class="rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80">
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">Status</p>
+            <p class="mt-1 flex items-center gap-2 text-sm font-black text-emerald-600 dark:text-emerald-400">
+              <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              REBOOT ONLINE
+            </p>
+          </div>
+          <div data-reveal style="--reveal-delay: 330ms" class="rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80">
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">Developers</p>
+            <p class="mt-1 text-xl font-black text-zinc-950 dark:text-zinc-50" data-countup={memberCount}>
+              {memberCount}
+            </p>
+          </div>
+          <div data-reveal style="--reveal-delay: 380ms" class="rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80">
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">Shipped Works</p>
+            <p class="mt-1 text-xl font-black text-zinc-950 dark:text-zinc-50" data-countup={officialProjects.length + memberProjects.length}>
+              {officialProjects.length + memberProjects.length}
+            </p>
+          </div>
+          <div data-reveal style="--reveal-delay: 430ms" class="rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80">
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">Event Logs</p>
+            <p class="mt-1 text-xl font-black text-zinc-950 dark:text-zinc-50" data-countup={events.length}>
+              {events.length}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Chronology Rail (Shared Component) -->
+    <div class="relative z-10 mt-4">
+      <Milestones showHeader={false} />
+    </div>
+
+    <!-- Reboot Manifesto Principles -->
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      <section class="mt-12 border-t border-zinc-200 pt-14 dark:border-white/10">
+        <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          REBOOT PRINCIPLES
+        </p>
+        <h2 data-reveal style="--reveal-delay: 60ms" class="mt-2 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+          Cara Kerja Kolektif Sekarang
+        </h2>
+
+        <div class="mt-7 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {principles.map((p, idx) => (
+            <article
+              data-reveal
+              style={`--reveal-delay: ${idx * 75}ms`}
+              class="rounded-2xl border border-zinc-200 bg-white/95 p-6 shadow-sm dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none"
+            >
+              <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                {p.code}
+              </p>
+              <h3 class="mt-2.5 text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+                {p.title}
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                {p.body}
+              </p>
+            </article>
+          ))}
+        </div>
+
+        <!-- Bottom Action CTA -->
+        <div
+          data-reveal
+          style="--reveal-delay: 120ms"
+          class="mt-12 flex flex-col items-start justify-between gap-4 rounded-3xl border border-emerald-500/30 bg-emerald-500/[0.06] p-7 sm:flex-row sm:items-center"
+        >
+          <div>
+            <p class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              IKUT TULIS BAB BERIKUTNYA
+            </p>
+            <p class="mt-1 text-sm text-zinc-700 dark:text-zinc-300">
+              Masuk lewat GitHub untuk mengklaim nomor seri member dan kirim karya ke Showcase.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a
+              href="/showcase"
+              class="rounded-full border border-zinc-300 bg-white px-4 py-2 font-mono text-xs font-semibold text-zinc-800 hover:border-emerald-500/60 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              Lihat Showcase
+            </a>
+            <a
+              href="/leaderboard"
+              class="rounded-full bg-zinc-950 px-5 py-2 font-mono text-xs font-bold uppercase text-zinc-50 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+            >
+              Buka Leaderboard →
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>
