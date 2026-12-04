@@ -322,6 +322,7 @@ function formatDate(isoDate: string): string {
                 </label>
                 <select
                   id="github-repo-picker"
+                  data-username={user.username}
                   class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
                 >
                   <option value="">Memuat daftar repository Anda...</option>
@@ -522,14 +523,54 @@ function formatDate(isoDate: string): string {
 
     async function loadMyRepos() {
       if (!repoPicker) return;
+      const username = repoPicker.dataset.username;
       try {
         const res = await fetch('/api/projects/my-repos');
-        if (!res.ok) {
+        if (res.ok) {
+          const data = (await res.json()) as { repos?: RepoItem[] };
+          myRepos = data.repos || [];
+        } else if (username) {
+          // Fallback to client-side GitHub API if server IP is rate-limited
+          const ghRes = await fetch(
+            `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=30&type=owner`,
+            { headers: { Accept: 'application/vnd.github+json' } }
+          );
+          if (!ghRes.ok) {
+            repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo (gunakan URL manual di bawah)</option>';
+            return;
+          }
+          const ghRepos = (await ghRes.json()) as Array<{
+            name: string;
+            description: string | null;
+            html_url: string;
+            language: string | null;
+            topics?: string[];
+            fork: boolean;
+            stargazers_count: number;
+          }>;
+          myRepos = ghRepos
+            .filter((r) => !r.fork)
+            .map((r) => {
+              const tech = new Set<string>();
+              if (r.language) tech.add(r.language);
+              if (Array.isArray(r.topics)) {
+                for (const t of r.topics.slice(0, 5)) {
+                  if (t) tech.add(t);
+                }
+              }
+              return {
+                name: r.name,
+                description: r.description || '',
+                repo_url: r.html_url,
+                tech_stack: Array.from(tech).join(', '),
+                stars: r.stargazers_count,
+              };
+            });
+        } else {
           repoPicker.innerHTML = '<option value="">Gagal memuat daftar repo (gunakan URL manual di bawah)</option>';
           return;
         }
-        const data = (await res.json()) as { repos?: RepoItem[] };
-        myRepos = data.repos || [];
+
         if (myRepos.length === 0) {
           repoPicker.innerHTML = '<option value="">Tidak ada repo publik ditemukan</option>';
           return;
