@@ -2,17 +2,11 @@
 import FooterHalftoneShader from './FooterHalftoneShader.astro';
 ---
 
-<footer class="relative overflow-hidden border-t border-white/10 bg-[#050507] pt-14 pb-6 text-zinc-400">
+<footer class="relative overflow-hidden border-t border-white/10 bg-[#050507] pt-14 pb-8 text-zinc-400">
   <FooterHalftoneShader />
 
-  <!-- Top-only fade so navigation links remain sharp while leaving the lower halftone landscape completely clear -->
-  <div
-    aria-hidden="true"
-    class="pointer-events-none absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-[#050507] via-[#050507]/85 to-transparent"
-  ></div>
-
   <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
-    <div class="grid grid-cols-1 gap-10 md:grid-cols-12">
+    <div class="grid grid-cols-1 gap-10 md:grid-cols-12 [text-shadow:0_2px_12px_rgba(5,5,7,0.95)]">
       <div class="md:col-span-5">
         <a href="/" class="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-wider text-zinc-50">
           <img src="/logo.webp" alt="Logo KarawangDev" class="h-6 w-6 rounded-full object-contain" width="24" height="24" />
@@ -70,10 +64,10 @@ import FooterHalftoneShader from './FooterHalftoneShader.astro';
       </div>
     </div>
 
-    <!-- Unobstructed panoramic showcase stage for the micro-halftone sawah & industrial horizon -->
-    <div class="mt-36 sm:mt-56 md:mt-64 flex flex-col items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#050507]/75 px-4 py-3 font-mono text-[11px] text-zinc-300 backdrop-blur-sm sm:flex-row">
+    <!-- Generous open vertical canvas so staggered hex sawah & industrial horizon shine tall without any blocking box -->
+    <div class="mt-48 sm:mt-64 md:mt-72 flex flex-col items-center justify-between gap-2 pt-4 font-mono text-[11px] text-zinc-400 [text-shadow:0_2px_10px_rgba(5,5,7,1)] sm:flex-row">
       <p>© 2026 KarawangDev. Open-Source Community.</p>
-      <p>Sawah Terasering × Kawasan Industri // Micro-Halftone GLSL</p>
+      <p>Built with Astro, React &amp; Cloudflare D1</p>
     </div>
   </div>
 </footer>
