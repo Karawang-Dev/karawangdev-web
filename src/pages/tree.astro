@@ -1,6 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
 import PartnerApplyModal from '../components/PartnerApplyModal';
+import { BorderBeam } from '../components/magicui/border-beam';
 import { getSessionUser } from '../lib/auth';
 import {
   getEvents,
@@ -35,288 +39,310 @@ const treeShareUrl = `${canonicalBase}/tree`;
   title="KarawangDev Links (/tree) — Bio Link Resmi Komunitas Developer Karawang"
   description="Satu halaman tautan resmi KarawangDev untuk bio Instagram & LinkedIn: klaim Developer Pass, gabung Discord member, cek Meetup & Lab, Showcase repo, dan Leaderboard."
 >
-  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] px-4 py-8 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100 sm:px-6 sm:py-12">
-    <!-- Subtle Topographic Grid Backdrop -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 opacity-45 dark:opacity-25"
-      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.24) 1px, transparent 0); background-size: 26px 26px;"
-    ></div>
+  <Navbar user={user} activePath="/tree" />
 
-    <div class="relative z-10 mx-auto max-w-lg">
-      <!-- Top Utility Bar -->
-      <div class="flex items-center justify-between gap-3">
-        <a
-          href="/"
-          class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/85 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-700 shadow-sm backdrop-blur transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-300 dark:shadow-none dark:hover:text-emerald-400"
+  <main class="relative overflow-hidden bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <!-- Full Interactive WebGL Topographic Contours + Telemetry Particles Canvas -->
+    <section class="relative min-h-screen overflow-hidden px-4 pt-28 pb-24 sm:px-6 sm:pt-32">
+      <TopoShaderBackdrop />
+
+      <div class="relative z-10 mx-auto max-w-xl">
+        <!-- 1. Signature Identity Dossier Card with BorderBeam -->
+        <header
+          data-reveal
+          style="--reveal-delay: 40ms"
+          class="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/80 p-7 text-center shadow-xl shadow-zinc-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none sm:p-8"
         >
-          ← Buka Portal Utama
-        </a>
+          <BorderBeam client:load size={200} duration={9} />
 
-        <div class="flex items-center gap-2">
-          <button
-            id="tree-copy-btn"
-            type="button"
-            data-url={treeShareUrl}
-            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/85 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-700 shadow-sm backdrop-blur transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-300 dark:shadow-none dark:hover:text-emerald-400"
-          >
-            <span id="tree-copy-label">Copy /tree</span>
-          </button>
-
-          <button
-            id="tree-theme-toggle"
-            type="button"
-            aria-label="Ganti mode terang atau gelap"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white/85 text-zinc-700 shadow-sm transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-200 dark:shadow-none dark:hover:text-emerald-400"
-          >
-            <svg class="hidden h-4 w-4 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
-            </svg>
-            <svg class="block h-4 w-4 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Profile Header Card -->
-      <header class="mt-6 rounded-3xl border border-zinc-200 bg-white/95 p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none">
-        <div class="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-500/30 bg-zinc-950 p-2 shadow-md">
-          <img
-            src="/logo.webp"
-            alt="Logo KarawangDev"
-            width="64"
-            height="64"
-            class="h-full w-full object-contain"
-          />
-        </div>
-
-        <p class="mt-4 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
-          KARAWANGDEV // OFFICIAL HUB
-        </p>
-        <h1 class="mt-1 text-2xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50">
-          KarawangDev
-        </h1>
-        <p class="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-          Komunitas Developer &amp; Open-Source Karawang. Wadah kolaborasi engineer, mahasiswa IT, dan builder lokal.
-        </p>
-
-        <!-- Live Community Telemetry Pills -->
-        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider">
-          <span class="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-emerald-700 dark:text-emerald-300">
-            {memberCount} Builders
-          </span>
-          <span class="rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
-            {projectCount} Projects
-          </span>
-          <span class="rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
-            {upcomingEvents.length > 0 ? `${upcomingEvents.length} Meetup Aktif` : 'Karawang, ID'}
-          </span>
-        </div>
-      </header>
-
-      <!-- Highlight Real Upcoming Event (if available) -->
-      {nextEvent && (
-        <a
-          href={`/events/${nextEvent.slug}`}
-          class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/45 bg-emerald-500/10 p-4 transition-transform hover:-translate-y-0.5"
-        >
-          <div class="min-w-0">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              AGENDA TERDEKAT // RESERVE KURSI
-            </p>
-            <p class="mt-0.5 truncate text-sm font-bold text-zinc-950 dark:text-zinc-50">
-              {nextEvent.title}
-            </p>
-            <p class="mt-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
-              {nextEvent.event_date} · {nextEvent.quota ? `${nextEvent.confirmed_count}/${nextEvent.quota} kursi` : `${nextEvent.confirmed_count} peserta`}
-            </p>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 pb-4 font-mono text-[10px] uppercase tracking-[0.2em] dark:border-white/10">
+            <span class="inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+              <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
+              -6.30°S 107.30°E // LINK HUB
+            </span>
+            <button
+              id="tree-copy-btn"
+              type="button"
+              data-url={treeShareUrl}
+              class="rounded-full border border-zinc-300/80 bg-white/70 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:bg-white/5 dark:text-zinc-300 dark:hover:text-emerald-400"
+            >
+              <span id="tree-copy-label">Copy /tree Link</span>
+            </button>
           </div>
-          <span class="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 font-mono text-[11px] font-bold text-white dark:bg-emerald-400 dark:text-zinc-950">
-            RSVP →
-          </span>
-        </a>
-      )}
 
-      <!-- Primary Link Stack -->
-      <nav aria-label="Tautan utama KarawangDev" class="mt-5 space-y-3">
-        <!-- 1. Member Pass / Login -->
-        {user ? (
-          <a
-            href={`/u/${user.username}`}
-            class="group flex min-h-[60px] items-center justify-between gap-3 rounded-2xl bg-zinc-950 px-5 py-3.5 text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
-          >
-            <div class="min-w-0">
-              <p class="font-mono text-[10px] font-bold uppercase tracking-wider opacity-80">
-                Developer Pass Aktif
-              </p>
-              <p class="truncate text-sm font-black">
-                Buka Profil Saya (@{user.username})
+          <div class="mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50/90 p-3 shadow-inner dark:border-white/15 dark:bg-white/5">
+            <img
+              src="/logo.webp"
+              alt="Logo KarawangDev"
+              width="64"
+              height="64"
+              class="h-full w-full object-contain transition-[filter] dark:invert"
+            />
+          </div>
+
+          <p class="mt-4 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
+            EXPERIMENTAL COLLECTIVE // OFFICIAL TREE
+          </p>
+          <h1 class="mt-1.5 text-3xl font-black uppercase tracking-tighter text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+            <span class="scramble-text" data-value="KARAWANGDEV.">KARAWANGDEV.</span>
+          </h1>
+          <p class="mx-auto mt-2 max-w-md text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-sm">
+            Laboratorium terbuka untuk engineer, hacker, dan kreator di Karawang yang membangun software nyata &amp; open-source.
+          </p>
+
+          <!-- Bottom Telemetry Bar -->
+          <div class="mt-6 grid grid-cols-3 gap-3 border-t border-zinc-200/80 pt-4 font-mono dark:border-white/10">
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-zinc-500">Members</p>
+              <p class="mt-0.5 text-lg font-black text-zinc-950 dark:text-zinc-50" data-countup={memberCount}>{memberCount}</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-zinc-500">Showcase</p>
+              <p class="mt-0.5 text-lg font-black text-emerald-600 dark:text-emerald-400" data-countup={projectCount}>{projectCount}</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-zinc-500">Agenda</p>
+              <p class="mt-0.5 text-lg font-black text-zinc-950 dark:text-zinc-50">
+                {upcomingEvents.length > 0 ? upcomingEvents.length : 'LIVE'}
               </p>
             </div>
-            <span class="font-mono text-sm font-bold transition-transform group-hover:translate-x-1">→</span>
-          </a>
-        ) : (
+          </div>
+        </header>
+
+        <!-- 2. Upcoming Real Event Banner (auto-appears when a non-demo event is scheduled) -->
+        {nextEvent && (
           <a
-            href="/api/auth/login?next=/profile"
-            class="group flex min-h-[60px] items-center justify-between gap-3 rounded-2xl bg-zinc-950 px-5 py-3.5 text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+            href={`/events/${nextEvent.slug}`}
+            data-reveal
+            style="--reveal-delay: 90ms"
+            class="group relative mt-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-emerald-500/45 bg-emerald-500/15 p-5 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400"
           >
             <div class="min-w-0">
-              <p class="font-mono text-[10px] font-bold uppercase tracking-wider opacity-80">
-                Gratis · Pakai Akun GitHub
+              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-300">
+                00 // NEXT MEETUP · RESERVE KURSI
               </p>
-              <p class="text-sm font-black">
-                Daftar &amp; Klaim Developer Pass
+              <p class="mt-1 truncate text-base font-black text-zinc-950 dark:text-zinc-50">
+                {nextEvent.title}
+              </p>
+              <p class="mt-0.5 font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
+                {nextEvent.event_date} · {nextEvent.quota ? `${nextEvent.confirmed_count}/${nextEvent.quota} kursi terisi` : `${nextEvent.confirmed_count} peserta`}
               </p>
             </div>
-            <span class="font-mono text-sm font-bold transition-transform group-hover:translate-x-1">↗</span>
+            <span class="shrink-0 rounded-full bg-zinc-950 px-4 py-2 font-mono text-[11px] font-bold uppercase text-emerald-400 transition-colors group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-400 dark:text-zinc-950">
+              RSVP →
+            </span>
           </a>
         )}
 
-        <!-- 2. Discord Server (Member-Gated) -->
-        <a
-          href="/go/discord"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3.5 transition-all hover:-translate-y-0.5 hover:border-indigo-500/80 hover:bg-indigo-500/15"
-        >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                Discord Server
+        <!-- 3. Bento Glassmorphic Action Stack -->
+        <nav aria-label="Tautan resmi KarawangDev" class="mt-5 space-y-3.5">
+          <!-- 01 // Member Pass / Login -->
+          {user ? (
+            <a
+              href={`/u/${user.username}`}
+              data-reveal
+              style="--reveal-delay: 120ms"
+              class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-emerald-500/50 bg-zinc-950 px-6 py-4 text-zinc-50 shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+            >
+              <div class="min-w-0">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
+                  01 // DEVELOPER PASS AKTIF
+                </p>
+                <p class="mt-1 truncate text-base font-black uppercase tracking-tight">
+                  Buka Profil Saya (@{user.username})
+                </p>
+              </div>
+              <span class="font-mono text-base font-bold transition-transform duration-200 group-hover:translate-x-1.5">→</span>
+            </a>
+          ) : (
+            <a
+              href="/api/auth/login?next=/profile"
+              data-reveal
+              style="--reveal-delay: 120ms"
+              class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-emerald-500/50 bg-zinc-950 px-6 py-4 text-zinc-50 shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+            >
+              <div class="min-w-0">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
+                  01 // GITHUB OAUTH PASS · GRATIS
+                </p>
+                <p class="mt-1 text-base font-black uppercase tracking-tight">
+                  Daftar &amp; Klaim Developer Pass
+                </p>
+              </div>
+              <span class="font-mono text-base font-bold transition-transform duration-200 group-hover:translate-x-1.5">↗</span>
+            </a>
+          )}
+
+          <!-- 02 // Discord Server (Member-Gated) -->
+          <a
+            href="/go/discord"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-reveal
+            style="--reveal-delay: 170ms"
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-indigo-500/40 bg-white/80 px-6 py-4 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-indigo-500 dark:border-indigo-400/35 dark:bg-zinc-950/75 dark:hover:border-indigo-400"
+          >
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-400">
+                  02 // COMMUNITY DISCORD
+                </p>
+                <span class="rounded border border-indigo-500/35 bg-indigo-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-indigo-700 dark:text-indigo-300">
+                  Member Verified
+                </span>
+              </div>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-indigo-600 dark:text-zinc-50 dark:group-hover:text-indigo-400">
+                Gabung Server Discord KarawangDev
               </p>
-              <span class="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-indigo-800 dark:text-indigo-200">
-                Member Verified
-              </span>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Verifikasi login GitHub dulu untuk akses ruang diskusi &amp; digest mingguan
+              </p>
             </div>
-            <p class="mt-0.5 text-sm font-bold text-zinc-950 dark:text-zinc-50">
-              Gabung Diskusi di Discord KarawangDev
-            </p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Verifikasi login GitHub dulu untuk masuk server (anti-bot)
-            </p>
-          </div>
-          <span class="font-mono text-sm font-bold text-indigo-600 transition-transform group-hover:translate-x-1 dark:text-indigo-300">↗</span>
-        </a>
+            <span class="font-mono text-base font-bold text-indigo-600 transition-transform duration-200 group-hover:translate-x-1.5 dark:text-indigo-400">↗</span>
+          </a>
 
-        <!-- 3. Events & Meetup -->
-        <a
-          href="/events"
-          class="group flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/95 px-5 py-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:hover:border-emerald-400/50"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Meetup &amp; Lab Agenda</p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Jadwal acara, peta venue, jatah kuota &amp; RSVP kursi
-            </p>
-          </div>
-          <span class="font-mono text-sm text-zinc-400 transition-all group-hover:translate-x-1 group-hover:text-emerald-500">→</span>
-        </a>
+          <!-- 03 // Events -->
+          <a
+            href="/events"
+            data-reveal
+            style="--reveal-delay: 220ms"
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none dark:hover:border-emerald-400/50"
+          >
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                03 // AGENDA
+              </p>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
+                Meetup &amp; Lab Karawang
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Jadwal diskusi teknis, peta lokasi venue, jatah kuota &amp; RSVP kursi
+              </p>
+            </div>
+            <span class="font-mono text-base text-zinc-400 transition-all duration-200 group-hover:translate-x-1.5 group-hover:text-emerald-500">→</span>
+          </a>
 
-        <!-- 4. Showcase Karya -->
-        <a
-          href="/showcase"
-          class="group flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/95 px-5 py-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:hover:border-emerald-400/50"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Showcase Karya &amp; Open Source</p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Eksplorasi, submit repo GitHub, &amp; beri upvote project lokal
-            </p>
-          </div>
-          <span class="font-mono text-sm text-zinc-400 transition-all group-hover:translate-x-1 group-hover:text-emerald-500">→</span>
-        </a>
+          <!-- 04 // Showcase -->
+          <a
+            href="/showcase"
+            data-reveal
+            style="--reveal-delay: 270ms"
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none dark:hover:border-emerald-400/50"
+          >
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                04 // REPOSITORI
+              </p>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
+                Showcase Karya &amp; Open Source
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Eksplorasi, submit repo GitHub, &amp; beri upvote project builder lokal
+              </p>
+            </div>
+            <span class="font-mono text-base text-zinc-400 transition-all duration-200 group-hover:translate-x-1.5 group-hover:text-emerald-500">→</span>
+          </a>
 
-        <!-- 5. Builder Leaderboard -->
-        <a
-          href="/leaderboard"
-          class="group flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/95 px-5 py-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:hover:border-emerald-400/50"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Builder Leaderboard &amp; Direktori</p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Peringkat builder Karawang yang di-highlight tiap Senin di Discord
-            </p>
-          </div>
-          <span class="font-mono text-sm text-zinc-400 transition-all group-hover:translate-x-1 group-hover:text-emerald-500">→</span>
-        </a>
+          <!-- 05 // Leaderboard -->
+          <a
+            href="/leaderboard"
+            data-reveal
+            style="--reveal-delay: 320ms"
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none dark:hover:border-emerald-400/50"
+          >
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                05 // ARENA
+              </p>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
+                Builder Leaderboard &amp; Member
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Peringkat kontributor paling aktif yang disorot tiap Senin di Discord
+              </p>
+            </div>
+            <span class="font-mono text-base text-zinc-400 transition-all duration-200 group-hover:translate-x-1.5 group-hover:text-emerald-500">→</span>
+          </a>
 
-        <!-- 6. Ajukan Community Partner (Opens Modal) -->
-        <button
-          id="tree-partner-btn"
-          type="button"
-          class="group flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/95 px-5 py-3.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:hover:border-emerald-400/50"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Ajukan Community Partner / Collab</p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Untuk kampus, komunitas tech, coworking, &amp; perusahaan di Karawang
-            </p>
-          </div>
-          <span class="font-mono text-sm text-zinc-400 transition-all group-hover:translate-x-1 group-hover:text-emerald-500">+</span>
-        </button>
+          <!-- 06 // Community Partner Modal Trigger -->
+          <button
+            id="tree-partner-btn"
+            type="button"
+            data-reveal
+            style="--reveal-delay: 370ms"
+            class="group flex w-full items-center justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white/80 px-6 py-4 text-left shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none dark:hover:border-emerald-400/50"
+          >
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
+                06 // COLLABORATION
+              </p>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
+                Ajukan Community Partner +
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Kolaborasi event kampus, komunitas tech, coworking, &amp; media partner
+              </p>
+            </div>
+            <span class="font-mono text-base text-zinc-400 transition-all duration-200 group-hover:translate-x-1.5 group-hover:text-emerald-500">+</span>
+          </button>
 
-        <!-- 7. Milestones -->
-        <a
-          href="/milestones"
-          class="group flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/95 px-5 py-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:hover:border-emerald-400/50"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold text-zinc-950 dark:text-zinc-50">Milestones &amp; Sejarah Komunitas</p>
-            <p class="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Jejak perjalanan &amp; pertumbuhan ekosistem developer Karawang
-            </p>
-          </div>
-          <span class="font-mono text-sm text-zinc-400 transition-all group-hover:translate-x-1 group-hover:text-emerald-500">→</span>
-        </a>
-      </nav>
+          <!-- 07 // Milestones -->
+          <a
+            href="/milestones"
+            data-reveal
+            style="--reveal-delay: 420ms"
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none dark:hover:border-emerald-400/50"
+          >
+            <div class="min-w-0">
+              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                07 // JEJAK RILIS
+              </p>
+              <p class="mt-1 text-base font-black uppercase tracking-tight text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
+                Milestones Komunitas
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Lini masa perjalanan &amp; pertumbuhan ekosistem developer Karawang
+              </p>
+            </div>
+            <span class="font-mono text-base text-zinc-400 transition-all duration-200 group-hover:translate-x-1.5 group-hover:text-emerald-500">→</span>
+          </a>
+        </nav>
 
-      <!-- Social Channels Row -->
-      <div class="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-        <a
-          href="https://github.com/karawang-dev"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-300 dark:hover:text-emerald-400"
-        >
-          GitHub ↗
-        </a>
-        <a
-          href="https://instagram.com/karawangdev"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-300 dark:hover:text-emerald-400"
-        >
-          Instagram ↗
-        </a>
-        <a
-          href="https://www.linkedin.com/company/karawangdev"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/80 dark:text-zinc-300 dark:hover:text-emerald-400"
-        >
-          LinkedIn ↗
-        </a>
+        <!-- 4. Social Channels Dock -->
+        <div data-reveal style="--reveal-delay: 470ms" class="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+          <a
+            href="https://github.com/karawang-dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/85 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 backdrop-blur transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/75 dark:text-zinc-300 dark:hover:text-emerald-400"
+          >
+            GitHub Org ↗
+          </a>
+          <a
+            href="https://instagram.com/karawangdev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/85 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 backdrop-blur transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/75 dark:text-zinc-300 dark:hover:text-emerald-400"
+          >
+            Instagram ↗
+          </a>
+          <a
+            href="https://www.linkedin.com/company/karawangdev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/85 px-4 py-2 font-mono text-xs font-semibold text-zinc-700 backdrop-blur transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-950/75 dark:text-zinc-300 dark:hover:text-emerald-400"
+          >
+            LinkedIn ↗
+          </a>
+        </div>
       </div>
-
-      <footer class="mt-8 text-center font-mono text-[11px] text-zinc-500">
-        Open Source · Built by <a href="/" class="text-emerald-600 hover:underline dark:text-emerald-400">KarawangDev</a> · Karawang, Jawa Barat
-      </footer>
-    </div>
+    </section>
   </main>
 
   <PartnerApplyModal client:load />
+  <Footer />
 
   <script>
-    const themeBtn = document.getElementById('tree-theme-toggle');
-    themeBtn?.addEventListener('click', () => {
-      const isDark = document.documentElement.classList.toggle('dark');
-      try {
-        localStorage.setItem('theme', isDark ? 'dark' : 'light');
-      } catch {}
-    });
-
     const partnerBtn = document.getElementById('tree-partner-btn');
     partnerBtn?.addEventListener('click', () => {
       window.dispatchEvent(new CustomEvent('partner-apply:open'));
@@ -331,7 +357,7 @@ const treeShareUrl = `${canonicalBase}/tree`;
         if (copyLabel) {
           copyLabel.textContent = 'Tersalin ✓';
           setTimeout(() => {
-            copyLabel.textContent = 'Copy /tree';
+            copyLabel.textContent = 'Copy /tree Link';
           }, 1800);
         }
       } catch {
