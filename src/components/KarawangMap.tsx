@@ -1,6 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { Factory, Layers, MapPin, Sprout, Terminal } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Compass, Factory, Layers, MapPin, Sprout, Terminal, Waves } from 'lucide-react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 import { BorderBeam } from './magicui/border-beam';
 import { Badge } from './ui/badge';
 
@@ -16,60 +24,143 @@ interface ZoneInfo {
   label: string;
   tag: string;
   coords: string;
-  xPct: number;
-  yPct: number;
+  lon: number;
+  lat: number;
   color: string;
   title: string;
   desc: string;
   highlights: string[];
 }
 
+interface RegionFeature {
+  properties: {
+    id: string;
+    name: string;
+    role: 'primary' | 'neighbor';
+  };
+  geometry: {
+    type: 'Polygon';
+    coordinates: number[][][];
+  };
+}
+
+const MAP_W = 540;
+const MAP_H = 540;
+const BOUNDS = {
+  minLon: 107.065,
+  maxLon: 107.78,
+  minLat: -6.63,
+  maxLat: -5.915,
+};
+
+function projectLonLat(lon: number, lat: number): { x: number; y: number } {
+  const scale = Math.min(
+    MAP_W / (BOUNDS.maxLon - BOUNDS.minLon),
+    MAP_H / (BOUNDS.maxLat - BOUNDS.minLat)
+  );
+  const ox = (MAP_W - (BOUNDS.maxLon - BOUNDS.minLon) * scale) / 2;
+  const oy = (MAP_H - (BOUNDS.maxLat - BOUNDS.minLat) * scale) / 2;
+  return {
+    x: ox + (lon - BOUNDS.minLon) * scale,
+    y: oy + (BOUNDS.maxLat - lat) * scale,
+  };
+}
+
+function ringToPath(ring: number[][]): string {
+  if (!ring || ring.length === 0) return '';
+  return (
+    ring
+      .map(([lon, lat], idx) => {
+        const { x, y } = projectLonLat(lon, lat);
+        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ') + ' Z'
+  );
+}
+
 const ZONES: ZoneInfo[] = [
   {
     id: 'sawah',
     label: 'Lumbung Padi',
-    tag: 'AGRI-TECH // UTARA',
-    coords: '-6.178°S 107.302°E',
-    xPct: 46,
-    yPct: 30,
+    tag: 'AGRI-TECH // PESISIR UTARA',
+    coords: '-6.145°S 107.355°E',
+    lon: 107.355,
+    lat: -6.145,
     color: '#10b981',
-    title: 'Zona Persawahan Utara',
-    desc: 'Hamparan sawah Rengasdengklok, Rawamerta, hingga Cilamaya—identitas asli Karawang sebagai lumbung padi nasional yang menginspirasi solusi agri-tech lokal.',
-    highlights: ['Rengasdengklok', 'Rawamerta', 'Cilamaya'],
+    title: 'Zona Persawahan & Pesisir Utara',
+    desc: 'Membentang dari Rengasdengklok, Rawamerta, hingga pesisir Laut Jawa di Cilamaya & Tanjung Pakis—identitas asli Karawang sebagai lumbung padi nasional.',
+    highlights: ['Rengasdengklok', 'Tanjung Pakis', 'Cilamaya'],
   },
   {
     id: 'kota',
     label: 'Kota & Kampus',
     tag: 'COMMUNITY HUB // TENGAH',
-    coords: '-6.322°S 107.306°E',
-    xPct: 44,
-    yPct: 54,
+    coords: '-6.308°S 107.305°E',
+    lon: 107.305,
+    lat: -6.308,
     color: '#22d3ee',
     title: 'Pusat Kota & Ekosistem Kampus',
-    desc: 'Titik temu engineer, mahasiswa IT Unsika & kampus lokal, serta lokasi meetup rutin KarawangDev.',
+    desc: 'Titik temu engineer, mahasiswa IT Unsika & kampus lokal, serta lokasi meetup rutin KarawangDev berbatasan langsung dengan koridor Bekasi.',
     highlights: ['Karawang Barat', 'Unsika', 'Galuh Mas'],
   },
   {
     id: 'industri',
     label: 'Kawasan Industri',
     tag: 'MANUFACTURING // SELATAN',
-    coords: '-6.372°S 107.288°E',
-    xPct: 38,
-    yPct: 72,
+    coords: '-6.420°S 107.330°E',
+    lon: 107.33,
+    lat: -6.42,
     color: '#f59e0b',
     title: 'Sabuk Industri & Otomasi',
-    desc: 'Koridor KIIC, Suryacipta, dan KIM—tempat ribuan engineer perangkat lunak, IoT, dan otomasi industri berkarya setiap hari.',
+    desc: 'Koridor KIIC, Suryacipta, dan KIM hingga perbatasan Purwakarta & Bogor—tempat ribuan engineer perangkat lunak, IoT, dan otomasi industri berkarya.',
     highlights: ['KIIC', 'Suryacipta', 'Kawasan KIM'],
   },
 ];
 
+const NEIGHBOR_LABELS: Array<{ id: string; name: string; sub: string; lon: number; lat: number }> = [
+  { id: 'bekasi', name: 'KAB. BEKASI', sub: 'BARAT', lon: 107.17, lat: -6.28 },
+  { id: 'bogor', name: 'KAB. BOGOR', sub: 'BARAT DAYA', lon: 107.135, lat: -6.515 },
+  { id: 'purwakarta', name: 'KAB. PURWAKARTA', sub: 'SELATAN', lon: 107.465, lat: -6.515 },
+  { id: 'subang', name: 'KAB. SUBANG', sub: 'TIMUR', lon: 107.665, lat: -6.375 },
+];
+
+const SPRING_OPT = { stiffness: 105, damping: 24, mass: 0.65 };
+
 export default function KarawangMap({ memberCount, projectCount }: KarawangMapProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
-  const [boundaryPath, setBoundaryPath] = useState<string>('');
-  const [tilt, setTilt] = useState({ rx: 48, rz: -14 });
+  const [regions, setRegions] = useState<Array<{ id: string; name: string; role: 'primary' | 'neighbor'; path: string }>>([]);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
   );
+
+  // Scroll-driven 3D orbital rotation across the entire section viewport passage
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, SPRING_OPT);
+  const hoverRx = useSpring(useMotionValue(0), SPRING_OPT);
+  const hoverRz = useSpring(useMotionValue(0), SPRING_OPT);
+
+  const scrollRx = useTransform(smoothProgress, [0, 0.5, 1], [56, 46, 35]);
+  const scrollRz = useTransform(smoothProgress, [0, 0.5, 1], [-32, -8, 22]);
+  const baseScale = useTransform(smoothProgress, [0, 0.5, 1], [0.91, 1.03, 0.94]);
+
+  const combinedRx = useTransform([scrollRx, hoverRx], ([s, h]) =>
+    prefersReducedMotion ? 46 : (s as number) + (h as number)
+  );
+  const combinedRz = useTransform([scrollRz, hoverRz], ([s, h]) =>
+    prefersReducedMotion ? -8 : (s as number) + (h as number)
+  );
+  const scaleValue = useTransform(baseScale, (v) => (prefersReducedMotion ? 1 : v));
+
+  // Keep 3D pins upright while map plane rotates smoothly during scroll
+  const pinNegRz = useTransform(combinedRz, (v) => -v);
+  const pinNegRx = useTransform(combinedRx, (v) => -v * 0.52);
 
   useEffect(() => {
     const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
@@ -81,55 +172,49 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
-  // Convert real OpenStreetMap Karawang GeoJSON coordinates into a crisp SVG path (zero API keys)
   useEffect(() => {
-    fetch('/karawang.geojson')
-      .then((res) => res.json() as Promise<{ features: Array<{ geometry: { coordinates: number[][][] } }> }>)
+    fetch('/karawang-region.geojson')
+      .then((res) => res.json() as Promise<{ features: RegionFeature[] }>)
       .then((geojson) => {
-        const ring = geojson.features?.[0]?.geometry?.coordinates?.[0];
-        if (!ring || ring.length === 0) return;
-
-        let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
-        for (const [lon, lat] of ring) {
-          if (lon < minLon) minLon = lon;
-          if (lon > maxLon) maxLon = lon;
-          if (lat < minLat) minLat = lat;
-          if (lat > maxLat) maxLat = lat;
-        }
-
-        const w = 500;
-        const h = 420;
-        const pad = 28;
-        const scale = Math.min((w - pad * 2) / (maxLon - minLon), (h - pad * 2) / (maxLat - minLat));
-        const offsetX = (w - (maxLon - minLon) * scale) / 2;
-        const offsetY = (h - (maxLat - minLat) * scale) / 2;
-
-        const d = ring
-          .map(([lon, lat], idx) => {
-            const x = offsetX + (lon - minLon) * scale;
-            const y = offsetY + (maxLat - lat) * scale;
-            return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-          })
-          .join(' ') + ' Z';
-
-        setBoundaryPath(d);
+        const parsed = (geojson.features ?? [])
+          .map((feat) => ({
+            id: feat.properties?.id || 'region',
+            name: feat.properties?.name || '',
+            role: feat.properties?.role || 'neighbor',
+            path: ringToPath(feat.geometry?.coordinates?.[0] ?? []),
+          }))
+          .filter((r) => Boolean(r.path));
+        setRegions(parsed);
       })
       .catch(() => {});
   }, []);
 
+  const neighborRegions = useMemo(() => regions.filter((r) => r.role === 'neighbor'), [regions]);
+  const karawangRegion = useMemo(() => regions.find((r) => r.id === 'karawang'), [regions]);
+  const seaLabelPos = useMemo(() => projectLonLat(107.56, -6.04), []);
+  const sawahClipSplitY = useMemo(() => projectLonLat(107.3, -6.24).y, []);
+  const industriClipStartY = useMemo(() => projectLonLat(107.3, -6.36).y, []);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: 48 - ny * 12, rz: -14 + nx * 16 });
+    hoverRx.set(-ny * 10);
+    hoverRz.set(nx * 14);
   };
 
   const handleMouseLeave = () => {
-    setTilt({ rx: 48, rz: -14 });
+    hoverRx.set(0);
+    hoverRz.set(0);
   };
 
   return (
-    <section id="peta-karawang" className="relative border-b border-zinc-200 bg-[#f0f3ef] py-20 transition-colors duration-300 dark:border-white/10 dark:bg-[#050507] sm:py-24">
+    <section
+      ref={sectionRef}
+      id="peta-karawang"
+      className="relative border-b border-zinc-200 bg-[#f0f3ef] py-20 transition-colors duration-300 dark:border-white/10 dark:bg-[#050507] sm:py-24"
+    >
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <motion.div
           initial={{ opacity: 0, y: 18, filter: 'blur(4px)' }}
@@ -146,7 +231,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               Peta Karawang<span className="text-emerald-600 dark:text-emerald-400">.</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-              Siluet wilayah asli Kabupaten Karawang dalam perspektif 3D isometrik—klik zona untuk menyorot persawahan utara, pusat kota, atau kawasan industri.
+              Peta wilayah asli Kabupaten Karawang beserta batas Laut Jawa dan kabupaten tetangga dalam perspektif 3D isometrik—otomatis berotasi mengikuti scroll halaman.
             </p>
           </div>
 
@@ -203,121 +288,321 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
         </motion.div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* 3D Isometric Floating Territory Visual (No External Tiles / No API Keys) */}
+          {/* 3D Scroll-Orbit Isometric Territory Stage */}
           <div
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
-            className="relative flex min-h-[380px] items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#f9fbf9] p-6 shadow-sm dark:border-white/10 dark:bg-[#08080c] dark:shadow-none sm:min-h-[440px] lg:col-span-7"
+            className="relative flex min-h-[400px] items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-[#f6f9f8] p-5 shadow-sm dark:border-white/10 dark:bg-[#06080d] dark:shadow-none sm:min-h-[470px] lg:col-span-7"
             style={{
               backgroundImage: isDark
                 ? 'radial-gradient(rgba(16,185,129,0.12) 1px, transparent 1px)'
-                : 'radial-gradient(rgba(5,150,105,0.16) 1px, transparent 1px)',
+                : 'radial-gradient(rgba(5,150,105,0.15) 1px, transparent 1px)',
               backgroundSize: '20px 20px',
             }}
           >
-            <div className="pointer-events-none absolute top-4 left-4 right-4 flex items-center justify-between font-mono text-[10px] text-zinc-500">
-              <span>KARAWANG // 3D ISOMETRIC ELEMENT</span>
-              <span className="text-emerald-600 dark:text-emerald-400">HOVER TO TILT</span>
+            {/* Top Telemetry HUD */}
+            <div className="pointer-events-none absolute top-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/85 px-2.5 py-1 backdrop-blur dark:border-white/10 dark:bg-zinc-950/80">
+                <Waves className="h-3 w-3 text-cyan-600 dark:text-cyan-400" />
+                PANTURA · LAUT JAWA &amp; JAWA BARAT
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-700 dark:text-emerald-400">
+                <Compass className="h-3 w-3" />
+                SCROLL ORBIT · HOVER TILT
+              </span>
             </div>
 
-            {/* Tilted 3D Plane */}
-            <div
-              className="relative h-[300px] w-[340px] transition-transform duration-300 ease-out sm:h-[360px] sm:w-[420px]"
+            {/* Bottom Legend Bar */}
+            <div className="pointer-events-none absolute bottom-3.5 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-emerald-500"></span>
+                  Kab. Karawang
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-zinc-400 dark:bg-zinc-600"></span>
+                  Kab. Sekitar
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-sky-400/70 dark:bg-cyan-700"></span>
+                  Laut Jawa
+                </span>
+              </div>
+              <span className="hidden sm:inline">6.0°S – 6.6°S // 107.1°E – 107.7°E</span>
+            </div>
+
+            {/* Scroll & Hover Driven 3D Slab */}
+            <motion.div
+              className="relative h-[300px] w-[300px] sm:h-[360px] sm:w-[360px]"
               style={{
-                transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateZ(${tilt.rz}deg)`,
+                transformPerspective: 1050,
+                rotateX: combinedRx,
+                rotateZ: combinedRz,
+                scale: scaleValue,
                 transformStyle: 'preserve-3d',
               }}
             >
-              {/* Base Shadow Layer */}
+              {/* 3D Base Extrusion Plate Shadow */}
               <div
-                className="absolute inset-0 rounded-2xl border border-emerald-500/20 bg-emerald-500/5"
+                className="absolute inset-0 rounded-3xl border border-emerald-500/25 bg-zinc-900/15 shadow-2xl dark:bg-black/65"
                 style={{ transform: 'translateZ(-18px)' }}
               />
 
-              {/* Territory Polygon Layer */}
-              <svg viewBox="0 0 500 420" className="h-full w-full overflow-visible">
-                <defs>
-                  <pattern id="iso-sawah" width="18" height="14" patternUnits="userSpaceOnUse">
-                    <path d="M0 7 H18 M9 0 V7 M0 14 H18" fill="none" stroke="#10b981" strokeWidth="0.8" strokeOpacity="0.4" />
-                  </pattern>
-                  <pattern id="iso-industri" width="22" height="22" patternUnits="userSpaceOnUse">
-                    <path d="M0 11 H8 L11 8 H22 M11 22 V14" fill="none" stroke="#f59e0b" strokeWidth="0.8" strokeOpacity="0.35" />
-                  </pattern>
-                  {boundaryPath && (
-                    <clipPath id="krw-clip">
-                      <path d={boundaryPath} />
-                    </clipPath>
-                  )}
-                </defs>
+              {/* Cartographic Map Base Slab (Sea + Neighboring Regencies + Base Karawang) */}
+              <div className="relative h-full w-full overflow-hidden rounded-3xl border border-zinc-300/90 shadow-xl dark:border-white/15">
+                <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="h-full w-full">
+                  <defs>
+                    <linearGradient id="sea-grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor={isDark ? '#071b27' : '#d5ecf7'} />
+                      <stop offset="100%" stopColor={isDark ? '#0b293b' : '#bfe2f4'} />
+                    </linearGradient>
+                    <pattern id="sea-waves" width="32" height="16" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M0 8 Q8 3 16 8 T32 8"
+                        fill="none"
+                        stroke={isDark ? '#38bdf8' : '#0284c7'}
+                        strokeWidth="0.7"
+                        strokeOpacity={isDark ? '0.16' : '0.24'}
+                      />
+                    </pattern>
+                    <pattern id="iso-sawah" width="16" height="12" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M0 6 H16 M8 0 V6 M0 12 H16"
+                        fill="none"
+                        stroke="#10b981"
+                        strokeWidth="0.8"
+                        strokeOpacity="0.45"
+                      />
+                    </pattern>
+                    <pattern id="iso-industri" width="20" height="20" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M0 10 H7 L10 7 H20 M10 20 V13"
+                        fill="none"
+                        stroke="#f59e0b"
+                        strokeWidth="0.8"
+                        strokeOpacity="0.4"
+                      />
+                    </pattern>
+                    {karawangRegion && (
+                      <clipPath id="krw-clip-region">
+                        <path d={karawangRegion.path} />
+                      </clipPath>
+                    )}
+                  </defs>
 
-                {boundaryPath && (
-                  <>
-                    {/* Base Fill */}
+                  {/* 1. Laut Jawa Ocean Layer */}
+                  <rect width={MAP_W} height={MAP_H} fill="url(#sea-grad)" />
+                  <rect width={MAP_W} height={MAP_H} fill="url(#sea-waves)" />
+
+                  {/* Coastal Radar Bathymetry Rings in Laut Jawa */}
+                  <circle
+                    cx={seaLabelPos.x - 45}
+                    cy={seaLabelPos.y + 40}
+                    r="110"
+                    fill="none"
+                    stroke={isDark ? '#38bdf8' : '#0284c7'}
+                    strokeOpacity="0.14"
+                    strokeDasharray="4 5"
+                  />
+                  <circle
+                    cx={seaLabelPos.x - 45}
+                    cy={seaLabelPos.y + 40}
+                    r="180"
+                    fill="none"
+                    stroke={isDark ? '#38bdf8' : '#0284c7'}
+                    strokeOpacity="0.09"
+                    strokeDasharray="4 6"
+                  />
+
+                  {/* 2. Neighboring West Java Regencies (Bekasi, Bogor, Purwakarta, Subang) */}
+                  {neighborRegions.map((reg) => (
                     <path
-                      d={boundaryPath}
-                      fill={isDark ? '#0f1116' : '#ffffff'}
-                      stroke={isDark ? '#10b981' : '#059669'}
-                      strokeWidth="2.5"
-                      strokeOpacity="0.9"
+                      key={reg.id}
+                      d={reg.path}
+                      fill={isDark ? '#12161e' : '#e5eae6'}
+                      stroke={isDark ? '#334155' : '#94a3b8'}
+                      strokeWidth="1.2"
+                      strokeDasharray="4 3"
+                    />
+                  ))}
+
+                  {/* Neighbor Labels */}
+                  {NEIGHBOR_LABELS.map((lbl) => {
+                    const pos = projectLonLat(lbl.lon, lbl.lat);
+                    return (
+                      <g key={lbl.id} transform={`translate(${pos.x}, ${pos.y})`} className="select-none pointer-events-none">
+                        <text
+                          textAnchor="middle"
+                          fill={isDark ? '#64748b' : '#475569'}
+                          fontSize="11"
+                          fontWeight="700"
+                          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                          letterSpacing="1.4"
+                        >
+                          {lbl.name}
+                        </text>
+                        <text
+                          y="13"
+                          textAnchor="middle"
+                          fill={isDark ? '#475569' : '#64748b'}
+                          fontSize="8.5"
+                          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                          letterSpacing="1.2"
+                        >
+                          {lbl.sub}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Laut Jawa Nautical Label */}
+                  <g transform={`translate(${seaLabelPos.x}, ${seaLabelPos.y})`} className="select-none pointer-events-none">
+                    <text
+                      textAnchor="middle"
+                      fill={isDark ? '#38bdf8' : '#0369a1'}
+                      fontSize="13"
+                      fontWeight="800"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      letterSpacing="2.8"
+                    >
+                      LAUT JAWA
+                    </text>
+                    <text
+                      y="14"
+                      textAnchor="middle"
+                      fill={isDark ? '#0ea5e9' : '#0284c7'}
+                      fillOpacity="0.75"
+                      fontSize="8.5"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      letterSpacing="1.5"
+                    >
+                      JAVA SEA // NORTH
+                    </text>
+                  </g>
+
+                  {/* Cardinal Compass Rose on Sea Edge */}
+                  <g transform="translate(476, 48)" className="select-none pointer-events-none">
+                    <circle
+                      r="18"
+                      fill={isDark ? 'rgba(6, 18, 28, 0.7)' : 'rgba(255,255,255,0.65)'}
+                      stroke={isDark ? '#38bdf8' : '#0284c7'}
+                      strokeOpacity="0.45"
+                    />
+                    <path d="M0 -11 L3.5 0 L0 -2 L-3.5 0 Z" fill={isDark ? '#34d399' : '#059669'} />
+                    <path d="M0 11 L3.5 0 L0 2 L-3.5 0 Z" fill={isDark ? '#475569' : '#94a3b8'} />
+                    <text
+                      y="-13"
+                      textAnchor="middle"
+                      fill={isDark ? '#e2e8f0' : '#0f172a'}
+                      fontSize="7"
+                      fontWeight="800"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      U
+                    </text>
+                  </g>
+
+                  {/* Baseplate Shadow Footprint of Karawang */}
+                  {karawangRegion && (
+                    <path
+                      d={karawangRegion.path}
+                      fill={isDark ? '#020604' : '#0f172a'}
+                      fillOpacity={isDark ? '0.65' : '0.18'}
+                      transform="translate(4, 6)"
+                    />
+                  )}
+                </svg>
+              </div>
+
+              {/* 3. Lifted 3D Karawang Primary Territory SVG (floats off Jawa Barat slab) */}
+              <svg
+                viewBox={`0 0 ${MAP_W} ${MAP_H}`}
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                style={{ transform: 'translateZ(12px)' }}
+              >
+                {karawangRegion && (
+                  <>
+                    <path
+                      d={karawangRegion.path}
+                      fill={isDark ? '#0b221a' : '#f2fbf7'}
+                      stroke={isDark ? '#34d399' : '#059669'}
+                      strokeWidth="2.6"
+                      strokeLinejoin="round"
                     />
 
                     {/* Clipped North Rice Field Zone & South Industrial Zone */}
-                    <g clipPath="url(#krw-clip)">
+                    <g clipPath="url(#krw-clip-region)">
                       <rect
                         x="0"
                         y="0"
-                        width="500"
-                        height="200"
+                        width={MAP_W}
+                        height={sawahClipSplitY}
                         fill="url(#iso-sawah)"
-                        opacity={activeZone === 'all' || activeZone === 'sawah' ? 0.9 : 0.15}
+                        opacity={activeZone === 'all' || activeZone === 'sawah' ? 0.95 : 0.16}
                       />
                       <rect
                         x="0"
-                        y="245"
-                        width="500"
-                        height="180"
+                        y={industriClipStartY}
+                        width={MAP_W}
+                        height={MAP_H - industriClipStartY}
                         fill="url(#iso-industri)"
-                        opacity={activeZone === 'all' || activeZone === 'industri' ? 0.9 : 0.15}
+                        opacity={activeZone === 'all' || activeZone === 'industri' ? 0.95 : 0.16}
+                      />
+                      {/* Subtle Central Tech Hub Glow */}
+                      <circle
+                        cx={projectLonLat(107.305, -6.308).x}
+                        cy={projectLonLat(107.305, -6.308).y}
+                        r="48"
+                        fill="#22d3ee"
+                        opacity={activeZone === 'all' || activeZone === 'kota' ? 0.14 : 0.03}
                       />
                     </g>
                   </>
                 )}
               </svg>
 
-              {/* Floating 3D Zone Pins rising off the tilted plane */}
+              {/* 4. Floating Upright 3D Zone Pins projected directly from lat/lon */}
               {ZONES.map((zone) => {
                 const isSelected = activeZone === zone.id || (activeZone === 'all' && zone.id === 'kota');
+                const { x, y } = projectLonLat(zone.lon, zone.lat);
+                const leftPct = (x / MAP_W) * 100;
+                const topPct = (y / MAP_H) * 100;
+
                 return (
-                  <button
+                  <motion.button
                     key={zone.id}
                     type="button"
                     onClick={() => setActiveZone(zone.id)}
-                    className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center cursor-pointer"
+                    aria-label={`Sorot zona ${zone.label}`}
+                    className="group absolute z-20 flex cursor-pointer flex-col items-center"
                     style={{
-                      left: `${zone.xPct}%`,
-                      top: `${zone.yPct}%`,
-                      transform: `translate(-50%, -50%) translateZ(${isSelected ? 42 : 24}px) rotateZ(${-tilt.rz}deg) rotateX(${-tilt.rx * 0.55}deg)`,
-                      transition: 'transform 0.3s ease',
+                      left: `${leftPct}%`,
+                      top: `${topPct}%`,
+                      x: '-50%',
+                      y: '-88%',
+                      z: isSelected ? 46 : 26,
+                      rotateZ: pinNegRz,
+                      rotateX: pinNegRx,
+                      transformStyle: 'preserve-3d',
                     }}
+                    whileHover={{ scale: 1.07 }}
+                    whileTap={{ scale: 0.96 }}
                   >
                     <span
-                      className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur"
+                      className="whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur"
                       style={{
                         backgroundColor: isSelected
                           ? zone.color
                           : isDark
                             ? 'rgba(9, 9, 11, 0.92)'
-                            : 'rgba(255, 255, 255, 0.95)',
+                            : 'rgba(255, 255, 255, 0.96)',
                         borderColor: zone.color,
                         color: isSelected ? '#09090b' : isDark ? '#f4f4f5' : '#18181b',
                       }}
                     >
                       {zone.label}
                     </span>
-                    <span
-                      className="mt-1 h-5 w-0.5"
-                      style={{ backgroundColor: zone.color }}
-                    />
+                    <span className="mt-1 h-5 w-0.5" style={{ backgroundColor: zone.color }} />
                     <span
                       className="h-2.5 w-2.5 rounded-full"
                       style={{
@@ -325,10 +610,10 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                         boxShadow: `0 0 12px ${zone.color}`,
                       }}
                     />
-                  </button>
+                  </motion.button>
                 );
               })}
-            </div>
+            </motion.div>
           </div>
 
           {/* Right Side: Interactive Zone Inspector */}
