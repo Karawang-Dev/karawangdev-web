@@ -11,7 +11,7 @@ const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
-const events = db ? await getEvents(db) : [];
+const events = db ? await getEvents(db, user?.id) : [];
 const partners = db ? await getActivePartners(db) : [];
 
 const realEventSchemas = events
@@ -23,17 +23,40 @@ const realEventSchemas = events
     description: ev.description,
     startDate: ev.event_date,
     eventStatus: 'https://schema.org/EventScheduled',
-    location: {
-      '@type': 'Place',
-      name: ev.location,
-      address: 'Karawang, Jawa Barat, Indonesia',
-    },
+    eventAttendanceMode:
+      ev.event_format === 'online'
+        ? 'https://schema.org/OnlineEventAttendanceMode'
+        : ev.event_format === 'hybrid'
+          ? 'https://schema.org/MixedEventAttendanceMode'
+          : 'https://schema.org/OfflineEventAttendanceMode',
+    ...(ev.quota ? { maximumAttendeeCapacity: ev.quota } : {}),
+    location:
+      ev.event_format === 'online'
+        ? {
+            '@type': 'VirtualLocation',
+            name: ev.location,
+            url: ev.registration_url || `https://karawangdev.my.id/events/${ev.slug}`,
+          }
+        : {
+            '@type': 'Place',
+            name: ev.location,
+            address: ev.venue_address || 'Karawang, Jawa Barat, Indonesia',
+            ...(ev.latitude !== null && ev.longitude !== null
+              ? {
+                  geo: {
+                    '@type': 'GeoCoordinates',
+                    latitude: ev.latitude,
+                    longitude: ev.longitude,
+                  },
+                }
+              : {}),
+          },
     organizer: {
       '@type': 'Organization',
       name: ev.partner_name ? `${ev.partner_name} & KarawangDev` : 'KarawangDev',
       url: ev.partner_website_url || 'https://karawangdev.my.id',
     },
-    ...(ev.registration_url ? { url: ev.registration_url } : {}),
+    url: ev.registration_url || `https://karawangdev.my.id/events/${ev.slug}`,
   }));
 ---
 
@@ -58,7 +81,7 @@ const realEventSchemas = events
         Jadwal diskusi teknis, live coding, dan kolaborasi event bersama Community Partner di Karawang.
       </p>
 
-      <EventsFeed client:load events={events} />
+      <EventsFeed client:load events={events} currentUser={user} loginNextPath="/events" />
 
       <CommunityPartners partners={partners} compact />
     </div>

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import {
+  consumeOAuthNextCookie,
   consumeOAuthStateCookie,
   setSessionCookie,
   signSession,
@@ -90,5 +91,6 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
   );
 
   setSessionCookie(cookies, sessionToken, url.protocol === 'https:');
-  return redirect('/', 302);
+  const nextPath = consumeOAuthNextCookie(cookies);
+  return redirect(nextPath || '/', 302);
 };

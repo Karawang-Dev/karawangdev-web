@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import {
   cleanHttpUrl,
+  cleanOptionalText,
   cleanRequiredText,
   jsonResponse,
   requireAdminApi,
@@ -22,6 +23,22 @@ interface EventPayload {
   status?: unknown;
   is_demo?: unknown;
   partner_id?: unknown;
+  event_format?: unknown;
+  venue_address?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+  maps_url?: unknown;
+  quota?: unknown;
+  duration_minutes?: unknown;
+  speaker_name?: unknown;
+  rsvp_enabled?: unknown;
+}
+
+function parseCoordinate(raw: unknown, min: number, max: number): number | null {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < min || num > max) return Number.NaN;
+  return Number(num.toFixed(6));
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
@@ -65,8 +82,35 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       return jsonResponse({ error: 'URL pendaftaran harus diawali http:// atau https://' }, 400);
     }
 
+    const mapsRaw = cleanRequiredText(body.maps_url, 320);
+    if (mapsRaw && !cleanHttpUrl(mapsRaw, 320)) {
+      return jsonResponse({ error: 'Link Google Maps harus diawali http:// atau https://' }, 400);
+    }
+
+    const latitude = parseCoordinate(body.latitude, -90, 90);
+    const longitude = parseCoordinate(body.longitude, -180, 180);
+    if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
+      return jsonResponse({ error: 'Koordinat latitude/longitude tidak valid.' }, 400);
+    }
+
+    const quotaRaw = body.quota === null || body.quota === undefined || String(body.quota).trim() === ''
+      ? null
+      : Number(body.quota);
+    if (quotaRaw !== null && (!Number.isInteger(quotaRaw) || quotaRaw < 1 || quotaRaw > 10000)) {
+      return jsonResponse({ error: 'Kuota kursi harus bilangan bulat antara 1 sampai 10.000.' }, 400);
+    }
+
+    const durationRaw = body.duration_minutes ? Number(body.duration_minutes) : 120;
+    const durationMinutes =
+      Number.isInteger(durationRaw) && durationRaw >= 15 && durationRaw <= 1440 ? durationRaw : 120;
+
+    const rawFormat = String(body.event_format ?? 'offline').trim().toLowerCase();
+    const eventFormat: 'offline' | 'online' | 'hybrid' =
+      rawFormat === 'online' || rawFormat === 'hybrid' ? rawFormat : 'offline';
+
     const status = String(body.status ?? 'upcoming').trim().toLowerCase() === 'past' ? 'past' : 'upcoming';
     const isDemo = body.is_demo === true || body.is_demo === 1 ? 1 : 0;
+    const rsvpEnabled = body.rsvp_enabled === false || body.rsvp_enabled === 0 ? 0 : 1;
     const rawPartner = body.partner_id !== null && body.partner_id !== '' ? Number(body.partner_id) : null;
     const partnerId = rawPartner && Number.isInteger(rawPartner) && rawPartner > 0 ? rawPartner : null;
 
@@ -80,6 +124,15 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       status,
       isDemo,
       partnerId,
+      eventFormat,
+      venueAddress: cleanOptionalText(body.venue_address, 240),
+      latitude,
+      longitude,
+      mapsUrl: cleanHttpUrl(mapsRaw, 320),
+      quota: quotaRaw,
+      durationMinutes,
+      speakerName: cleanOptionalText(body.speaker_name, 120),
+      rsvpEnabled,
     });
 
     const data = await getAdminDashboardData(guard.db);

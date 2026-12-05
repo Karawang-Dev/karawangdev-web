@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { setOAuthStateCookie } from '../../../lib/auth';
+import { setOAuthNextCookie, setOAuthStateCookie } from '../../../lib/auth';
 
 export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
   const clientId = locals.runtime?.env?.GITHUB_CLIENT_ID;
@@ -10,6 +10,10 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
   const state = crypto.randomUUID();
   const isProd = url.protocol === 'https:';
   setOAuthStateCookie(cookies, state, isProd);
+  const nextPath = url.searchParams.get('next');
+  if (nextPath) {
+    setOAuthNextCookie(cookies, nextPath, isProd);
+  }
 
   const redirectUri = `${url.origin}/api/auth/callback`;
   const githubAuthUrl = new URL('https://github.com/login/oauth/authorize');

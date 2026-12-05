@@ -31,14 +31,22 @@ export const GET: APIRoute = async ({ locals }) => {
   ];
 
   let memberRows: { username: string; updated_at: string }[] = [];
+  let eventRows: { slug: string; created_at: string }[] = [];
   if (db) {
     try {
-      const { results } = await db
-        .prepare('SELECT username, updated_at FROM members ORDER BY id ASC')
-        .all<{ username: string; updated_at: string }>();
-      memberRows = results ?? [];
+      const [membersRes, eventsRes] = await Promise.all([
+        db
+          .prepare('SELECT username, updated_at FROM members ORDER BY id ASC')
+          .all<{ username: string; updated_at: string }>(),
+        db
+          .prepare('SELECT slug, created_at FROM events WHERE COALESCE(is_demo, 0) = 0 ORDER BY id DESC')
+          .all<{ slug: string; created_at: string }>(),
+      ]);
+      memberRows = membersRes.results ?? [];
+      eventRows = eventsRes.results ?? [];
     } catch {
       memberRows = [];
+      eventRows = [];
     }
   }
 
@@ -69,10 +77,23 @@ export const GET: APIRoute = async ({ locals }) => {
     })
     .join('\n');
 
+  const eventXml = eventRows
+    .map((ev) => {
+      const loc = escapeXml(`${SITE_ORIGIN}/events/${encodeURIComponent(ev.slug)}`);
+      return `  <url>
+    <loc>${loc}</loc>
+    <lastmod>${toIsoDate(ev.created_at)}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>`;
+    })
+    .join('\n');
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${staticXml}
+${eventXml}
 ${memberXml}
 </urlset>`;
 

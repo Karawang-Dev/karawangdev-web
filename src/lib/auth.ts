@@ -10,6 +10,7 @@ export interface SessionUser {
 
 const SESSION_COOKIE = 'kd_session';
 const OAUTH_STATE_COOKIE = 'kd_oauth_state';
+const OAUTH_NEXT_COOKIE = 'kd_oauth_next';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -119,6 +120,33 @@ export function consumeOAuthStateCookie(cookies: AstroCookies): string | undefin
   const value = cookies.get(OAUTH_STATE_COOKIE)?.value;
   cookies.delete(OAUTH_STATE_COOKIE, { path: '/' });
   return value;
+}
+
+export function sanitizeNextPath(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.length > 160) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function setOAuthNextCookie(cookies: AstroCookies, nextPath: string, isProd: boolean): void {
+  const safe = sanitizeNextPath(nextPath);
+  if (!safe) return;
+  cookies.set(OAUTH_NEXT_COOKIE, safe, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 600,
+  });
+}
+
+export function consumeOAuthNextCookie(cookies: AstroCookies): string | null {
+  const value = cookies.get(OAUTH_NEXT_COOKIE)?.value;
+  cookies.delete(OAUTH_NEXT_COOKIE, { path: '/' });
+  return sanitizeNextPath(value);
 }
 
 const VOTER_COOKIE = 'kd_voter_id';

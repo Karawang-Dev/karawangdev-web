@@ -2,10 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   CalendarPlus,
   Check,
+  CheckCircle2,
+  Download,
   ExternalLink,
   FolderGit2,
   Handshake,
   Inbox,
+  MapPin,
   Pencil,
   Plus,
   Shield,
@@ -16,9 +19,11 @@ import {
 } from 'lucide-react';
 import type {
   AdminDashboardData,
+  AdminEventRsvpRow,
   CommunityPartner,
   EventItem,
 } from '../lib/db';
+import EventVenueMap from './EventVenueMap';
 
 type TabKey = 'applications' | 'partners' | 'events' | 'projects' | 'members';
 
@@ -29,6 +34,49 @@ interface Props {
 }
 
 const PARTNER_CATEGORIES = ['community', 'campus', 'coworking', 'company', 'media'] as const;
+
+const VENUE_PRESETS = [
+  {
+    label: 'Galuh Mas',
+    location: 'Galuh Mas, Telukjambe Timur',
+    address: 'Kawasan Komersial Galuh Mas, Telukjambe Timur, Karawang 41361',
+    lat: -6.3228,
+    lng: 107.2896,
+    format: 'offline' as const,
+  },
+  {
+    label: 'Unsika',
+    location: 'Unsika Tech Hub, Karawang',
+    address: 'Jl. HS. Ronggo Waluyo, Telukjambe Timur, Karawang 41361',
+    lat: -6.3235,
+    lng: 107.3065,
+    format: 'offline' as const,
+  },
+  {
+    label: 'Karawang Barat',
+    location: 'Resinda / Karawang Barat',
+    address: 'Jl. Resinda Raya, Purwadana, Telukjambe Timur, Karawang 41361',
+    lat: -6.3062,
+    lng: 107.2775,
+    format: 'offline' as const,
+  },
+  {
+    label: 'KIIC',
+    location: 'Kawasan Industri KIIC',
+    address: 'Jl. Permata Raya, KIIC, Telukjambe Barat, Karawang 41361',
+    lat: -6.3641,
+    lng: 107.2712,
+    format: 'offline' as const,
+  },
+  {
+    label: 'Discord Online',
+    location: 'Online (Discord KarawangDev)',
+    address: 'Discord Server KarawangDev (Voice & Stage Channel)',
+    lat: null,
+    lng: null,
+    format: 'online' as const,
+  },
+];
 
 export default function AdminConsole({ initialData, currentUserId, currentUsername }: Props) {
   const [data, setData] = useState<AdminDashboardData>(initialData);
@@ -55,6 +103,20 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   const [eventIsDemo, setEventIsDemo] = useState(false);
   const [eventPartnerId, setEventPartnerId] = useState<string>('');
   const [eventDesc, setEventDesc] = useState('');
+  const [eventFormat, setEventFormat] = useState<'offline' | 'online' | 'hybrid'>('offline');
+  const [eventAddress, setEventAddress] = useState('');
+  const [eventLat, setEventLat] = useState('');
+  const [eventLng, setEventLng] = useState('');
+  const [eventMapsUrl, setEventMapsUrl] = useState('');
+  const [eventQuota, setEventQuota] = useState('');
+  const [eventDuration, setEventDuration] = useState('120');
+  const [eventSpeaker, setEventSpeaker] = useState('');
+  const [eventRsvpEnabled, setEventRsvpEnabled] = useState(true);
+
+  // Selected event for managing RSVPs
+  const [rsvpInspectEvent, setRsvpInspectEvent] = useState<EventItem | null>(null);
+  const [rsvpRows, setRsvpRows] = useState<AdminEventRsvpRow[]>([]);
+  const [rsvpLoading, setRsvpLoading] = useState(false);
 
   // Project filter
   const [projectFilter, setProjectFilter] = useState<'all' | 'official' | 'member'>('all');
@@ -145,6 +207,15 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     setEventIsDemo(false);
     setEventPartnerId('');
     setEventDesc('');
+    setEventFormat('offline');
+    setEventAddress('');
+    setEventLat('');
+    setEventLng('');
+    setEventMapsUrl('');
+    setEventQuota('');
+    setEventDuration('120');
+    setEventSpeaker('');
+    setEventRsvpEnabled(true);
   }
 
   function startEditEvent(ev: EventItem) {
@@ -157,7 +228,104 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     setEventIsDemo(Number(ev.is_demo) === 1);
     setEventPartnerId(ev.partner_id ? String(ev.partner_id) : '');
     setEventDesc(ev.description);
+    setEventFormat(ev.event_format || 'offline');
+    setEventAddress(ev.venue_address || '');
+    setEventLat(ev.latitude !== null && ev.latitude !== undefined ? String(ev.latitude) : '');
+    setEventLng(ev.longitude !== null && ev.longitude !== undefined ? String(ev.longitude) : '');
+    setEventMapsUrl(ev.maps_url || '');
+    setEventQuota(ev.quota !== null && ev.quota !== undefined ? String(ev.quota) : '');
+    setEventDuration(ev.duration_minutes ? String(ev.duration_minutes) : '120');
+    setEventSpeaker(ev.speaker_name || '');
+    setEventRsvpEnabled(Number(ev.rsvp_enabled ?? 1) === 1);
     setTab('events');
+  }
+
+  async function openEventRsvps(ev: EventItem) {
+    setRsvpInspectEvent(ev);
+    setRsvpLoading(true);
+    setRsvpRows([]);
+    try {
+      const res = await fetch(`/api/admin/event-rsvps?event_id=${ev.id}`);
+      const json = (await res.json()) as { ok?: boolean; rsvps?: AdminEventRsvpRow[]; error?: string };
+      if (!res.ok || !json.ok) {
+        setFeedback({ type: 'err', text: json.error || 'Gagal memuat peserta event.' });
+        return;
+      }
+      setRsvpRows(json.rsvps ?? []);
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal terhubung saat mengambil daftar RSVP.' });
+    } finally {
+      setRsvpLoading(false);
+    }
+  }
+
+  async function handleAdminRsvpMutation(
+    rsvpId: number,
+    payload: { action: 'checkin' | 'set_status'; attended?: number; status?: string },
+    successText: string
+  ) {
+    setBusyKey(`rsvp-${rsvpId}`);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/event-rsvps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rsvp_id: rsvpId, ...payload }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        rsvps?: AdminEventRsvpRow[];
+        data?: AdminDashboardData;
+      };
+      if (!res.ok || !json.ok) {
+        setFeedback({ type: 'err', text: json.error || 'Gagal memperbarui status peserta.' });
+        return;
+      }
+      if (json.rsvps) setRsvpRows(json.rsvps);
+      if (json.data) {
+        setData(json.data);
+        if (rsvpInspectEvent) {
+          const updated = json.data.events.find((e) => e.id === rsvpInspectEvent.id) || null;
+          setRsvpInspectEvent(updated);
+        }
+      }
+      setFeedback({ type: 'ok', text: successText });
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi server admin RSVP.' });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function exportRsvpsCsv(ev: EventItem, rows: AdminEventRsvpRow[]) {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['ticket_code', 'username', 'name', 'role', 'zone', 'status', 'attended', 'note', 'created_at'];
+    const lines = [
+      header.join(','),
+      ...rows.map((r) =>
+        [
+          esc(r.ticket_code),
+          esc(r.username),
+          esc(r.name),
+          esc(r.role),
+          esc(r.zone),
+          esc(r.status),
+          esc(r.attended ? 'HADIR' : 'BELUM'),
+          esc(r.note),
+          esc(r.created_at),
+        ].join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rsvp-${ev.slug}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   async function handleEventSubmit(e: React.SyntheticEvent) {
@@ -175,6 +343,15 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
         status: eventStatus,
         is_demo: eventIsDemo,
         partner_id: eventPartnerId || null,
+        event_format: eventFormat,
+        venue_address: eventAddress,
+        latitude: eventLat.trim() === '' ? null : Number(eventLat),
+        longitude: eventLng.trim() === '' ? null : Number(eventLng),
+        maps_url: eventMapsUrl,
+        quota: eventQuota.trim() === '' ? null : Number(eventQuota),
+        duration_minutes: eventDuration.trim() === '' ? 120 : Number(eventDuration),
+        speaker_name: eventSpeaker,
+        rsvp_enabled: eventRsvpEnabled,
       },
       'save-event',
       editingEventId ? 'Event berhasil diperbarui.' : 'Event baru berhasil dipublikasikan.'
@@ -592,13 +769,149 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Format</label>
+                  <select
+                    value={eventFormat}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEventFormat(val === 'online' || val === 'hybrid' ? val : 'offline');
+                    }}
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  >
+                    <option value="offline">offline</option>
+                    <option value="online">online</option>
+                    <option value="hybrid">hybrid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Kuota Kursi</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={eventQuota}
+                    onChange={(e) => setEventQuota(e.target.value)}
+                    placeholder="Bebas"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Durasi (mnt)</label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={1440}
+                    value={eventDuration}
+                    onChange={(e) => setEventDuration(e.target.value)}
+                    placeholder="120"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Lokasi *</label>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Pemateri / Host (opsional)</label>
+                <input
+                  value={eventSpeaker}
+                  onChange={(e) => setEventSpeaker(e.target.value)}
+                  placeholder="Nama pembicara atau tim host..."
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                  <label className="font-mono text-[11px] text-zinc-500">Nama Venue / Lokasi *</label>
+                  <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">Preset cepat:</span>
+                </div>
+                <div className="mb-2 flex flex-wrap gap-1">
+                  {VENUE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setEventLocation(preset.location);
+                        setEventAddress(preset.address);
+                        setEventLat(preset.lat !== null ? String(preset.lat) : '');
+                        setEventLng(preset.lng !== null ? String(preset.lng) : '');
+                        setEventFormat(preset.format);
+                      }}
+                      className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[10px] text-zinc-700 hover:border-emerald-500 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <input
                   required
                   value={eventLocation}
                   onChange={(e) => setEventLocation(e.target.value)}
-                  placeholder="Galuh Mas / Online Google Meet"
+                  placeholder="Galuh Mas / Online Discord"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Alamat Lengkap / Info Ruang</label>
+                <input
+                  value={eventAddress}
+                  onChange={(e) => setEventAddress(e.target.value)}
+                  placeholder="Jl. ... Karawang 41361 / link ruang online"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Latitude Pin</label>
+                  <input
+                    value={eventLat}
+                    onChange={(e) => setEventLat(e.target.value)}
+                    placeholder="-6.3228"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Longitude Pin</label>
+                  <input
+                    value={eventLng}
+                    onChange={(e) => setEventLng(e.target.value)}
+                    placeholder="107.2896"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+              </div>
+
+              {eventFormat !== 'online' && (
+                <div>
+                  <p className="mb-1 font-mono text-[10px] text-zinc-500">
+                    Klik di peta untuk set pin koordinat venue:
+                  </p>
+                  <EventVenueMap
+                    latitude={eventLat.trim() !== '' && Number.isFinite(Number(eventLat)) ? Number(eventLat) : null}
+                    longitude={eventLng.trim() !== '' && Number.isFinite(Number(eventLng)) ? Number(eventLng) : null}
+                    title={eventTitle || 'Lokasi Event'}
+                    location={eventLocation || 'Pilih titik di Karawang'}
+                    venueAddress={eventAddress || null}
+                    heightClass="h-44"
+                    interactivePicker={true}
+                    onPickLocation={(lat, lng) => {
+                      setEventLat(String(lat));
+                      setEventLng(String(lng));
+                    }}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Link Google Maps (opsional)</label>
+                <input
+                  type="url"
+                  value={eventMapsUrl}
+                  onChange={(e) => setEventMapsUrl(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
                   className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
                 />
               </div>
@@ -618,7 +931,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Link Pendaftaran (opsional)</label>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Link Info / Daftar Eksternal (opsional)</label>
                 <input
                   type="url"
                   value={eventRegUrl}
@@ -640,15 +953,27 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 font-mono text-xs text-amber-700 dark:text-amber-300">
-                <input
-                  type="checkbox"
-                  checked={eventIsDemo}
-                  onChange={(e) => setEventIsDemo(e.target.checked)}
-                  className="rounded border-zinc-300 accent-amber-500"
-                />
-                Tandai sebagai Contoh / Demo (belum resmi)
-              </label>
+              <div className="space-y-2 pt-1">
+                <label className="flex items-center gap-2 font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={eventRsvpEnabled}
+                    onChange={(e) => setEventRsvpEnabled(e.target.checked)}
+                    className="rounded border-zinc-300 accent-emerald-500"
+                  />
+                  Aktifkan RSVP &amp; jatah kuota kursi di website
+                </label>
+
+                <label className="flex items-center gap-2 font-mono text-xs text-amber-700 dark:text-amber-300">
+                  <input
+                    type="checkbox"
+                    checked={eventIsDemo}
+                    onChange={(e) => setEventIsDemo(e.target.checked)}
+                    className="rounded border-zinc-300 accent-amber-500"
+                  />
+                  Tandai sebagai Contoh / Demo (belum resmi)
+                </label>
+              </div>
             </div>
 
             <button
@@ -661,7 +986,147 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
             </button>
           </form>
 
-          <div className="space-y-3 lg:col-span-7">
+          <div className="space-y-4 lg:col-span-7">
+            {/* Attendees Drawer / Manager */}
+            {rsvpInspectEvent && (
+              <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-5 dark:bg-emerald-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      Kelola Peserta RSVP
+                    </p>
+                    <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
+                      {rsvpInspectEvent.title}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => exportRsvpsCsv(rsvpInspectEvent, rsvpRows)}
+                      disabled={rsvpRows.length === 0}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-white px-3 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:bg-zinc-950 dark:text-emerald-300"
+                    >
+                      <Download className="h-3 w-3" /> Export CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRsvpInspectEvent(null)}
+                      className="rounded-full border border-zinc-300 p-1 text-zinc-500 hover:text-zinc-900 dark:border-white/15 dark:hover:text-zinc-100"
+                      title="Tutup panel peserta"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {rsvpLoading ? (
+                  <p className="mt-4 font-mono text-xs text-zinc-500">Memuat daftar peserta...</p>
+                ) : rsvpRows.length === 0 ? (
+                  <p className="mt-4 font-mono text-xs text-zinc-500">Belum ada member yang melakukan RSVP di event ini.</p>
+                ) : (
+                  <div className="mt-4 space-y-2">
+                    {rsvpRows.map((row) => (
+                      <div
+                        key={row.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-zinc-950"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {row.avatar_url && (
+                            <img src={row.avatar_url} alt={row.username} className="h-8 w-8 rounded-full" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold text-zinc-950 dark:text-zinc-50">
+                                {row.name || `@${row.username}`}
+                              </span>
+                              <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                                @{row.username}
+                              </span>
+                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                                {row.ticket_code}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase ${
+                                  row.status === 'confirmed'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : row.status === 'waitlist'
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                                }`}
+                              >
+                                {row.status}
+                              </span>
+                            </div>
+                            {row.note && (
+                              <p className="mt-0.5 text-[11px] text-zinc-500">Catatan: {row.note}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {row.status === 'confirmed' && (
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() =>
+                                handleAdminRsvpMutation(
+                                  row.id,
+                                  { action: 'checkin', attended: row.attended ? 0 : 1 },
+                                  row.attended
+                                    ? `Check-in @${row.username} dibatalkan.`
+                                    : `@${row.username} ditandai hadir!`
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold ${
+                                row.attended
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'border border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300'
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              {row.attended ? 'Hadir ✓' : 'Check-in'}
+                            </button>
+                          )}
+                          {row.status === 'waitlist' && (
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() =>
+                                handleAdminRsvpMutation(
+                                  row.id,
+                                  { action: 'set_status', status: 'confirmed' },
+                                  `@${row.username} dinaikkan menjadi confirmed.`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                            >
+                              Konfirmasi
+                            </button>
+                          )}
+                          {row.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() =>
+                                handleAdminRsvpMutation(
+                                  row.id,
+                                  { action: 'set_status', status: 'cancelled' },
+                                  `Reservasi @${row.username} dibatalkan.`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-red-500/30 px-2.5 py-1 font-mono text-[10px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                            >
+                              Batalkan
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {data.events.map((ev) => (
               <div
                 key={ev.id}
@@ -678,6 +1143,14 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     >
                       {ev.status}
                     </span>
+                    <span className="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-600 dark:border-white/10 dark:text-zinc-300">
+                      {ev.event_format || 'offline'}
+                    </span>
+                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                      {ev.confirmed_count}
+                      {ev.quota ? `/${ev.quota}` : ''} RSVP
+                      {ev.waitlist_count > 0 ? ` (+${ev.waitlist_count} WL)` : ''}
+                    </span>
                     {Number(ev.is_demo) === 1 && (
                       <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">
                         DEMO / CONTOH
@@ -691,10 +1164,26 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     <span className="font-mono text-[11px] text-zinc-500">{ev.event_date}</span>
                   </div>
                   <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">{ev.title}</h3>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400">{ev.location}</p>
+                  <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                    <MapPin className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>{ev.location}</span>
+                    {ev.latitude !== null && ev.longitude !== null && (
+                      <span className="font-mono text-[10px] text-zinc-500">
+                        ({ev.latitude.toFixed(4)}, {ev.longitude.toFixed(4)})
+                      </span>
+                    )}
+                  </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyKey !== null}
+                    onClick={() => openEventRsvps(ev)}
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                  >
+                    <Users className="h-3 w-3" /> Peserta
+                  </button>
                   <button
                     type="button"
                     disabled={busyKey !== null}

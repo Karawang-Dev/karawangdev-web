@@ -1,5 +1,30 @@
 import { computeBuilderScore } from './member';
 
+export interface EventAttendeePreview {
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+}
+
+export interface EventRsvpRecord {
+  id: number;
+  event_id: number;
+  member_id: number;
+  status: 'confirmed' | 'waitlist' | 'cancelled';
+  ticket_code: string;
+  note: string | null;
+  attended: number;
+  created_at: string;
+}
+
+export interface AdminEventRsvpRow extends EventRsvpRecord {
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+  role: string | null;
+  zone: string | null;
+}
+
 export interface EventItem {
   id: number;
   title: string;
@@ -15,6 +40,19 @@ export interface EventItem {
   partner_slug: string | null;
   partner_logo_url: string | null;
   partner_website_url: string | null;
+  event_format: 'offline' | 'online' | 'hybrid';
+  venue_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  maps_url: string | null;
+  quota: number | null;
+  duration_minutes: number;
+  speaker_name: string | null;
+  rsvp_enabled: number;
+  confirmed_count: number;
+  waitlist_count: number;
+  my_rsvp?: EventRsvpRecord | null;
+  attendees?: EventAttendeePreview[];
 }
 
 export interface CommunityPartner {
@@ -202,29 +240,326 @@ export async function getProjectsByAuthor(db: D1Database, username: string): Pro
   }
 }
 
-export async function getEvents(db: D1Database): Promise<EventItem[]> {
+const EVENT_SELECT_SQL = `
+  SELECT
+    e.id, e.title, e.slug, e.description, e.event_date, e.location, e.registration_url, e.status,
+    COALESCE(e.is_demo, 0) AS is_demo,
+    e.partner_id,
+    cp.name AS partner_name,
+    cp.slug AS partner_slug,
+    cp.logo_url AS partner_logo_url,
+    cp.website_url AS partner_website_url,
+    COALESCE(e.event_format, 'offline') AS event_format,
+    e.venue_address,
+    e.latitude,
+    e.longitude,
+    e.maps_url,
+    e.quota,
+    COALESCE(e.duration_minutes, 120) AS duration_minutes,
+    e.speaker_name,
+    COALESCE(e.rsvp_enabled, 1) AS rsvp_enabled
+  FROM events e
+  LEFT JOIN community_partners cp ON cp.id = e.partner_id
+`;
+
+async function hydrateEventsWithRsvp(
+  db: D1Database,
+  rows: Omit<EventItem, 'confirmed_count' | 'waitlist_count'>[],
+  viewerMemberId?: number | null,
+  attendeeLimit: number = 12
+): Promise<EventItem[]> {
+  if (rows.length === 0) return [];
+
+  const countsMap = new Map<number, { confirmed: number; waitlist: number }>();
+  const attendeesMap = new Map<number, EventAttendeePreview[]>();
+  const myRsvpMap = new Map<number, EventRsvpRecord>();
+
+  try {
+    const [countRes, attRes, mineRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT
+             event_id,
+             SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,
+             SUM(CASE WHEN status = 'waitlist' THEN 1 ELSE 0 END) AS waitlist_count
+           FROM event_rsvps
+           WHERE status IN ('confirmed', 'waitlist')
+           GROUP BY event_id`
+        )
+        .all<{ event_id: number; confirmed_count: number; waitlist_count: number }>()
+        .catch(() => ({ results: [] as { event_id: number; confirmed_count: number; waitlist_count: number }[] })),
+      db
+        .prepare(
+          `SELECT r.event_id, m.username, m.name, m.avatar_url
+           FROM event_rsvps r
+           JOIN members m ON m.id = r.member_id
+           WHERE r.status = 'confirmed'
+           ORDER BY r.created_at ASC, r.id ASC`
+        )
+        .all<{ event_id: number; username: string; name: string | null; avatar_url: string | null }>()
+        .catch(() => ({ results: [] as { event_id: number; username: string; name: string | null; avatar_url: string | null }[] })),
+      viewerMemberId
+        ? db
+            .prepare(
+              `SELECT id, event_id, member_id, status, ticket_code, note, attended, created_at
+               FROM event_rsvps
+               WHERE member_id = ?`
+            )
+            .bind(viewerMemberId)
+            .all<EventRsvpRecord>()
+            .catch(() => ({ results: [] as EventRsvpRecord[] }))
+        : Promise.resolve({ results: [] as EventRsvpRecord[] }),
+    ]);
+
+    for (const c of countRes.results ?? []) {
+      countsMap.set(c.event_id, {
+        confirmed: Number(c.confirmed_count ?? 0),
+        waitlist: Number(c.waitlist_count ?? 0),
+      });
+    }
+
+    for (const a of attRes.results ?? []) {
+      const list = attendeesMap.get(a.event_id) ?? [];
+      if (list.length < attendeeLimit) {
+        list.push({ username: a.username, name: a.name, avatar_url: a.avatar_url });
+        attendeesMap.set(a.event_id, list);
+      }
+    }
+
+    for (const r of mineRes.results ?? []) {
+      myRsvpMap.set(r.event_id, r);
+    }
+  } catch {
+    // Fallback cleanly if event_rsvps does not exist yet
+  }
+
+  return rows.map((row) => {
+    const counts = countsMap.get(row.id) ?? { confirmed: 0, waitlist: 0 };
+    return {
+      ...row,
+      event_format:
+        row.event_format === 'online' || row.event_format === 'hybrid' ? row.event_format : 'offline',
+      confirmed_count: counts.confirmed,
+      waitlist_count: counts.waitlist,
+      my_rsvp: myRsvpMap.get(row.id) ?? null,
+      attendees: attendeesMap.get(row.id) ?? [],
+    };
+  });
+}
+
+export async function getEvents(db: D1Database, viewerMemberId?: number | null): Promise<EventItem[]> {
   try {
     const { results } = await db
       .prepare(
-        `SELECT
-           e.id, e.title, e.slug, e.description, e.event_date, e.location, e.registration_url, e.status,
-           COALESCE(e.is_demo, 0) AS is_demo,
-           e.partner_id,
-           cp.name AS partner_name,
-           cp.slug AS partner_slug,
-           cp.logo_url AS partner_logo_url,
-           cp.website_url AS partner_website_url
-         FROM events e
-         LEFT JOIN community_partners cp ON cp.id = e.partner_id
+        `${EVENT_SELECT_SQL}
          ORDER BY
            CASE WHEN e.status = 'upcoming' THEN 0 ELSE 1 END,
            e.event_date ASC`
       )
-      .all<EventItem>();
-    return results ?? [];
+      .all<Omit<EventItem, 'confirmed_count' | 'waitlist_count'>>();
+    return hydrateEventsWithRsvp(db, results ?? [], viewerMemberId, 12);
   } catch {
     return [];
   }
+}
+
+export async function getEventBySlug(
+  db: D1Database,
+  slug: string,
+  viewerMemberId?: number | null
+): Promise<EventItem | null> {
+  try {
+    const row = await db
+      .prepare(`${EVENT_SELECT_SQL} WHERE e.slug = ? LIMIT 1`)
+      .bind(slug)
+      .first<Omit<EventItem, 'confirmed_count' | 'waitlist_count'>>();
+    if (!row) return null;
+    const hydrated = await hydrateEventsWithRsvp(db, [row], viewerMemberId, 100);
+    return hydrated[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getEventById(
+  db: D1Database,
+  eventId: number,
+  viewerMemberId?: number | null
+): Promise<EventItem | null> {
+  try {
+    const row = await db
+      .prepare(`${EVENT_SELECT_SQL} WHERE e.id = ? LIMIT 1`)
+      .bind(eventId)
+      .first<Omit<EventItem, 'confirmed_count' | 'waitlist_count'>>();
+    if (!row) return null;
+    const hydrated = await hydrateEventsWithRsvp(db, [row], viewerMemberId, 12);
+    return hydrated[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function generateTicketCode(eventId: number): string {
+  const bytes = new Uint8Array(2);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `KD${String(eventId).padStart(2, '0')}-${hex}`;
+}
+
+async function promoteNextWaitlist(db: D1Database, eventId: number): Promise<void> {
+  const next = await db
+    .prepare(
+      `SELECT id FROM event_rsvps
+       WHERE event_id = ? AND status = 'waitlist'
+       ORDER BY created_at ASC, id ASC
+       LIMIT 1`
+    )
+    .bind(eventId)
+    .first<{ id: number }>();
+
+  if (next) {
+    await db
+      .prepare(`UPDATE event_rsvps SET status = 'confirmed', updated_at = datetime('now') WHERE id = ?`)
+      .bind(next.id)
+      .run();
+  }
+}
+
+export interface ReserveSeatResult {
+  ok: boolean;
+  error?: string;
+  statusCode?: number;
+  assignedStatus?: 'confirmed' | 'waitlist';
+  event?: EventItem | null;
+}
+
+export async function reserveEventSeat(
+  db: D1Database,
+  eventId: number,
+  memberId: number,
+  note: string | null
+): Promise<ReserveSeatResult> {
+  const ev = await db
+    .prepare(
+      `SELECT id, status, COALESCE(is_demo, 0) AS is_demo, COALESCE(rsvp_enabled, 1) AS rsvp_enabled, quota
+       FROM events
+       WHERE id = ?
+       LIMIT 1`
+    )
+    .bind(eventId)
+    .first<{ id: number; status: string; is_demo: number; rsvp_enabled: number; quota: number | null }>();
+
+  if (!ev) {
+    return { ok: false, error: 'Event tidak ditemukan.', statusCode: 404 };
+  }
+  if (Number(ev.is_demo) === 1) {
+    return { ok: false, error: 'Event contoh/demo belum membuka reservasi peserta.', statusCode: 403 };
+  }
+  if (ev.status !== 'upcoming' || Number(ev.rsvp_enabled) !== 1) {
+    return { ok: false, error: 'Pendaftaran untuk event ini sudah ditutup.', statusCode: 400 };
+  }
+
+  const existing = await db
+    .prepare('SELECT id, status, ticket_code FROM event_rsvps WHERE event_id = ? AND member_id = ? LIMIT 1')
+    .bind(eventId, memberId)
+    .first<{ id: number; status: string; ticket_code: string }>();
+
+  if (existing && existing.status === 'confirmed') {
+    await db
+      .prepare(`UPDATE event_rsvps SET note = ?, updated_at = datetime('now') WHERE id = ?`)
+      .bind(note, existing.id)
+      .run();
+    const updatedEvent = await getEventById(db, eventId, memberId);
+    return { ok: true, assignedStatus: 'confirmed', event: updatedEvent };
+  }
+
+  const countRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS total FROM event_rsvps
+       WHERE event_id = ? AND status = 'confirmed' AND member_id != ?`
+    )
+    .bind(eventId, memberId)
+    .first<{ total: number }>();
+
+  const currentConfirmed = Number(countRow?.total ?? 0);
+  const hasQuota = ev.quota !== null && Number(ev.quota) > 0;
+  let assignedStatus: 'confirmed' | 'waitlist' =
+    hasQuota && currentConfirmed >= Number(ev.quota) ? 'waitlist' : 'confirmed';
+
+  const ticketCode = existing?.ticket_code || generateTicketCode(eventId);
+
+  if (existing) {
+    await db
+      .prepare(
+        `UPDATE event_rsvps
+         SET status = ?, note = ?, attended = 0, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(assignedStatus, note, existing.id)
+      .run();
+  } else {
+    await db
+      .prepare(
+        `INSERT INTO event_rsvps (event_id, member_id, status, ticket_code, note)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .bind(eventId, memberId, assignedStatus, ticketCode, note)
+      .run();
+  }
+
+  // Concurrency guard: ensure confirmed count never exceeds quota
+  if (assignedStatus === 'confirmed' && hasQuota) {
+    const quotaLimit = Number(ev.quota);
+    const orderedConfirmed = await db
+      .prepare(
+        `SELECT member_id FROM event_rsvps
+         WHERE event_id = ? AND status = 'confirmed'
+         ORDER BY updated_at ASC, id ASC`
+      )
+      .bind(eventId)
+      .all<{ member_id: number }>();
+    const list = orderedConfirmed.results ?? [];
+    const idx = list.findIndex((r) => r.member_id === memberId);
+    if (idx >= quotaLimit) {
+      assignedStatus = 'waitlist';
+      await db
+        .prepare(`UPDATE event_rsvps SET status = 'waitlist', updated_at = datetime('now') WHERE event_id = ? AND member_id = ?`)
+        .bind(eventId, memberId)
+        .run();
+    }
+  }
+
+  const updatedEvent = await getEventById(db, eventId, memberId);
+  return { ok: true, assignedStatus, event: updatedEvent };
+}
+
+export async function cancelEventRsvp(
+  db: D1Database,
+  eventId: number,
+  memberId: number
+): Promise<ReserveSeatResult> {
+  const existing = await db
+    .prepare('SELECT id, status FROM event_rsvps WHERE event_id = ? AND member_id = ? LIMIT 1')
+    .bind(eventId, memberId)
+    .first<{ id: number; status: string }>();
+
+  if (!existing || existing.status === 'cancelled') {
+    const updatedEvent = await getEventById(db, eventId, memberId);
+    return { ok: true, event: updatedEvent };
+  }
+
+  const wasConfirmed = existing.status === 'confirmed';
+  await db
+    .prepare(`UPDATE event_rsvps SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?`)
+    .bind(existing.id)
+    .run();
+
+  if (wasConfirmed) {
+    await promoteNextWaitlist(db, eventId);
+  }
+
+  const updatedEvent = await getEventById(db, eventId, memberId);
+  return { ok: true, event: updatedEvent };
 }
 
 export async function getActivePartners(db: D1Database): Promise<CommunityPartner[]> {
@@ -532,6 +867,15 @@ export interface AdminEventInput {
   status: 'upcoming' | 'past';
   isDemo: number;
   partnerId: number | null;
+  eventFormat: 'offline' | 'online' | 'hybrid';
+  venueAddress: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  mapsUrl: string | null;
+  quota: number | null;
+  durationMinutes: number;
+  speakerName: string | null;
+  rsvpEnabled: number;
 }
 
 function slugifyText(value: string, fallback: string): string {
@@ -718,7 +1062,8 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
     await db
       .prepare(
         `UPDATE events
-         SET title = ?, description = ?, event_date = ?, location = ?, registration_url = ?, status = ?, is_demo = ?, partner_id = ?
+         SET title = ?, description = ?, event_date = ?, location = ?, registration_url = ?, status = ?, is_demo = ?, partner_id = ?,
+             event_format = ?, venue_address = ?, latitude = ?, longitude = ?, maps_url = ?, quota = ?, duration_minutes = ?, speaker_name = ?, rsvp_enabled = ?
          WHERE id = ?`
       )
       .bind(
@@ -730,6 +1075,15 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
         input.status,
         input.isDemo,
         input.partnerId,
+        input.eventFormat,
+        input.venueAddress,
+        input.latitude,
+        input.longitude,
+        input.mapsUrl,
+        input.quota,
+        input.durationMinutes,
+        input.speakerName,
+        input.rsvpEnabled,
         input.id
       )
       .run();
@@ -745,8 +1099,11 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
 
   await db
     .prepare(
-      `INSERT INTO events (title, slug, description, event_date, location, registration_url, status, is_demo, partner_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO events (
+         title, slug, description, event_date, location, registration_url, status, is_demo, partner_id,
+         event_format, venue_address, latitude, longitude, maps_url, quota, duration_minutes, speaker_name, rsvp_enabled
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       input.title,
@@ -757,13 +1114,78 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
       input.registrationUrl,
       input.status,
       input.isDemo,
-      input.partnerId
+      input.partnerId,
+      input.eventFormat,
+      input.venueAddress,
+      input.latitude,
+      input.longitude,
+      input.mapsUrl,
+      input.quota,
+      input.durationMinutes,
+      input.speakerName,
+      input.rsvpEnabled
     )
     .run();
 }
 
 export async function deleteAdminEvent(db: D1Database, eventId: number): Promise<void> {
+  await db.prepare('DELETE FROM event_rsvps WHERE event_id = ?').bind(eventId).run();
   await db.prepare('DELETE FROM events WHERE id = ?').bind(eventId).run();
+}
+
+export async function getAdminEventRsvps(db: D1Database, eventId: number): Promise<AdminEventRsvpRow[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT
+           r.id, r.event_id, r.member_id, r.status, r.ticket_code, r.note, r.attended, r.created_at,
+           m.username, m.name, m.avatar_url, m.role, m.zone
+         FROM event_rsvps r
+         JOIN members m ON m.id = r.member_id
+         WHERE r.event_id = ?
+         ORDER BY
+           CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlist' THEN 1 ELSE 2 END,
+           r.created_at ASC, r.id ASC`
+      )
+      .bind(eventId)
+      .all<AdminEventRsvpRow>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateAdminEventRsvp(
+  db: D1Database,
+  rsvpId: number,
+  patch: { attended?: number; status?: 'confirmed' | 'waitlist' | 'cancelled' }
+): Promise<number | null> {
+  const existing = await db
+    .prepare('SELECT id, event_id, status FROM event_rsvps WHERE id = ? LIMIT 1')
+    .bind(rsvpId)
+    .first<{ id: number; event_id: number; status: string }>();
+
+  if (!existing) return null;
+
+  if (typeof patch.attended === 'number') {
+    await db
+      .prepare(`UPDATE event_rsvps SET attended = ?, updated_at = datetime('now') WHERE id = ?`)
+      .bind(patch.attended ? 1 : 0, rsvpId)
+      .run();
+  }
+
+  if (patch.status) {
+    await db
+      .prepare(`UPDATE event_rsvps SET status = ?, updated_at = datetime('now') WHERE id = ?`)
+      .bind(patch.status, rsvpId)
+      .run();
+
+    if (existing.status === 'confirmed' && patch.status === 'cancelled') {
+      await promoteNextWaitlist(db, existing.event_id);
+    }
+  }
+
+  return existing.event_id;
 }
 
 export async function updateAdminProject(

@@ -201,7 +201,9 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
           </div>
           <p class="mt-6 font-mono text-xs text-zinc-500">
             {upcomingEvents.length > 0
-              ? `${upcomingEvents.length} agenda mendatang`
+              ? upcomingEvents[0].quota
+                ? `${upcomingEvents.length} agenda aktif · ${upcomingEvents[0].confirmed_count}/${upcomingEvents[0].quota} kursi terisi`
+                : `${upcomingEvents.length} agenda mendatang · ${upcomingEvents[0].confirmed_count} peserta RSVP`
               : demoEventCount > 0
                 ? '0 agenda resmi · hanya contoh demo'
                 : 'Belum ada jadwal meetup'}
