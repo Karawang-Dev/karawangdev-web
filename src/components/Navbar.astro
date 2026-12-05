@@ -118,6 +118,15 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
                   )}
                   <span>@{user.username}</span>
                 </a>
+                <a
+                  href="/go/discord"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Gabung Server Discord Khusus Member"
+                  class="rounded-full border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-1 font-mono text-[11px] font-bold text-indigo-700 transition-colors hover:border-indigo-500/70 hover:bg-indigo-500/20 dark:text-indigo-300"
+                >
+                  Discord ↗
+                </a>
                 {isAdmin && (
                   <a
                     href="/admin"
@@ -235,6 +244,14 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
                 <span>@{user.username}</span>
               </a>
               <div class="flex items-center gap-1.5">
+                <a
+                  href="/go/discord"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="rounded-full border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300"
+                >
+                  Discord ↗
+                </a>
                 {isAdmin && (
                   <a
                     href="/admin"

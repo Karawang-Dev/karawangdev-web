@@ -502,6 +502,16 @@ export default function EventsFeed({
                       ? 'Status: Sudah Check-in Hadir ✓'
                       : 'Tunjukkan kode tiket ini saat check-in di lokasi.'}
                   </p>
+                  {event.event_format !== 'offline' && (
+                    <a
+                      href="/go/discord"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#5865F2] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#4752C4]"
+                    >
+                      Masuk Discord Stage ↗
+                    </a>
+                  )}
                 </div>
                 <button
                   type="button"

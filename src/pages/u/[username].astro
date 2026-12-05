@@ -279,18 +279,47 @@ const profileSchema = member
               </div>
             </section>
 
-            <!-- 2. Owner Interactive Studio (Edit Profile & Curate Displayed Projects) -->
+            <!-- 2. Owner Member Lounge + Interactive Studio -->
             {isOwner && (
-              <ProfileStudio
-                client:only="react"
-                username={member.username}
-                initialRole={member.role || ''}
-                initialZone={member.zone || 'Karawang'}
-                initialBio={member.bio || ''}
-                initialSkills={member.skills || ''}
-                initialWebsiteUrl={member.website_url || ''}
-                initialCuratedRepos={displayedProjects}
-              />
+              <>
+                <section class="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-5 sm:flex-row sm:items-center sm:px-7">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                        MEMBER-ONLY LOUNGE
+                      </span>
+                      <span class="font-mono text-[10px] text-indigo-600/80 dark:text-indigo-300/75">
+                        Akses khusus akun terverifikasi ({memberCode})
+                      </span>
+                    </div>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">
+                      Discord Server Resmi KarawangDev
+                    </h2>
+                    <p class="text-xs text-zinc-700 dark:text-zinc-300">
+                      Diskusi arsitektur, cari partner ngoding/project Karawang, info lowongan lokal, dan voice stage meetup online.
+                    </p>
+                  </div>
+                  <a
+                    href="/go/discord"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#5865F2] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-transform hover:scale-[1.02] hover:bg-[#4752C4]"
+                  >
+                    Gabung Discord ↗
+                  </a>
+                </section>
+
+                <ProfileStudio
+                  client:only="react"
+                  username={member.username}
+                  initialRole={member.role || ''}
+                  initialZone={member.zone || 'Karawang'}
+                  initialBio={member.bio || ''}
+                  initialSkills={member.skills || ''}
+                  initialWebsiteUrl={member.website_url || ''}
+                  initialCuratedRepos={displayedProjects}
+                />
+              </>
             )}
 
             <!-- 3. Curated Projects Section -->
