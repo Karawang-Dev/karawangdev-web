@@ -8,7 +8,9 @@ import {
   MapPin,
   Minus,
   Mountain,
+  Move,
   Plus,
+  Rotate3d,
   RotateCcw,
   Sprout,
   Terminal,
@@ -24,6 +26,7 @@ interface KarawangMapProps {
 }
 
 type ZoneId = 'all' | 'sawah' | 'kota' | 'industri';
+type GestureMode = 'pan' | 'rotate';
 
 interface ZoneInfo {
   id: Exclude<ZoneId, 'all'>;
@@ -342,7 +345,9 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   const prefersReducedMotion = useReducedMotion();
   const [webglReady] = useState(() => isWebGLSupported());
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
+  const [gestureMode, setGestureMode] = useState<GestureMode>('pan');
   const [orbitPaused, setOrbitPaused] = useState(false);
+  const [isDraggingMap, setIsDraggingMap] = useState(false);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
@@ -350,6 +355,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
   const orbitActiveRef = useRef(true);
   orbitActiveRef.current = activeZone === 'all' && !orbitPaused;
+  const gestureModeRef = useRef<GestureMode>(gestureMode);
+  gestureModeRef.current = gestureMode;
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -372,6 +379,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     if (zoneId === 'all') {
       setOrbitPaused(false);
       orbitActiveRef.current = true;
+      setGestureMode('pan');
       if (map) {
         const cam = getOrbitCamera(smoothProgress.get(), Boolean(prefersReducedMotion));
         map.easeTo({
@@ -411,8 +419,16 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       pitch: initialCam.pitch,
       bearing: initialCam.bearing,
       minZoom: 8.6,
-      maxZoom: 13.8,
+      maxZoom: 14,
       maxPitch: 78,
+      maxBounds: [
+        [106.45, -7.15],
+        [108.25, -5.55],
+      ],
+      dragPan: true,
+      dragRotate: true,
+      touchZoomRotate: true,
+      touchPitch: true,
       scrollZoom: false, // keep page scroll smooth while driving scroll orbit
       attributionControl: { compact: true },
     });
@@ -424,7 +440,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       setOrbitPaused(true);
     };
 
-    map.on('dragstart', pauseOnUserGesture);
+    map.on('mousedown', pauseOnUserGesture);
+    map.on('touchstart', pauseOnUserGesture);
+    map.on('dragstart', () => {
+      pauseOnUserGesture();
+      setIsDraggingMap(true);
+    });
+    map.on('dragend', () => setIsDraggingMap(false));
     map.on('rotatestart', pauseOnUserGesture);
     map.on('pitchstart', pauseOnUserGesture);
 
@@ -570,6 +592,71 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     return unsubscribe;
   }, [prefersReducedMotion, smoothProgress]);
 
+  // Toggle between manual 1-finger/left-drag Pan vs 1-finger/left-drag 3D Orbit Rotate (desktop + mobile)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    if (gestureMode === 'pan') {
+      map.dragPan.enable();
+      return;
+    }
+
+    map.dragPan.disable();
+    const canvas = map.getCanvas();
+    const activePointers = new Map<number, { x: number; y: number }>();
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      orbitActiveRef.current = false;
+      setOrbitPaused(true);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      setIsDraggingMap(true);
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture isn't supported
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (gestureModeRef.current !== 'rotate') return;
+      if (activePointers.size !== 1 || !activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId)!;
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const nextBearing = map.getBearing() + dx * 0.45;
+      const nextPitch = Math.max(15, Math.min(78, map.getPitch() - dy * 0.35));
+      map.jumpTo({
+        bearing: nextBearing,
+        pitch: nextPitch,
+      });
+    };
+
+    const onPointerEnd = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        setIsDraggingMap(false);
+      }
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerEnd);
+    canvas.addEventListener('pointercancel', onPointerEnd);
+
+    return () => {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerEnd);
+      canvas.removeEventListener('pointercancel', onPointerEnd);
+      map.dragPan.enable();
+      setIsDraggingMap(false);
+    };
+  }, [gestureMode, mapLoaded]);
+
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
   return (
@@ -654,10 +741,10 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           {/* WebGL 3D Terrain Viewport */}
           <div className="relative min-h-[430px] overflow-hidden rounded-2xl border border-zinc-200 bg-[#05080d] shadow-sm dark:border-white/10 dark:shadow-none sm:min-h-[500px] lg:col-span-7">
             {/* Top Telemetry HUD */}
-            <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+            <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/90 px-2.5 py-1 text-zinc-700 shadow-sm backdrop-blur dark:border-white/15 dark:bg-zinc-950/80 dark:text-zinc-300">
                 <Waves className="h-3 w-3 text-cyan-600 dark:text-cyan-400" />
-                LAUT JAWA · CITARUM · SANGGABUANA
+                LAUT JAWA <span className="hidden sm:inline">· CITARUM</span> · SANGGABUANA
               </span>
               <div className="pointer-events-auto flex items-center gap-1.5">
                 {orbitPaused ? (
@@ -672,18 +759,50 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                 ) : (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-emerald-700 backdrop-blur dark:text-emerald-300">
                     <Compass className="h-3 w-3" />
-                    3D TERRAIN · SCROLL ORBIT
+                    <span className="hidden sm:inline">3D TERRAIN ·</span> SCROLL ORBIT
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Bottom Camera Navigation Hints & Zoom Controls */}
-            <div className="pointer-events-none absolute bottom-2.5 left-3 right-11 z-10 flex items-end justify-between gap-2">
-              <span className="hidden rounded-full border border-white/10 bg-zinc-950/75 px-2.5 py-1 font-mono text-[10px] text-zinc-300 backdrop-blur sm:inline-flex sm:items-center sm:gap-1.5">
-                <Mountain className="h-3 w-3 text-emerald-400" />
-                Drag bebas · Klik kanan / 2 jari untuk putar 3D
-              </span>
+            {/* Bottom Interactive Mode Controls (Desktop & Mobile) */}
+            <div className="pointer-events-none absolute bottom-2.5 left-3 right-10 z-10 flex items-end justify-between gap-2">
+              <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 font-mono text-[10px] shadow backdrop-blur">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrbitPaused(true);
+                    orbitActiveRef.current = false;
+                    setGestureMode('pan');
+                  }}
+                  aria-pressed={gestureMode === 'pan'}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
+                    gestureMode === 'pan'
+                      ? 'bg-emerald-400 text-zinc-950'
+                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Move className="h-3 w-3" />
+                  Geser
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrbitPaused(true);
+                    orbitActiveRef.current = false;
+                    setGestureMode('rotate');
+                  }}
+                  aria-pressed={gestureMode === 'rotate'}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
+                    gestureMode === 'rotate'
+                      ? 'bg-cyan-400 text-zinc-950'
+                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Rotate3d className="h-3 w-3" />
+                  Putar 3D
+                </button>
+              </div>
 
               <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 shadow backdrop-blur">
                 <button
@@ -716,7 +835,9 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
             {webglReady ? (
               <div
                 ref={mapContainerRef}
-                className="h-full min-h-[430px] w-full sm:min-h-[500px]"
+                className={`h-full min-h-[430px] w-full sm:min-h-[500px] ${
+                  isDraggingMap ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
                 aria-label="Peta 3D Terrain Interaktif Kabupaten Karawang"
               />
             ) : (
