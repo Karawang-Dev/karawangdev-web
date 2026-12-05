@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../../lib/auth';
 import { cancelEventRsvp, reserveEventSeat } from '../../../lib/db';
+import { notifyDiscordEventRsvp, scheduleDiscordTask } from '../../../lib/discord';
 
 interface RsvpPayload {
   event_id?: unknown;
@@ -48,12 +49,44 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       if (!result.ok) {
         return json({ error: result.error || 'Gagal membatalkan reservasi.' }, result.statusCode ?? 400);
       }
+      if (result.event) {
+        scheduleDiscordTask(
+          locals,
+          notifyDiscordEventRsvp(env, {
+            action: 'cancel',
+            username: user.username,
+            eventTitle: result.event.title,
+            eventSlug: result.event.slug,
+            confirmedCount: result.event.confirmed_count,
+            quota: result.event.quota,
+            waitlistCount: result.event.waitlist_count,
+          })
+        );
+      }
       return json({ ok: true, action: 'cancel', event: result.event });
     }
 
     const result = await reserveEventSeat(env.DB, eventId, user.id, note);
     if (!result.ok) {
       return json({ error: result.error || 'Gagal memproses reservasi.' }, result.statusCode ?? 400);
+    }
+
+    if (result.event) {
+      scheduleDiscordTask(
+        locals,
+        notifyDiscordEventRsvp(env, {
+          action: 'reserve',
+          assignedStatus: result.assignedStatus,
+          username: user.username,
+          ticketCode: result.event.my_rsvp?.ticket_code,
+          note,
+          eventTitle: result.event.title,
+          eventSlug: result.event.slug,
+          confirmedCount: result.event.confirmed_count,
+          quota: result.event.quota,
+          waitlistCount: result.event.waitlist_count,
+        })
+      );
     }
 
     return json({

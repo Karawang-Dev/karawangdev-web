@@ -161,7 +161,15 @@ export async function getMemberCount(db: D1Database): Promise<number> {
   }
 }
 
-export async function upsertMember(db: D1Database, input: GitHubUserInput): Promise<number> {
+export async function upsertMemberWithStatus(
+  db: D1Database,
+  input: GitHubUserInput
+): Promise<{ id: number; isNew: boolean }> {
+  const existing = await db
+    .prepare('SELECT id FROM members WHERE github_id = ? LIMIT 1')
+    .bind(input.githubId)
+    .first<{ id: number }>();
+
   await db
     .prepare(
       `INSERT INTO members (github_id, username, name, avatar_url, bio, updated_at)
@@ -176,12 +184,21 @@ export async function upsertMember(db: D1Database, input: GitHubUserInput): Prom
     .bind(input.githubId, input.username, input.name, input.avatarUrl, input.bio)
     .run();
 
+  if (existing) {
+    return { id: existing.id, isNew: false };
+  }
+
   const row = await db
     .prepare('SELECT id FROM members WHERE github_id = ?')
     .bind(input.githubId)
     .first<{ id: number }>();
 
-  return row?.id ?? 0;
+  return { id: row?.id ?? 0, isNew: true };
+}
+
+export async function upsertMember(db: D1Database, input: GitHubUserInput): Promise<number> {
+  const { id } = await upsertMemberWithStatus(db, input);
+  return id;
 }
 
 export async function getMemberByUsername(db: D1Database, username: string): Promise<MemberProfile | null> {
@@ -1057,8 +1074,16 @@ export async function deleteAdminPartner(db: D1Database, partnerId: number): Pro
   await db.prepare('DELETE FROM community_partners WHERE id = ?').bind(partnerId).run();
 }
 
-export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Promise<void> {
+export async function saveAdminEvent(
+  db: D1Database,
+  input: AdminEventInput
+): Promise<{ slug: string; isNew: boolean }> {
   if (input.id) {
+    const existingRow = await db
+      .prepare('SELECT slug FROM events WHERE id = ? LIMIT 1')
+      .bind(input.id)
+      .first<{ slug: string }>();
+
     await db
       .prepare(
         `UPDATE events
@@ -1087,7 +1112,7 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
         input.id
       )
       .run();
-    return;
+    return { slug: existingRow?.slug || '', isNew: false };
   }
 
   const baseSlug = slugifyText(input.title, 'event');
@@ -1126,6 +1151,8 @@ export async function saveAdminEvent(db: D1Database, input: AdminEventInput): Pr
       input.rsvpEnabled
     )
     .run();
+
+  return { slug, isNew: true };
 }
 
 export async function deleteAdminEvent(db: D1Database, eventId: number): Promise<void> {

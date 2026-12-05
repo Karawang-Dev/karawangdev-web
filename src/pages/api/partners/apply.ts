@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createPartnerApplication } from '../../../lib/db';
+import { notifyDiscordPartnerApplication, scheduleDiscordTask } from '../../../lib/discord';
 
 interface PartnerApplyPayload {
   organizationName?: unknown;
@@ -62,6 +63,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
       category,
       notes,
     });
+
+    scheduleDiscordTask(
+      locals,
+      notifyDiscordPartnerApplication(env, {
+        organizationName,
+        contactName,
+        contactHandle,
+        category,
+        notes,
+        websiteUrl: websiteRaw || null,
+      })
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Database error';
     return new Response(JSON.stringify({ error: `Gagal menyimpan pengajuan: ${msg}` }), {

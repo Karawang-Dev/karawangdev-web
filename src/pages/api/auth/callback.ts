@@ -5,7 +5,8 @@ import {
   setSessionCookie,
   signSession,
 } from '../../../lib/auth';
-import { upsertMember } from '../../../lib/db';
+import { upsertMemberWithStatus } from '../../../lib/db';
+import { notifyDiscordNewMember, scheduleDiscordTask } from '../../../lib/discord';
 
 interface GitHubTokenResponse {
   access_token?: string;
@@ -71,13 +72,26 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
 
   const ghUser = (await userRes.json()) as GitHubUserResponse;
 
-  const memberId = await upsertMember(env.DB, {
+  const { id: memberId, isNew } = await upsertMemberWithStatus(env.DB, {
     githubId: ghUser.id,
     username: ghUser.login,
     name: ghUser.name,
     avatarUrl: ghUser.avatar_url,
     bio: ghUser.bio,
   });
+
+  if (isNew) {
+    scheduleDiscordTask(
+      locals,
+      notifyDiscordNewMember(env, {
+        memberId,
+        username: ghUser.login,
+        name: ghUser.name,
+        avatarUrl: ghUser.avatar_url,
+        bio: ghUser.bio,
+      })
+    );
+  }
 
   const sessionToken = await signSession(
     {

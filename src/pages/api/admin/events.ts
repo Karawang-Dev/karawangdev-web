@@ -11,6 +11,7 @@ import {
   getAdminDashboardData,
   saveAdminEvent,
 } from '../../../lib/db';
+import { notifyDiscordEventPublished, scheduleDiscordTask } from '../../../lib/discord';
 
 interface EventPayload {
   action?: unknown;
@@ -114,7 +115,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     const rawPartner = body.partner_id !== null && body.partner_id !== '' ? Number(body.partner_id) : null;
     const partnerId = rawPartner && Number.isInteger(rawPartner) && rawPartner > 0 ? rawPartner : null;
 
-    await saveAdminEvent(guard.db, {
+    const saved = await saveAdminEvent(guard.db, {
       id: id && Number.isInteger(id) && id > 0 ? id : undefined,
       title,
       description,
@@ -136,6 +137,26 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     });
 
     const data = await getAdminDashboardData(guard.db);
+    if (saved.isNew && isDemo === 0 && status === 'upcoming' && locals.runtime?.env) {
+      const partnerName = partnerId
+        ? data.partners.find((p) => p.id === partnerId)?.name ?? null
+        : null;
+      scheduleDiscordTask(
+        locals,
+        notifyDiscordEventPublished(locals.runtime.env, {
+          title,
+          slug: saved.slug,
+          description,
+          eventDate,
+          location,
+          venueAddress: cleanOptionalText(body.venue_address, 240),
+          eventFormat,
+          quota: quotaRaw,
+          speakerName: cleanOptionalText(body.speaker_name, 120),
+          partnerName,
+        })
+      );
+    }
     return jsonResponse({ ok: true, data });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Database error';

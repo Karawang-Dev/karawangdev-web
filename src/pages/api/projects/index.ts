@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../../lib/auth';
 import { createMemberProject } from '../../../lib/db';
+import { notifyDiscordNewProject, scheduleDiscordTask } from '../../../lib/discord';
 
 export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => {
   const env = locals.runtime?.env;
@@ -36,6 +37,18 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
       authorUsername: user.username,
       authorAvatar: user.avatarUrl,
     });
+
+    scheduleDiscordTask(
+      locals,
+      notifyDiscordNewProject(env, {
+        name,
+        description,
+        repoUrl,
+        techStack: techStack || null,
+        authorUsername: user.username,
+        authorAvatar: user.avatarUrl,
+      })
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Database error';
     return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });

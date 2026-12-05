@@ -359,6 +359,34 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     if (ok) resetEventForm();
   }
 
+  async function handleSendWeeklyDigest() {
+    setBusyKey('weekly-digest');
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/cron/weekly-digest', { method: 'POST' });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        summary?: { members: number; leaders: number; projects: number; upcomingEvents: number };
+      };
+      if (!res.ok || !json.ok) {
+        setFeedback({ type: 'err', text: json.error || 'Gagal mengirim digest Discord.' });
+        return;
+      }
+      const s = json.summary;
+      setFeedback({
+        type: 'ok',
+        text: s
+          ? `Weekly Digest terkirim ke Discord (#weekly-digest): ${s.leaders} leaderboard, ${s.projects} top project, ${s.upcomingEvents} event aktif.`
+          : 'Weekly Digest berhasil dikirim ke Discord!',
+      });
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi endpoint digest.' });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   const tabs: { key: TabKey; label: string; count: number; badge?: number; icon: React.ReactNode }[] = [
     { key: 'applications', label: 'Pengajuan Partner', count: data.applications.length, badge: pendingCount, icon: <Inbox className="h-3.5 w-3.5" /> },
     { key: 'partners', label: 'Partners', count: data.partners.length, icon: <Handshake className="h-3.5 w-3.5" /> },
@@ -416,6 +444,26 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
           </button>
         </div>
       )}
+
+      {/* Discord Digest Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3 dark:bg-indigo-500/10">
+        <div className="text-xs">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+            Integrasi Webhook Discord Aktif
+          </p>
+          <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">
+            Notif Showcase, Event baru, &amp; Admin Ops berjalan otomatis. Weekly Digest dijadwalkan setiap Senin 09:00 WIB atau bisa dikirim manual.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busyKey !== null}
+          onClick={handleSendWeeklyDigest}
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#4752C4] disabled:opacity-50"
+        >
+          {busyKey === 'weekly-digest' ? 'Mengirim...' : 'Kirim Weekly Digest Sekarang'}
+        </button>
+      </div>
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-4 dark:border-white/10">
