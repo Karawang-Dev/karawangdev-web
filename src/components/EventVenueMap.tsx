@@ -47,7 +47,28 @@ export default function EventVenueMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<import('leaflet').Map | null>(null);
   const markerRef = useRef<import('leaflet').Marker | null>(null);
-  const tileLayerRef = useRef<import('leaflet').TileLayer | null>(null);
+  const tileLayerRef = useRef<import('leaflet').Layer | null>(null);
+
+  const createVenueBasemapLayer = (L: typeof import('leaflet'), dark: boolean): import('leaflet').Layer => {
+    if (dark) {
+      return L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+          attribution: '&copy; Esri',
+        }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+        }),
+      ]);
+    }
+    return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 17,
+      maxZoom: 19,
+      attribution: '&copy; Esri &amp; Contributors',
+    });
+  };
 
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
@@ -85,14 +106,7 @@ export default function EventVenueMap({
           attributionControl: true,
         });
 
-        const tileUrl = isDark
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-        const layer = L.tileLayer(tileUrl, {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-        }).addTo(map);
+        const layer = createVenueBasemapLayer(L, isDark).addTo(map);
 
         mapRef.current = map;
         tileLayerRef.current = layer;
@@ -155,13 +169,7 @@ export default function EventVenueMap({
       const L = (await import('leaflet')).default;
       if (cancelled || !mapRef.current) return;
       tileLayerRef.current.remove();
-      const nextUrl = isDark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-      tileLayerRef.current = L.tileLayer(nextUrl, {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-      }).addTo(mapRef.current);
+      tileLayerRef.current = createVenueBasemapLayer(L, isDark).addTo(mapRef.current);
     }
     void swapTileTheme();
     return () => {

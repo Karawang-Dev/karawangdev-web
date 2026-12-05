@@ -155,111 +155,161 @@ function isWebGLSupported(): boolean {
   }
 }
 
-function createTerrainStyle(isDark: boolean): maplibregl.MapOptions['style'] {
+function getOpenFreeMapStyleUrl(isDark: boolean): string {
+  return isDark
+    ? 'https://tiles.openfreemap.org/styles/dark'
+    : 'https://tiles.openfreemap.org/styles/positron';
+}
+
+function createEsriFallbackStyle(isDark: boolean): Exclude<maplibregl.MapOptions['style'], undefined> {
   return {
     version: 8,
     sources: {
-      'basemap-dark': {
+      'esri-base': {
         type: 'raster',
         tiles: [
-          'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-          'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-          'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+          isDark
+            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+            : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         ],
         tileSize: 256,
-        attribution: '© OpenStreetMap · © CARTO · AWS Terrain Tiles',
+        maxzoom: isDark ? 16 : 17,
+        attribution: '© Esri · © OpenStreetMap · AWS Terrain Tiles',
       },
-      'basemap-light': {
-        type: 'raster',
-        tiles: [
-          'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-          'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-          'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-        ],
-        tileSize: 256,
-        attribution: '© OpenStreetMap · © CARTO · AWS Terrain Tiles',
-      },
-      'terrain-dem': {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 14,
-        encoding: 'terrarium',
-      },
-      'hillshade-dem': {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 14,
-        encoding: 'terrarium',
-      },
-      'karawang-regions': {
-        type: 'geojson',
-        data: '/karawang-region.geojson',
-      },
+      ...(isDark
+        ? {
+            'esri-labels': {
+              type: 'raster' as const,
+              tiles: [
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+              ],
+              tileSize: 256,
+              maxzoom: 16,
+            },
+          }
+        : {}),
     },
     layers: [
       {
-        id: 'basemap-dark-layer',
+        id: 'esri-base-layer',
         type: 'raster',
-        source: 'basemap-dark',
-        layout: {
-          visibility: isDark ? 'visible' : 'none',
-        },
+        source: 'esri-base',
         paint: {
-          'raster-opacity': 0.9,
-          'raster-contrast': 0.14,
-          'raster-saturation': -0.25,
-          'raster-brightness-max': 0.92,
+          'raster-opacity': 0.94,
+          'raster-contrast': isDark ? 0.16 : 0.04,
         },
       },
-      {
-        id: 'basemap-light-layer',
-        type: 'raster',
-        source: 'basemap-light',
-        layout: {
-          visibility: isDark ? 'none' : 'visible',
-        },
-        paint: {
-          'raster-opacity': 0.92,
-          'raster-contrast': 0.06,
-          'raster-saturation': -0.1,
-        },
-      },
+      ...(isDark
+        ? [
+            {
+              id: 'esri-labels-layer',
+              type: 'raster' as const,
+              source: 'esri-labels',
+              paint: { 'raster-opacity': 0.85 },
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
+function applyTerrainAndRegionLayers(map: maplibregl.Map, dark: boolean): void {
+  // Subtle coastal/reservoir ocean tint for OpenFreeMap vector styles
+  if (map.getLayer('background')) {
+    map.setPaintProperty('background', 'background-color', dark ? '#06090e' : '#f4f7f5');
+  }
+  if (map.getLayer('water')) {
+    map.setPaintProperty('water', 'fill-color', dark ? '#071d29' : '#bae6fd');
+  }
+
+  if (!map.getSource('terrain-dem')) {
+    map.addSource('terrain-dem', {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      maxzoom: 14,
+      encoding: 'terrarium',
+    });
+  }
+
+  if (!map.getSource('hillshade-dem')) {
+    map.addSource('hillshade-dem', {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      maxzoom: 14,
+      encoding: 'terrarium',
+    });
+  }
+
+  if (!map.getSource('karawang-regions')) {
+    map.addSource('karawang-regions', {
+      type: 'geojson',
+      data: '/karawang-region.geojson',
+    });
+  }
+
+  // Insert hillshade & region highlights beneath roads/buildings/labels when present
+  const beforeLayerId = map.getLayer('building')
+    ? 'building'
+    : map.getLayer('esri-labels-layer')
+      ? 'esri-labels-layer'
+      : undefined;
+
+  if (!map.getLayer('terrain-hillshade')) {
+    map.addLayer(
       {
         id: 'terrain-hillshade',
         type: 'hillshade',
         source: 'hillshade-dem',
         paint: {
           'hillshade-method': 'multidirectional',
-          'hillshade-exaggeration': isDark ? 0.72 : 0.48,
-          'hillshade-shadow-color': isDark ? '#020608' : '#334155',
-          'hillshade-highlight-color': isDark ? '#34d399' : '#ecfdf5',
-          'hillshade-accent-color': isDark ? '#065f46' : '#059669',
+          'hillshade-exaggeration': dark ? 0.72 : 0.45,
+          'hillshade-shadow-color': dark ? '#020608' : '#334155',
+          'hillshade-highlight-color': dark ? '#34d399' : '#ecfdf5',
+          'hillshade-accent-color': dark ? '#065f46' : '#059669',
         },
       },
+      beforeLayerId
+    );
+  }
+
+  if (!map.getLayer('neighbor-fill')) {
+    map.addLayer(
       {
         id: 'neighbor-fill',
         type: 'fill',
         source: 'karawang-regions',
         filter: ['==', ['get', 'role'], 'neighbor'],
         paint: {
-          'fill-color': isDark ? '#0f172a' : '#cbd5e1',
-          'fill-opacity': isDark ? 0.22 : 0.14,
+          'fill-color': dark ? '#0f172a' : '#cbd5e1',
+          'fill-opacity': dark ? 0.2 : 0.12,
         },
       },
+      beforeLayerId
+    );
+  }
+
+  if (!map.getLayer('neighbor-border')) {
+    map.addLayer(
       {
         id: 'neighbor-border',
         type: 'line',
         source: 'karawang-regions',
         filter: ['==', ['get', 'role'], 'neighbor'],
         paint: {
-          'line-color': isDark ? '#64748b' : '#475569',
+          'line-color': dark ? '#64748b' : '#475569',
           'line-width': 1.2,
           'line-dasharray': [4, 3],
-          'line-opacity': isDark ? 0.55 : 0.45,
+          'line-opacity': dark ? 0.55 : 0.45,
         },
       },
+      beforeLayerId
+    );
+  }
+
+  if (!map.getLayer('karawang-fill')) {
+    map.addLayer(
       {
         id: 'karawang-fill',
         type: 'fill',
@@ -267,9 +317,15 @@ function createTerrainStyle(isDark: boolean): maplibregl.MapOptions['style'] {
         filter: ['==', ['get', 'role'], 'primary'],
         paint: {
           'fill-color': '#10b981',
-          'fill-opacity': isDark ? 0.12 : 0.11,
+          'fill-opacity': dark ? 0.13 : 0.11,
         },
       },
+      beforeLayerId
+    );
+  }
+
+  if (!map.getLayer('karawang-glow')) {
+    map.addLayer(
       {
         id: 'karawang-glow',
         type: 'line',
@@ -279,22 +335,35 @@ function createTerrainStyle(isDark: boolean): maplibregl.MapOptions['style'] {
           'line-color': '#10b981',
           'line-width': 9,
           'line-blur': 6,
-          'line-opacity': isDark ? 0.45 : 0.28,
+          'line-opacity': dark ? 0.45 : 0.28,
         },
       },
+      beforeLayerId
+    );
+  }
+
+  if (!map.getLayer('karawang-border')) {
+    map.addLayer(
       {
         id: 'karawang-border',
         type: 'line',
         source: 'karawang-regions',
         filter: ['==', ['get', 'role'], 'primary'],
         paint: {
-          'line-color': isDark ? '#34d399' : '#059669',
+          'line-color': dark ? '#34d399' : '#059669',
           'line-width': 2.5,
           'line-opacity': 0.95,
         },
       },
-    ],
-  };
+      beforeLayerId
+    );
+  }
+
+  map.setTerrain({
+    source: 'terrain-dem',
+    exaggeration: 2.8,
+  });
+  map.setSky(getSkyOptions(dark));
 }
 
 function getSkyOptions(isDark: boolean): Parameters<maplibregl.MapLibreMap['setSky']>[0] {
@@ -357,6 +426,11 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   orbitActiveRef.current = activeZone === 'all' && !orbitPaused;
   const gestureModeRef = useRef<GestureMode>(gestureMode);
   gestureModeRef.current = gestureMode;
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
+  const fallbackUsedRef = useRef(false);
+  const styleReadyOnceRef = useRef(false);
+  const prevIsDarkRef = useRef(isDark);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -413,7 +487,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     const initialCam = getOrbitCamera(smoothProgress.get(), Boolean(prefersReducedMotion));
     const map = new maplibregl.Map({
       container,
-      style: createTerrainStyle(isDark),
+      style: getOpenFreeMapStyleUrl(isDarkRef.current),
       center: initialCam.center,
       zoom: initialCam.zoom,
       pitch: initialCam.pitch,
@@ -450,14 +524,20 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     map.on('rotatestart', pauseOnUserGesture);
     map.on('pitchstart', pauseOnUserGesture);
 
-    map.on('load', () => {
-      map.setTerrain({
-        source: 'terrain-dem',
-        exaggeration: 2.8,
-      });
-      map.setSky(getSkyOptions(isDark));
+    map.on('style.load', () => {
+      styleReadyOnceRef.current = true;
+      applyTerrainAndRegionLayers(map, isDarkRef.current);
       setMapLoaded(true);
+    });
 
+    map.on('error', () => {
+      if (!fallbackUsedRef.current && !styleReadyOnceRef.current) {
+        fallbackUsedRef.current = true;
+        map.setStyle(createEsriFallbackStyle(isDarkRef.current));
+      }
+    });
+
+    map.on('load', () => {
       // Ambient terrain labels anchored to coordinates on the 3D terrain mesh
       const seaMarker = new maplibregl.Marker({
         element: buildTextPillEl('LAUT JAWA', 'sea'),
@@ -559,22 +639,15 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     }
   }, [activeZone, isDark, mapLoaded]);
 
-  // Flicker-free live theme switch on WebGL layers & sky fog
+  // Switch base vector style cleanly on theme toggle (style.load re-applies terrain + GeoJSON layers)
   useEffect(() => {
+    if (prevIsDarkRef.current === isDark) return;
+    prevIsDarkRef.current = isDark;
     const map = mapRef.current;
-    if (!map || !mapLoaded || !map.isStyleLoaded()) return;
+    if (!map) return;
 
-    map.setLayoutProperty('basemap-dark-layer', 'visibility', isDark ? 'visible' : 'none');
-    map.setLayoutProperty('basemap-light-layer', 'visibility', isDark ? 'none' : 'visible');
-    map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', isDark ? 0.72 : 0.48);
-    map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', isDark ? '#020608' : '#334155');
-    map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', isDark ? '#34d399' : '#ecfdf5');
-    map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', isDark ? '#065f46' : '#059669');
-    map.setPaintProperty('neighbor-fill', 'fill-color', isDark ? '#0f172a' : '#cbd5e1');
-    map.setPaintProperty('neighbor-border', 'line-color', isDark ? '#64748b' : '#475569');
-    map.setPaintProperty('karawang-border', 'line-color', isDark ? '#34d399' : '#059669');
-    map.setSky(getSkyOptions(isDark));
-  }, [isDark, mapLoaded]);
+    map.setStyle(fallbackUsedRef.current ? createEsriFallbackStyle(isDark) : getOpenFreeMapStyleUrl(isDark));
+  }, [isDark]);
 
   // Smooth scroll-driven 3D camera orbit when scroll orbit is active
   useEffect(() => {
