@@ -23,3 +23,28 @@ export function resolveCanonicalOrigin(url: URL): string {
   }
   return url.origin;
 }
+
+/**
+ * Formats an event <title> within Google SERP ~60-char display bounds without losing key identity.
+ */
+export function formatEventSeoTitle(eventTitle: string): string {
+  const withSuffix = `${eventTitle} — KarawangDev`;
+  if (withSuffix.length <= 60) return withSuffix;
+  if (eventTitle.length <= 60) return eventTitle;
+  return `${eventTitle.slice(0, 57).trimEnd()}...`;
+}
+
+/**
+ * Formats an event meta description into the optimal 130–160 char window by appending date & venue context.
+ */
+export function formatEventSeoDescription(event: {
+  description: string;
+  event_date: string;
+  location: string;
+}): string {
+  const base = event.description.replace(/\s+/g, ' ').trim();
+  const suffix = `Jadwal ${event.event_date} di ${event.location}. Cek detail venue & RSVP resmi KarawangDev.`;
+  const combined = base.length >= 130 ? base : `${base} · ${suffix}`;
+  if (combined.length <= 160) return combined;
+  return `${combined.slice(0, 157).trimEnd()}...`;
+}

@@ -99,6 +99,14 @@ const profileSchema = member
   description={pageDescription}
   type="profile"
   noindex={!member}
+  breadcrumbs={
+    member
+      ? [
+          { name: 'Leaderboard', item: '/leaderboard' },
+          { name: member.name || `@${member.username}` },
+        ]
+      : undefined
+  }
   structuredData={profileSchema}
 >
   <Navbar user={viewer} activePath="/profile" />

@@ -4,7 +4,11 @@ import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import EventsFeed from '../../components/EventsFeed';
 import { getSessionUser } from '../../lib/auth';
-import { SITE_ORIGIN } from '../../lib/site';
+import {
+  formatEventSeoDescription,
+  formatEventSeoTitle,
+  SITE_ORIGIN,
+} from '../../lib/site';
 import { getEventBySlug } from '../../lib/db';
 
 const { slug } = Astro.params;
@@ -68,13 +72,14 @@ const eventSchema =
 ---
 
 <BaseLayout
-  title={event ? `${event.title} — Event KarawangDev` : 'Event Tidak Ditemukan — KarawangDev'}
+  title={event ? formatEventSeoTitle(event.title) : 'Event Tidak Ditemukan — KarawangDev'}
   description={
     event
-      ? `${event.description.slice(0, 150)}`
-      : 'Detail event KarawangDev tidak ditemukan.'
+      ? formatEventSeoDescription(event)
+      : 'Detail agenda meetup dan workshop komunitas developer KarawangDev tidak ditemukan.'
   }
   noindex={!event || isDemo}
+  breadcrumbs={event ? [{ name: 'Events', item: '/events' }, { name: event.title }] : undefined}
   structuredData={eventSchema}
 >
   <Navbar user={user} activePath="/events" />

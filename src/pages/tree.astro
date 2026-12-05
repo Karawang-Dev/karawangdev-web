@@ -35,8 +35,8 @@ const treeShareUrl = `${canonicalBase}/tree`;
 ---
 
 <BaseLayout
-  title="KarawangDev Links (/tree) — Bio Link Resmi Komunitas Developer Karawang"
-  description="Satu halaman tautan resmi KarawangDev untuk bio Instagram & LinkedIn: klaim Developer Pass, gabung Discord member, cek Meetup & Lab, Showcase repo, dan Leaderboard."
+  title="KarawangDev Links (/tree) — Bio Resmi Komunitas"
+  description="Tautan resmi komunitas developer Karawang: klaim Developer Pass, gabung Discord member, cek Meetup & Lab, Showcase repo, dan Leaderboard."
 >
   <Navbar user={user} activePath="/tree" />
 
@@ -135,6 +135,7 @@ const treeShareUrl = `${canonicalBase}/tree`;
 
         <!-- 3. Bento Glassmorphic Action Stack -->
         <nav aria-label="Tautan resmi KarawangDev" class="mt-5 space-y-3.5">
+          <h2 class="sr-only">Tautan Utama Komunitas KarawangDev</h2>
           <!-- 01 // Member Pass / Login -->
           {user ? (
             <a

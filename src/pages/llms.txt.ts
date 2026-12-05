@@ -47,8 +47,11 @@ export const GET: APIRoute = async ({ locals }) => {
 - [Milestones](${SITE_ORIGIN}/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
 - [Link-in-Bio Hub (/tree)](${SITE_ORIGIN}/tree): Halaman ringkas tautan resmi komunitas untuk Instagram, LinkedIn, Developer Pass, dan Discord.
 
-## Dokumen AI Lengkap
+## Dokumen AI & Machine-Readable API
 - [llms-full.txt](${SITE_ORIGIN}/llms-full.txt): Daftar detail proyek open-source, partner komunitas, profil member publik, dan jadwal event.
+- [Community Ecosystem JSON API](${SITE_ORIGIN}/api/v1/community.json): Endpoint JSON publik read-only untuk mengambil data stats, showcase, leaderboard, partner, dan event.
+- [OpenAPI 3.1 Spec](${SITE_ORIGIN}/openapi.json): Spesifikasi skema API publik KarawangDev.
+- [Agent Card](${SITE_ORIGIN}/.well-known/agent-card.json): Manifest discovery kapabilitas portal untuk AI agent.
 `;
 
   return new Response(body, {

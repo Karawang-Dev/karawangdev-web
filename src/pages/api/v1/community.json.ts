@@ -1,0 +1,140 @@
+import type { APIRoute } from 'astro';
+import {
+  getActivePartners,
+  getActiveProjects,
+  getBuilderLeaderboard,
+  getEvents,
+  getMemberCount,
+  getRankedMemberProjects,
+} from '../../../lib/db';
+import { formatMemberCode } from '../../../lib/member';
+import { SITE_ORIGIN } from '../../../lib/site';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export const OPTIONS: APIRoute = async () => {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+};
+
+export const GET: APIRoute = async ({ locals }) => {
+  const db = locals.runtime?.env?.DB;
+
+  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events] = db
+    ? await Promise.all([
+        getMemberCount(db),
+        getActiveProjects(db, 'official'),
+        getRankedMemberProjects(db, ''),
+        getBuilderLeaderboard(db),
+        getActivePartners(db),
+        getEvents(db),
+      ])
+    : [0, [], [], [], [], []];
+
+  const realUpcomingEvents = events.filter(
+    (ev) => ev.status === 'upcoming' && Number(ev.is_demo) === 0
+  );
+
+  const payload = {
+    schemaVersion: '1.0',
+    generatedAt: new Date().toISOString(),
+    organization: {
+      name: 'KarawangDev',
+      tagline: 'Komunitas Developer & Open-Source Karawang',
+      url: SITE_ORIGIN,
+      region: 'Karawang, Jawa Barat, Indonesia',
+      socials: {
+        github: 'https://github.com/karawang-dev',
+        repository: 'https://github.com/Karawang-Dev/karawangdev-web',
+        instagram: 'https://instagram.com/karawangdev',
+        linkedin: 'https://www.linkedin.com/company/karawangdev',
+      },
+    },
+    discovery: {
+      llmsTxt: `${SITE_ORIGIN}/llms.txt`,
+      llmsFullTxt: `${SITE_ORIGIN}/llms-full.txt`,
+      openApi: `${SITE_ORIGIN}/openapi.json`,
+      agentCard: `${SITE_ORIGIN}/.well-known/agent-card.json`,
+      apiCatalog: `${SITE_ORIGIN}/.well-known/api-catalog`,
+      sitemap: `${SITE_ORIGIN}/sitemap.xml`,
+    },
+    stats: {
+      members: memberCount,
+      officialProjects: officialProjects.length,
+      memberProjects: rankedProjects.length,
+      partners: partners.length,
+      realUpcomingEvents: realUpcomingEvents.length,
+    },
+    officialProjects: officialProjects.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      repoUrl: p.repo_url,
+      techStack: p.tech_stack,
+      badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
+    })),
+    showcaseProjects: rankedProjects.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      rank: p.rank,
+      name: p.name,
+      description: p.description,
+      repoUrl: p.repo_url,
+      techStack: p.tech_stack,
+      authorUsername: p.author_username,
+      upvotes: p.upvotes,
+      badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
+    })),
+    leaderboard: leaderboard.slice(0, 30).map((m) => ({
+      rank: m.builder_rank,
+      memberCode: formatMemberCode(m.id),
+      username: m.username,
+      name: m.name,
+      role: m.role,
+      zone: m.zone,
+      score: m.score,
+      projectCount: m.project_count,
+      upvotesReceived: m.upvotes_received,
+      profileUrl: `${SITE_ORIGIN}/u/${encodeURIComponent(m.username)}`,
+    })),
+    partners: partners.map((p) => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      description: p.description,
+      websiteUrl: p.website_url,
+    })),
+    events: events.map((ev) => ({
+      id: ev.id,
+      slug: ev.slug,
+      title: ev.title,
+      description: ev.description,
+      status: ev.status,
+      isDemo: Number(ev.is_demo) === 1,
+      eventDate: ev.event_date,
+      format: ev.event_format,
+      location: ev.location,
+      venueAddress: ev.venue_address,
+      speakerName: ev.speaker_name,
+      quota: ev.quota,
+      confirmedCount: ev.confirmed_count,
+      waitlistCount: ev.waitlist_count,
+      rsvpEnabled: Number(ev.rsvp_enabled) === 1,
+      partnerName: ev.partner_name,
+      url: `${SITE_ORIGIN}/events/${encodeURIComponent(ev.slug)}`,
+    })),
+  };
+
+  return new Response(JSON.stringify(payload, null, 2), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      ...CORS_HEADERS,
+    },
+  });
+};

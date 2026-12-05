@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Award, Crown, MapPin, Search, Trophy, Zap } from 'lucide-react';
 import type { BuilderLeaderboardEntry } from '../lib/db';
 import {
@@ -36,6 +36,11 @@ const PODIUM_STYLES = [
 export default function LeaderboardBoard({ entries, currentUsername }: LeaderboardBoardProps) {
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setSearch(q);
+  }, []);
 
   const topThree = entries.slice(0, 3);
 

@@ -70,6 +70,9 @@ export const GET: APIRoute = async ({ locals }) => {
 
 > Direktori lengkap komunitas developer lokal Karawang, Indonesia.
 > Canonical URL: ${SITE_ORIGIN}
+> Structured JSON API: ${SITE_ORIGIN}/api/v1/community.json
+> OpenAPI Spec: ${SITE_ORIGIN}/openapi.json
+> Agent Card: ${SITE_ORIGIN}/.well-known/agent-card.json
 
 ## Proyek Resmi Open Source KarawangDev
 ${officialLines}
