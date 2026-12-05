@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { SITE_DOMAIN, SITE_ORIGIN } from '../lib/site';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -59,7 +60,7 @@ function buildGoogleCalendarUrl(event: EventItem): string | null {
     dates: `${toIcsUtcStamp(start)}/${toIcsUtcStamp(end)}`,
     details: event.registration_url
       ? `${event.description}\n\nDaftar / Info: ${event.registration_url}`
-      : `${event.description}\n\nDetail: https://karawangdev.my.id/events/${event.slug}`,
+      : `${event.description}\n\nDetail: ${SITE_ORIGIN}/events/${event.slug}`,
     location: fullLocation,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -78,14 +79,14 @@ function downloadEventIcs(event: EventItem): void {
     'VERSION:2.0',
     'PRODID:-//KarawangDev//Events//ID',
     'BEGIN:VEVENT',
-    `UID:kd-event-${event.id}@karawangdev.my.id`,
+    `UID:kd-event-${event.id}@${SITE_DOMAIN}`,
     `DTSTAMP:${toIcsUtcStamp(new Date())}`,
     `DTSTART:${toIcsUtcStamp(start)}`,
     `DTEND:${toIcsUtcStamp(end)}`,
     `SUMMARY:${escapeIcs(event.title)}`,
     `DESCRIPTION:${escapeIcs(event.description)}`,
     `LOCATION:${escapeIcs(fullLocation)}`,
-    `URL:https://karawangdev.my.id/events/${event.slug}`,
+    `URL:${SITE_ORIGIN}/events/${event.slug}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];

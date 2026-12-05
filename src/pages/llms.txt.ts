@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { SITE_ORIGIN } from '../lib/site';
 import {
   getActivePartners,
   getActiveProjects,
@@ -25,7 +26,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
 > Portal resmi komunitas developer, engineer, dan pegiat open-source di Karawang, Indonesia.
 
-- Website: https://karawangdev.my.id
+- Website: ${SITE_ORIGIN}
 - GitHub Organization: https://github.com/karawang-dev
 - Source Repository: https://github.com/Karawang-Dev/karawangdev-web (MIT License)
 - Instagram: https://instagram.com/karawangdev
@@ -39,14 +40,15 @@ export const GET: APIRoute = async ({ locals }) => {
 - Active Official Upcoming Events: ${realUpcomingEvents.length}
 
 ## Halaman Utama
-- [Home](https://karawangdev.my.id/): Ringkasan komunitas, peta ekosistem developer Karawang, milestones, dan daftar partner.
-- [Showcase Karya & Lab](https://karawangdev.my.id/showcase): Direktori repo open-source resmi KarawangDev dan proyek karya anggota beserta peringkat upvote realtime.
-- [Leaderboard Developer](https://karawangdev.my.id/leaderboard): Peringkat builder berdasarkan kontribusi showcase dan aktivitas komunitas.
-- [Events & Partner Agenda](https://karawangdev.my.id/events): Jadwal meetup teknologi, agenda Community Partner, dan form pengajuan kolaborasi partner.
-- [Milestones](https://karawangdev.my.id/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
+- [Home](${SITE_ORIGIN}/): Ringkasan komunitas, peta ekosistem developer Karawang, milestones, dan daftar partner.
+- [Showcase Karya & Lab](${SITE_ORIGIN}/showcase): Direktori repo open-source resmi KarawangDev dan proyek karya anggota beserta peringkat upvote realtime.
+- [Leaderboard Developer](${SITE_ORIGIN}/leaderboard): Peringkat builder berdasarkan kontribusi showcase dan aktivitas komunitas.
+- [Events & Partner Agenda](${SITE_ORIGIN}/events): Jadwal meetup teknologi, agenda Community Partner, dan form pengajuan kolaborasi partner.
+- [Milestones](${SITE_ORIGIN}/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
+- [Link-in-Bio Hub (/tree)](${SITE_ORIGIN}/tree): Halaman ringkas tautan resmi komunitas untuk Instagram, LinkedIn, Developer Pass, dan Discord.
 
 ## Dokumen AI Lengkap
-- [llms-full.txt](https://karawangdev.my.id/llms-full.txt): Daftar detail proyek open-source, partner komunitas, profil member publik, dan jadwal event.
+- [llms-full.txt](${SITE_ORIGIN}/llms-full.txt): Daftar detail proyek open-source, partner komunitas, profil member publik, dan jadwal event.
 `;
 
   return new Response(body, {

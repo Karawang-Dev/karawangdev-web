@@ -1,6 +1,5 @@
 import type { APIRoute } from 'astro';
-
-const SITE_ORIGIN = 'https://karawangdev.my.id';
+import { SITE_ORIGIN } from '../lib/site';
 
 function escapeXml(value: string): string {
   return value

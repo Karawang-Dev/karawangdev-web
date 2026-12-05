@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import LeaderboardBoard from '../components/LeaderboardBoard';
 import { getSessionUser } from '../lib/auth';
+import { SITE_ORIGIN } from '../lib/site';
 import { getBuilderLeaderboard } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
@@ -16,7 +17,7 @@ const leaderboardSchema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: 'Leaderboard Developer Aktif KarawangDev',
-  url: 'https://karawangdev.my.id/leaderboard',
+  url: `${SITE_ORIGIN}/leaderboard`,
   mainEntity: {
     '@type': 'ItemList',
     numberOfItems: entries.length,
@@ -24,7 +25,7 @@ const leaderboardSchema = {
       '@type': 'ListItem',
       position: e.builder_rank,
       name: `${e.name || e.username} (@${e.username})`,
-      url: `https://karawangdev.my.id/u/${encodeURIComponent(e.username)}`,
+      url: `${SITE_ORIGIN}/u/${encodeURIComponent(e.username)}`,
     })),
   },
 };

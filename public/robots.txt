@@ -8,6 +8,7 @@ Allow: /sitemap.xml
 Disallow: /admin
 Disallow: /api/admin/
 Disallow: /api/auth/
+Disallow: /go/
 Disallow: /profile
 
 # Open access for AI Search & Answer Engines
@@ -50,5 +51,5 @@ Allow: /
 User-agent: meta-externalagent
 Allow: /
 
-Host: https://karawangdev.my.id
-Sitemap: https://karawangdev.my.id/sitemap.xml
+Host: https://karawangdev.com
+Sitemap: https://karawangdev.com/sitemap.xml

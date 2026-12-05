@@ -1,3 +1,4 @@
+import { SITE_ORIGIN as SITE_URL } from './site';
 import {
   getBuilderLeaderboard,
   getEvents,
@@ -5,7 +6,6 @@ import {
   getRankedMemberProjects,
 } from './db';
 
-const SITE_URL = 'https://karawangdev.my.id';
 const COLOR_EMERALD = 0x10b981;
 const COLOR_INDIGO = 0x5865f2;
 const COLOR_AMBER = 0xf59e0b;
@@ -47,7 +47,7 @@ export async function postDiscordWebhook(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'KarawangDev Bot',
-        avatar_url: `${SITE_URL}/logo.webp`,
+        avatar_url: `${SITE_URL}/logo-square.png`,
         ...body,
       }),
     });

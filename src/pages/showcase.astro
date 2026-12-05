@@ -6,6 +6,7 @@ import RepoPicker from '../components/RepoPicker';
 import MemberShowcaseBoard from '../components/MemberShowcaseBoard';
 import { FlickeringGrid } from '../components/magicui/flickering-grid';
 import { getSessionUser, resolveVoterKey } from '../lib/auth';
+import { SITE_ORIGIN } from '../lib/site';
 import { getActiveProjects, getRankedMemberProjects } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
@@ -20,7 +21,7 @@ const showcaseSchema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: 'Showcase Karya & Lab Open-Source KarawangDev',
-  url: 'https://karawangdev.my.id/showcase',
+  url: `${SITE_ORIGIN}/showcase`,
   mainEntity: {
     '@type': 'ItemList',
     numberOfItems: officialProjects.length + memberProjects.length,

@@ -6,6 +6,7 @@ import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
 import PartnerApplyModal from '../components/PartnerApplyModal';
 import { BorderBeam } from '../components/magicui/border-beam';
 import { getSessionUser } from '../lib/auth';
+import { resolveCanonicalOrigin } from '../lib/site';
 import {
   getEvents,
   getMemberCount,
@@ -29,9 +30,7 @@ const upcomingEvents = events.filter(
 );
 const nextEvent = upcomingEvents[0] ?? null;
 const projectCount = memberProjects.length;
-const canonicalBase = Astro.url.hostname.endsWith('karawangdev.my.id')
-  ? 'https://karawangdev.my.id'
-  : Astro.url.origin;
+const canonicalBase = resolveCanonicalOrigin(Astro.url);
 const treeShareUrl = `${canonicalBase}/tree`;
 ---
 

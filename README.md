@@ -1,8 +1,8 @@
-# KarawangDev Web (`karawangdev.my.id`)
+# KarawangDev Web (`karawangdev.com`)
 
 Portal resmi komunitas developer dan open-source di Karawang — tempat kolaborasi, showcase proyek open-source lokal, leaderboard developer, dan agenda meetup teknologi.
 
-🌐 **Live:** [https://karawangdev.my.id](https://karawangdev.my.id)
+🌐 **Live:** [https://karawangdev.com](https://karawangdev.com)
 🏛️ **GitHub Organization:** [github.com/karawang-dev](https://github.com/karawang-dev)
 
 ---

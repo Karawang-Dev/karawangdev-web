@@ -276,7 +276,7 @@ export function renderProjectRankBadgeSvg(
   <!-- Repo Info & Live Rank Box -->
   <text x="18" y="68" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="17" font-weight="800">${escapeXml(repoName)}</text>
   <text x="18" y="88" fill="${p.accent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="11.5" font-weight="600">${escapeXml(authorHandle)}</text>
-  <text x="18" y="114" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">REALTIME COMMUNITY RANK // karawangdev.my.id/showcase</text>
+  <text x="18" y="114" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">REALTIME COMMUNITY RANK // karawangdev.com/showcase</text>
 
   <rect x="${w - 134}" y="49" width="116" height="50" rx="8" fill="${p.bgInner}" stroke="${isTop1 ? rankAccent : p.border}" stroke-width="1"/>
   <text x="${w - 76}" y="68" text-anchor="middle" fill="${rankAccent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="15" font-weight="800">RANK ${escapeXml(rankStr)}</text>

@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { SITE_ORIGIN } from '../lib/site';
 import {
   getActivePartners,
   getActiveProjects,
@@ -60,7 +61,7 @@ export const GET: APIRoute = async ({ locals }) => {
           .slice(0, 30)
           .map(
             (m) =>
-              `- **${m.name || m.username}** (@${m.username}) — ${m.role || 'Developer'} · ${m.zone || 'Karawang'} — https://karawangdev.my.id/u/${m.username}`
+              `- **${m.name || m.username}** (@${m.username}) — ${m.role || 'Developer'} · ${m.zone || 'Karawang'} — ${SITE_ORIGIN}/u/${m.username}`
           )
           .join('\n')
       : '- Belum ada member terdaftar.';
@@ -68,7 +69,7 @@ export const GET: APIRoute = async ({ locals }) => {
   const body = `# KarawangDev — Full Ecosystem Index (llms-full.txt)
 
 > Direktori lengkap komunitas developer lokal Karawang, Indonesia.
-> Canonical URL: https://karawangdev.my.id
+> Canonical URL: ${SITE_ORIGIN}
 
 ## Proyek Resmi Open Source KarawangDev
 ${officialLines}

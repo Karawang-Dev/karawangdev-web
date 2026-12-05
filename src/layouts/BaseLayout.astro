@@ -1,4 +1,6 @@
 ---
+import { resolveCanonicalOrigin } from '../lib/site';
+
 interface Props {
   title?: string;
   description?: string;
@@ -19,9 +21,7 @@ const {
   structuredData,
 } = Astro.props;
 
-const canonicalOrigin = Astro.url.hostname.endsWith('karawangdev.my.id')
-  ? 'https://karawangdev.my.id'
-  : Astro.url.origin;
+const canonicalOrigin = resolveCanonicalOrigin(Astro.url);
 const rawPath = Astro.url.pathname;
 const normalizedPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : '/';
 const canonicalUrl = new URL(normalizedPath, canonicalOrigin).toString();
@@ -57,7 +57,12 @@ const globalSchemas: Record<string, unknown>[] = [
     '@type': 'Organization',
     name: 'KarawangDev',
     url: canonicalOrigin,
-    logo: `${canonicalOrigin}/logo.webp`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${canonicalOrigin}/logo-square.png`,
+      width: 512,
+      height: 512,
+    },
     description: 'Komunitas developer dan ekosistem open-source lokal di Karawang, Indonesia.',
     areaServed: 'Karawang, Jawa Barat, Indonesia',
     sameAs: [
@@ -93,11 +98,12 @@ const allSchemas = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
     <meta name="theme-color" content="#050507" />
     <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/png" sizes="512x512" href="/logo-square.png" />
     <link rel="icon" type="image/webp" href="/logo.webp" />
-    <link rel="apple-touch-icon" href="/logo.webp" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/logo-square.png" />
     <title>{title}</title>
 
     <!-- Open Graph (WhatsApp, Telegram, Facebook, LinkedIn, Discord) -->

@@ -4,6 +4,7 @@ import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import EventsFeed from '../../components/EventsFeed';
 import { getSessionUser } from '../../lib/auth';
+import { SITE_ORIGIN } from '../../lib/site';
 import { getEventBySlug } from '../../lib/db';
 
 const { slug } = Astro.params;
@@ -40,7 +41,7 @@ const eventSchema =
             ? {
                 '@type': 'VirtualLocation',
                 name: event.location,
-                url: event.registration_url || `https://karawangdev.my.id/events/${event.slug}`,
+                url: event.registration_url || `${SITE_ORIGIN}/events/${event.slug}`,
               }
             : {
                 '@type': 'Place',
@@ -59,9 +60,9 @@ const eventSchema =
         organizer: {
           '@type': 'Organization',
           name: event.partner_name ? `${event.partner_name} & KarawangDev` : 'KarawangDev',
-          url: event.partner_website_url || 'https://karawangdev.my.id',
+          url: event.partner_website_url || SITE_ORIGIN,
         },
-        url: `https://karawangdev.my.id/events/${event.slug}`,
+        url: `${SITE_ORIGIN}/events/${event.slug}`,
       }
     : undefined;
 ---

@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import EventsFeed from '../components/EventsFeed';
 import CommunityPartners from '../components/CommunityPartners.astro';
 import { getSessionUser } from '../lib/auth';
+import { SITE_ORIGIN } from '../lib/site';
 import { getActivePartners, getEvents } from '../lib/db';
 
 const env = Astro.locals.runtime?.env;
@@ -35,7 +36,7 @@ const realEventSchemas = events
         ? {
             '@type': 'VirtualLocation',
             name: ev.location,
-            url: ev.registration_url || `https://karawangdev.my.id/events/${ev.slug}`,
+            url: ev.registration_url || `${SITE_ORIGIN}/events/${ev.slug}`,
           }
         : {
             '@type': 'Place',
@@ -54,9 +55,9 @@ const realEventSchemas = events
     organizer: {
       '@type': 'Organization',
       name: ev.partner_name ? `${ev.partner_name} & KarawangDev` : 'KarawangDev',
-      url: ev.partner_website_url || 'https://karawangdev.my.id',
+      url: ev.partner_website_url || SITE_ORIGIN,
     },
-    url: ev.registration_url || `https://karawangdev.my.id/events/${ev.slug}`,
+    url: ev.registration_url || `${SITE_ORIGIN}/events/${ev.slug}`,
   }));
 ---
 
