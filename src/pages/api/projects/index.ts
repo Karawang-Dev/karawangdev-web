@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../../lib/auth';
 import { createMemberProject } from '../../../lib/db';
 import { notifyDiscordNewProject, scheduleDiscordTask } from '../../../lib/discord';
+import { checkAndSyncMilestones } from '../../../lib/milestones';
 
 export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => {
   const env = locals.runtime?.env;
@@ -49,6 +50,7 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
         authorAvatar: user.avatarUrl,
       })
     );
+    scheduleDiscordTask(locals, checkAndSyncMilestones(env.DB, env));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Database error';
     return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });

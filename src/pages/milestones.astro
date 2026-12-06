@@ -5,15 +5,20 @@ import Footer from '../components/Footer.astro';
 import Milestones from '../components/Milestones.astro';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
+import { getAchievedMilestones } from '../lib/milestones';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
-const memberCount = db ? await getMemberCount(db) : 0;
-const officialProjects = db ? await getActiveProjects(db, 'official') : [];
-const memberProjects = db ? await getActiveProjects(db, 'member') : [];
-const events = db ? await getEvents(db) : [];
+const [user, memberCount, officialProjects, memberProjects, events, achievedMilestones] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db ? getMemberCount(db) : Promise.resolve(0),
+  db ? getActiveProjects(db, 'official') : Promise.resolve([]),
+  db ? getActiveProjects(db, 'member') : Promise.resolve([]),
+  db ? getEvents(db) : Promise.resolve([]),
+  db ? getAchievedMilestones(db) : Promise.resolve([]),
+]);
+const realEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 0).length;
 
 const principles = [
   {
@@ -98,7 +103,14 @@ const principles = [
 
     <!-- Full Chronology Rail (Shared Component) -->
     <div class="relative z-10 mt-4">
-      <Milestones showHeader={false} />
+      <Milestones
+        showHeader={false}
+        memberCount={memberCount}
+        projectCount={officialProjects.length + memberProjects.length}
+        eventCount={realEventCount}
+        achievedMilestones={achievedMilestones}
+        showTargetsGrid={true}
+      />
     </div>
 
     <!-- Reboot Manifesto Principles -->

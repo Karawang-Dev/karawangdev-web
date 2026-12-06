@@ -12,6 +12,7 @@ import {
   saveAdminEvent,
 } from '../../../lib/db';
 import { notifyDiscordEventPublished, scheduleDiscordTask } from '../../../lib/discord';
+import { checkAndSyncMilestones } from '../../../lib/milestones';
 
 interface EventPayload {
   action?: unknown;
@@ -137,25 +138,28 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     });
 
     const data = await getAdminDashboardData(guard.db);
-    if (saved.isNew && isDemo === 0 && status === 'upcoming' && locals.runtime?.env) {
-      const partnerName = partnerId
-        ? data.partners.find((p) => p.id === partnerId)?.name ?? null
-        : null;
-      scheduleDiscordTask(
-        locals,
-        notifyDiscordEventPublished(locals.runtime.env, {
-          title,
-          slug: saved.slug,
-          description,
-          eventDate,
-          location,
-          venueAddress: cleanOptionalText(body.venue_address, 240),
-          eventFormat,
-          quota: quotaRaw,
-          speakerName: cleanOptionalText(body.speaker_name, 120),
-          partnerName,
-        })
-      );
+    if (saved.isNew && isDemo === 0 && locals.runtime?.env) {
+      if (status === 'upcoming') {
+        const partnerName = partnerId
+          ? data.partners.find((p) => p.id === partnerId)?.name ?? null
+          : null;
+        scheduleDiscordTask(
+          locals,
+          notifyDiscordEventPublished(locals.runtime.env, {
+            title,
+            slug: saved.slug,
+            description,
+            eventDate,
+            location,
+            venueAddress: cleanOptionalText(body.venue_address, 240),
+            eventFormat,
+            quota: quotaRaw,
+            speakerName: cleanOptionalText(body.speaker_name, 120),
+            partnerName,
+          })
+        );
+      }
+      scheduleDiscordTask(locals, checkAndSyncMilestones(guard.db, locals.runtime.env));
     }
     return jsonResponse({ ok: true, data });
   } catch (err) {

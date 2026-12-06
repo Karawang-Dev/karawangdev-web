@@ -7,6 +7,7 @@ import {
 } from '../../../lib/auth';
 import { upsertMemberWithStatus } from '../../../lib/db';
 import { notifyDiscordNewMember, scheduleDiscordTask } from '../../../lib/discord';
+import { checkAndSyncMilestones } from '../../../lib/milestones';
 
 interface GitHubTokenResponse {
   access_token?: string;
@@ -91,6 +92,7 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
         bio: ghUser.bio,
       })
     );
+    scheduleDiscordTask(locals, checkAndSyncMilestones(env.DB, env));
   }
 
   const sessionToken = await signSession(

@@ -9,17 +9,19 @@ import CommunityPartners from '../components/CommunityPartners.astro';
 import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
 import { getSessionUser } from '../lib/auth';
 import { getActivePartners, getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
+import { getAchievedMilestones } from '../lib/milestones';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const [user, builderMembers, events, officialProjects, memberProjects, partners] = await Promise.all([
+const [user, builderMembers, events, officialProjects, memberProjects, partners, achievedMilestones] = await Promise.all([
   getSessionUser(Astro.cookies, env?.SESSION_SECRET),
   db ? getBuilderLeaderboard(db) : Promise.resolve([]),
   db ? getEvents(db) : Promise.resolve([]),
   db ? getActiveProjects(db, 'official') : Promise.resolve([]),
   db ? getActiveProjects(db, 'member') : Promise.resolve([]),
   db ? getActivePartners(db) : Promise.resolve([]),
+  db ? getAchievedMilestones(db) : Promise.resolve([]),
 ]);
 const memberCount = builderMembers.length;
 
@@ -124,8 +126,13 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
       projectCount={officialProjects.length + memberProjects.length}
     />
 
-    <!-- 4. KarawangDev Milestones (Chronology) -->
-    <Milestones />
+    <!-- 4. KarawangDev Milestones (Chronology + Live Auto Trackers) -->
+    <Milestones
+      memberCount={memberCount}
+      projectCount={officialProjects.length + memberProjects.length}
+      eventCount={events.filter((e) => Number(e.is_demo ?? 0) === 0).length}
+      achievedMilestones={achievedMilestones}
+    />
 
     <!-- 5. Simple Sliding Member Avatar Strip & Join CTA -->
     <MemberSpotlight

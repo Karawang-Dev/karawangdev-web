@@ -256,6 +256,59 @@ export async function notifyDiscordEventRsvp(
   });
 }
 
+export async function notifyDiscordMilestoneReached(
+  env: Env,
+  input: {
+    key: string;
+    category: 'members' | 'projects' | 'events';
+    threshold: number;
+    title: string;
+    description: string;
+    unitLabel: string;
+    currentValue: number;
+  }
+): Promise<void> {
+  const milestonesUrl = `${SITE_URL}/milestones`;
+  const ctaUrl =
+    input.category === 'members'
+      ? `${SITE_URL}/leaderboard`
+      : input.category === 'projects'
+        ? `${SITE_URL}/showcase`
+        : `${SITE_URL}/events`;
+
+  await postDiscordWebhook(env.DISCORD_WEBHOOK_ANNOUNCEMENTS, {
+    content: `🎉 **NEW MILESTONE UNLOCKED!** KarawangDev resmi menembus **${input.threshold} ${input.unitLabel}**!`,
+    embeds: [
+      {
+        title: `Milestone Tercapai: ${input.title}`,
+        url: milestonesUrl,
+        description: input.description,
+        color: COLOR_AMBER,
+        fields: [
+          {
+            name: 'Target Tercapai',
+            value: `${input.threshold} ${input.unitLabel}`,
+            inline: true,
+          },
+          {
+            name: 'Total Saat Ini',
+            value: `${input.currentValue} ${input.unitLabel}`,
+            inline: true,
+          },
+          {
+            name: 'Lihat Linimasa',
+            value: `[Detail Milestones ↗](${milestonesUrl}) · [Buka Portal ↗](${ctaUrl})`,
+            inline: false,
+          },
+        ],
+        thumbnail: { url: `${SITE_URL}/logo-square.png` },
+        footer: { text: `KarawangDev Auto-Milestone // ${input.key}` },
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+}
+
 export async function notifyDiscordPartnerApplication(
   env: Env,
   input: {

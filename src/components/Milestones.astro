@@ -1,19 +1,54 @@
 ---
+import {
+  buildAutoMilestoneSnapshot,
+  formatMilestoneDate,
+  type AchievedMilestoneRow,
+} from '../lib/milestones';
+
 interface Props {
   showHeader?: boolean;
+  memberCount?: number;
+  projectCount?: number;
+  eventCount?: number;
+  achievedMilestones?: AchievedMilestoneRow[];
+  showTargetsGrid?: boolean;
 }
 
-const { showHeader = true } = Astro.props;
+const {
+  showHeader = true,
+  memberCount = 0,
+  projectCount = 0,
+  eventCount = 0,
+  achievedMilestones = [],
+  showTargetsGrid = false,
+} = Astro.props;
 
 interface MilestoneItem {
   phase: string;
   period: string;
   cmd: string;
   statusLabel: string;
-  statusKind: 'init' | 'hiatus' | 'live' | 'roadmap';
+  statusKind: 'init' | 'hiatus' | 'live' | 'auto' | 'roadmap';
   title: string;
   description: string;
 }
+
+const snapshot = buildAutoMilestoneSnapshot(
+  { members: memberCount, projects: projectCount, events: eventCount },
+  achievedMilestones
+);
+
+const unlockedTimelineItems: MilestoneItem[] = snapshot.evaluations
+  .filter((ev) => ev.unlocked)
+  .map((ev, idx) => ({
+    phase: String(idx + 4).padStart(2, '0'),
+    period: ev.achievedAt ? formatMilestoneDate(ev.achievedAt) : 'Auto',
+    cmd: ev.spec.cmd,
+    statusLabel: 'AUTO // UNLOCKED',
+    statusKind: 'auto',
+    title: ev.spec.title,
+    description: ev.spec.description,
+  }));
 
 const milestones: MilestoneItem[] = [
   {
@@ -44,18 +79,9 @@ const milestones: MilestoneItem[] = [
     statusKind: 'live',
     title: 'Reboot Total di Edge & D1',
     description:
-      'Bangkit dari hiatus dengan rilis ulang karawangdev.my.id—membawa Digital Developer Pass (#001+), Showcase + Realtime Upvote Rank, GitHub README Kit, dan Leaderboard.',
+      'Bangkit dari hiatus dengan rilis ulang karawangdev.com—membawa Digital Developer Pass (#001+), Showcase + Realtime Upvote Rank, GitHub README Kit, dan Leaderboard.',
   },
-  {
-    phase: '04',
-    period: '2027+',
-    cmd: 'community.scale()',
-    statusLabel: 'NEXT HORIZON',
-    statusKind: 'roadmap',
-    title: 'Meetup & Kolaborasi Terbuka',
-    description:
-      'Kopdar teknis rutin lintas zona Karawang dan pengembangan open-source lokal bersama seluruh builder yang tergabung.',
-  },
+  ...unlockedTimelineItems,
 ];
 
 const KIND_STYLES: Record<
@@ -76,6 +102,11 @@ const KIND_STYLES: Record<
     card: 'border-emerald-500/50 bg-gradient-to-br from-emerald-500/[0.08] to-white shadow-md shadow-emerald-500/5 dark:border-emerald-400/50 dark:from-emerald-400/[0.08] dark:to-zinc-950',
     badge: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
     node: 'border-emerald-500 bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)]',
+  },
+  auto: {
+    card: 'border-emerald-500/35 bg-white/95 shadow-sm dark:border-emerald-400/35 dark:bg-zinc-950/90',
+    badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    node: 'border-emerald-500 bg-emerald-500',
   },
   roadmap: {
     card: 'border-dashed border-zinc-300 bg-white/60 dark:border-white/15 dark:bg-zinc-950/45',
@@ -155,7 +186,7 @@ const KIND_STYLES: Record<
               <article class:list={['rounded-2xl border p-6 transition-all duration-300', style.card]}>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                    <span class="font-bold text-zinc-500 dark:text-zinc-400">
+                    <span class="font-bold text-zinc-600 dark:text-zinc-400">
                       {item.phase} // {item.period}
                     </span>
                     <code class="rounded bg-zinc-950/5 px-2 py-0.5 text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
@@ -186,7 +217,129 @@ const KIND_STYLES: Record<
             </div>
           );
         })}
+
+        <!-- Live Next Auto-Milestone Targets -->
+        <div
+          data-reveal
+          style={`--reveal-delay: ${milestones.length * 90}ms`}
+          class="relative pl-10 sm:pl-12"
+        >
+          <span
+            aria-hidden="true"
+            class="absolute left-[7px] top-6 h-3 w-3 rounded-full border-2 border-zinc-400 bg-[#f5f6f4] dark:border-zinc-500 dark:bg-[#050507] sm:left-[11px]"
+          ></span>
+
+          <article class="rounded-2xl border border-dashed border-zinc-300 bg-white/75 p-6 dark:border-white/15 dark:bg-zinc-950/60">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span class="font-bold text-zinc-600 dark:text-zinc-400">
+                  {String(milestones.length + 1).padStart(2, '0')} // AUTO TRACKER
+                </span>
+                <code class="rounded bg-zinc-950/5 px-2 py-0.5 text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+                  $ milestones.watch()
+                </code>
+              </div>
+
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
+                NEXT CHECKPOINTS · LIVE D1
+              </span>
+            </div>
+
+            <h3 class="mt-3 text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+              Target Komunitas Otomatis Berikutnya
+            </h3>
+            <p class="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Setiap kali jumlah member, showcase, atau meetup menyentuh target baru, log milestone otomatis tercatat di sini dan diumumkan ke Discord.
+            </p>
+
+            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {snapshot.tracks.map((track) => (
+                <div class="rounded-xl border border-zinc-200 bg-zinc-50/90 p-3.5 dark:border-white/10 dark:bg-black/40">
+                  <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    <span>{track.categoryLabel}</span>
+                    <span class="font-bold text-emerald-700 dark:text-emerald-400">
+                      {track.nextTarget ? `${track.progressPercent}%` : 'MAX'}
+                    </span>
+                  </div>
+                  <p class="mt-1.5 font-mono text-sm font-black text-zinc-950 dark:text-zinc-50">
+                    {track.currentValue}
+                    {track.nextTarget ? ` / ${track.nextTarget.threshold}` : ''}
+                    <span class="ml-1 text-[11px] font-normal text-zinc-600 dark:text-zinc-400">
+                      {track.unitLabel}
+                    </span>
+                  </p>
+                  <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+                    <div
+                      class="h-full rounded-full bg-emerald-500 transition-all duration-500 dark:bg-emerald-400"
+                      style={`width: ${Math.max(4, track.progressPercent)}%`}
+                    ></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
       </div>
+
+      {showTargetsGrid && (
+        <div class="mt-10 rounded-3xl border border-zinc-200 bg-white/95 p-6 shadow-sm dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-4 dark:border-white/10">
+            <div>
+              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                CHECKPOINT MATRIX
+              </p>
+              <h3 class="mt-1 text-xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
+                Daftar Milestone Otomatis ({snapshot.unlockedCount} / {snapshot.evaluations.length} Tercapai)
+              </h3>
+            </div>
+            <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              AUTO DISCORD ANNOUNCE
+            </span>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {snapshot.evaluations.map((ev) => (
+              <div
+                class:list={[
+                  'flex flex-col justify-between rounded-2xl border p-4 transition-colors',
+                  ev.unlocked
+                    ? 'border-emerald-500/45 bg-emerald-500/[0.06] dark:border-emerald-400/40 dark:bg-emerald-400/[0.06]'
+                    : 'border-zinc-200 bg-zinc-50/70 dark:border-white/10 dark:bg-white/[0.02]',
+                ]}
+              >
+                <div>
+                  <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                    <span class="font-bold text-zinc-600 dark:text-zinc-400">
+                      {ev.spec.threshold} {ev.spec.unitLabel}
+                    </span>
+                    {ev.unlocked ? (
+                      <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                        UNLOCKED
+                      </span>
+                    ) : (
+                      <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 font-semibold text-zinc-600 dark:bg-white/10 dark:text-zinc-400">
+                        {ev.currentValue}/{ev.spec.threshold}
+                      </span>
+                    )}
+                  </div>
+                  <h4 class="mt-2 text-sm font-bold text-zinc-950 dark:text-zinc-50">
+                    {ev.spec.title}
+                  </h4>
+                  <p class="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {ev.spec.description}
+                  </p>
+                </div>
+
+                {ev.unlocked && ev.achievedAt && (
+                  <p class="mt-3 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+                    Tercapai · {formatMilestoneDate(ev.achievedAt)}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   </div>
 </section>
