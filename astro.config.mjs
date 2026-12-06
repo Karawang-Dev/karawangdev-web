@@ -5,6 +5,9 @@ import react from '@astrojs/react';
 
 export default defineConfig({
   output: 'server',
+  build: {
+    inlineStylesheets: 'always',
+  },
   adapter: cloudflare({
     platformProxy: {
       enabled: true,

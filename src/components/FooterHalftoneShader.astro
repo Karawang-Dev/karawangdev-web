@@ -222,10 +222,21 @@
       img.src = '/footer-landscape.webp';
     };
 
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = String(
+      (dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''
+    );
+    const isSoftwareGpu = /(swiftshader|llvmpipe|softpipe|basic render)/i.test(rendererName);
+    const maxFooterDpr = isSoftwareGpu ? 0.65 : 1.0;
+
+    let dpr = Math.min(window.devicePixelRatio || 1, maxFooterDpr);
+    let cachedParentTopDoc = 0;
+    let cachedParentH = 600;
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, maxFooterDpr);
       const rect = parent.getBoundingClientRect();
+      cachedParentTopDoc = rect.top + window.scrollY;
+      cachedParentH = Math.max(rect.height, 300);
       const w = Math.max(1, Math.floor(rect.width * dpr));
       const h = Math.max(1, Math.floor(rect.height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -261,32 +272,36 @@
     });
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let staticMode = reduceMotion || isSoftwareGpu;
     let isVisible = false;
     let rafId = 0;
+    let lastDraw = 0;
+    let slowFrames = 0;
     const startTime = performance.now();
     let targetHorizon = 1.0;
     let curHorizon = 1.0;
 
     const updateHorizon = () => {
-      if (reduceMotion) {
+      if (staticMode) {
         targetHorizon = 1.0;
         return;
       }
-      const rect = parent.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      const entered = Math.max(0, vh - rect.top);
-      const span = Math.max(1, Math.min(rect.height * 0.85, vh * 0.75));
+      const rectTop = cachedParentTopDoc - window.scrollY;
+      const entered = Math.max(0, vh - rectTop);
+      const span = Math.max(1, Math.min(cachedParentH * 0.85, vh * 0.75));
       targetHorizon = Math.min(1.0, Math.max(0.0, entered / span));
     };
     window.addEventListener('scroll', updateHorizon, { passive: true });
     updateHorizon();
 
     const drawFrame = (now: number) => {
+      const t0 = performance.now();
       const isDark = document.documentElement.classList.contains('dark') ? 1.0 : 0.0;
       currentMouseX += (targetMouseX - currentMouseX) * 0.16;
       currentMouseY += (targetMouseY - currentMouseY) * 0.16;
       currentActive += (targetActive - currentActive) * 0.08;
-      curHorizon = reduceMotion ? 1.0 : curHorizon + (targetHorizon - curHorizon) * 0.14;
+      curHorizon = staticMode ? 1.0 : curHorizon + (targetHorizon - curHorizon) * 0.14;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -298,11 +313,17 @@
       gl.uniform2f(uMouse, currentMouseX, currentMouseY);
       gl.uniform1f(uMouseActive, currentActive);
       gl.uniform1f(uDpr, dpr);
-      gl.uniform1f(uTime, reduceMotion ? 0 : (now - startTime) * 0.001);
+      gl.uniform1f(uTime, staticMode ? 0 : (now - startTime) * 0.001);
       gl.uniform1f(uIsDark, isDark);
       gl.uniform1f(uHorizon, curHorizon);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      if (!staticMode) {
+        const cost = performance.now() - t0;
+        slowFrames = cost > 24 ? slowFrames + 1 : 0;
+        if (slowFrames >= 3) staticMode = true;
+      }
     };
 
     const mo = new MutationObserver(() => {
@@ -311,8 +332,15 @@
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     const tick = (now: number) => {
-      if (texReady) drawFrame(now);
-      if (isVisible && !reduceMotion) {
+      if (!isVisible || document.hidden || staticMode) {
+        rafId = 0;
+        return;
+      }
+      if (texReady && now - lastDraw >= 32) {
+        lastDraw = now;
+        drawFrame(now);
+      }
+      if (!staticMode) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = 0;
@@ -322,9 +350,9 @@
     const io = new IntersectionObserver(
       (entries) => {
         isVisible = entries.some((entry) => entry.isIntersecting);
-        if (isVisible) {
+        if (isVisible && !document.hidden) {
           loadFooterTexture();
-          if (reduceMotion) {
+          if (staticMode) {
             if (texReady) drawFrame(performance.now());
           } else if (!rafId) {
             rafId = requestAnimationFrame(tick);

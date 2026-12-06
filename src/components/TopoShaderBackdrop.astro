@@ -154,7 +154,15 @@
         const heroForeground = document.getElementById('hero-foreground') as HTMLElement | null;
         const heroTelemetry = document.getElementById('hero-telemetry') as HTMLElement | null;
 
-        let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        const rendererName = String(
+          (dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''
+        );
+        const isSoftwareGpu = /(swiftshader|llvmpipe|softpipe|basic render)/i.test(rendererName);
+        const maxShaderDpr = isSoftwareGpu ? 0.65 : 1.0;
+
+        let dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
+        let cachedHeroH = 800;
         let targetMx = 0.5;
         let targetMy = 0.5;
         let curMx = 0.5;
@@ -165,7 +173,7 @@
         let curScroll = 0;
 
         const updateTargetScroll = () => {
-          const heroH = Math.max(heroSection.offsetHeight, window.innerHeight || 800);
+          const heroH = Math.max(cachedHeroH, window.innerHeight || 800);
           targetScroll = Math.min(1.15, Math.max(0, window.scrollY / heroH));
         };
         window.addEventListener('scroll', updateTargetScroll, { passive: true });
@@ -182,8 +190,9 @@
         });
 
         const resize = () => {
-          dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
           const rect = heroSection.getBoundingClientRect();
+          cachedHeroH = Math.max(rect.height, 400);
           const w = Math.max(1, Math.floor(rect.width * dpr));
           const h = Math.max(1, Math.floor(rect.height * dpr));
           if (canvas.width !== w || canvas.height !== h) {
@@ -194,15 +203,19 @@
         };
 
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let staticMode = reduceMotion || isSoftwareGpu;
         let isVisible = true;
         let rafId = 0;
+        let lastDraw = 0;
+        let slowFrames = 0;
         const start = performance.now();
 
         const drawFrame = (now: number) => {
+          const t0 = performance.now();
           curMx += (targetMx - curMx) * 0.12;
           curMy += (targetMy - curMy) * 0.12;
           curActive += (targetActive - curActive) * 0.08;
-          curScroll = reduceMotion ? 0 : curScroll + (targetScroll - curScroll) * 0.14;
+          curScroll = staticMode ? 0 : curScroll + (targetScroll - curScroll) * 0.14;
 
           if (!reduceMotion) {
             if (heroForeground) {
@@ -216,13 +229,21 @@
           }
 
           gl.uniform2f(uRes, canvas.width, canvas.height);
-          gl.uniform1f(uTime, reduceMotion ? 1.4 : (now - start) * 0.001);
+          gl.uniform1f(uTime, staticMode ? 1.4 : (now - start) * 0.001);
           gl.uniform2f(uMouse, curMx, curMy);
           gl.uniform1f(uMouseActive, curActive);
           gl.uniform1f(uDpr, dpr);
           gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
           gl.uniform1f(uScroll, curScroll);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          if (!staticMode) {
+            const cost = performance.now() - t0;
+            slowFrames = cost > 24 ? slowFrames + 1 : 0;
+            if (slowFrames >= 3) {
+              staticMode = true;
+            }
+          }
         };
 
         const ro = new ResizeObserver(() => {
@@ -233,19 +254,26 @@
         resize();
 
         const tick = (now: number) => {
-          if (!isVisible) {
+          if (!isVisible || document.hidden || staticMode) {
             rafId = 0;
             return;
           }
-          drawFrame(now);
-          rafId = requestAnimationFrame(tick);
+          if (now - lastDraw >= 32) {
+            lastDraw = now;
+            drawFrame(now);
+          }
+          if (!staticMode) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = 0;
+          }
         };
 
         const io = new IntersectionObserver(
           (entries) => {
             isVisible = entries.some((entry) => entry.isIntersecting);
-            if (isVisible) {
-              if (reduceMotion) drawFrame(performance.now());
+            if (isVisible && !document.hidden) {
+              if (staticMode) drawFrame(performance.now());
               else if (!rafId) rafId = requestAnimationFrame(tick);
             } else if (rafId) {
               cancelAnimationFrame(rafId);
@@ -256,11 +284,26 @@
         );
         io.observe(heroSection);
 
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          } else if (!document.hidden && isVisible && !staticMode && !rafId) {
+            rafId = requestAnimationFrame(tick);
+          }
+        });
+
         const mo = new MutationObserver(() => drawFrame(performance.now()));
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-        if (reduceMotion) drawFrame(performance.now());
-        else rafId = requestAnimationFrame(tick);
+        drawFrame(performance.now());
+        if (!staticMode) {
+          setTimeout(() => {
+            if (isVisible && !document.hidden && !staticMode && !rafId) {
+              rafId = requestAnimationFrame(tick);
+            }
+          }, 180);
+        }
       }
     }
   }
@@ -292,7 +335,7 @@
       }
 
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let pDpr = Math.min(window.devicePixelRatio || 1, 2);
+      let pDpr = Math.min(window.devicePixelRatio || 1, 1.25);
       let cssW = pHero.clientWidth || 1200;
       let cssH = pHero.clientHeight || 800;
 
@@ -319,7 +362,7 @@
       };
 
       const resizeParticles = () => {
-        pDpr = Math.min(window.devicePixelRatio || 1, 2);
+        pDpr = Math.min(window.devicePixelRatio || 1, 1.25);
         const rect = pHero.getBoundingClientRect();
         cssW = Math.max(1, rect.width);
         cssH = Math.max(1, rect.height);
@@ -347,6 +390,7 @@
       let lastFrameTime = performance.now();
       let pVisible = true;
       let pRaf = 0;
+      let pLastDraw = 0;
 
       const spawnPing = (now: number) => {
         lastPingSpawn = now;
@@ -478,11 +522,14 @@
       };
 
       const pTick = (now: number) => {
-        if (!pVisible) {
+        if (!pVisible || document.hidden) {
           pRaf = 0;
           return;
         }
-        renderParticles(now);
+        if (now - pLastDraw >= 32) {
+          pLastDraw = now;
+          renderParticles(now);
+        }
         if (!reduceMotion) {
           pRaf = requestAnimationFrame(pTick);
         } else {
@@ -516,8 +563,14 @@
       const pMo = new MutationObserver(() => renderParticles(performance.now()));
       pMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-      if (reduceMotion) renderParticles(performance.now());
-      else pRaf = requestAnimationFrame(pTick);
+      renderParticles(performance.now());
+      if (!reduceMotion) {
+        setTimeout(() => {
+          if (pVisible && !document.hidden && !pRaf) {
+            pRaf = requestAnimationFrame(pTick);
+          }
+        }, 220);
+      }
     }
   }
 

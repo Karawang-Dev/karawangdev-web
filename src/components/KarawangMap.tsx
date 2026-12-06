@@ -1193,7 +1193,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="emerald">{selectedZone.tag}</Badge>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
                     <MapPin className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                     {selectedZone.coords}
                   </span>
@@ -1207,7 +1207,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
                 </p>
 
                 <div className="mt-6">
-                  <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
                     Titik Wilayah
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -1226,11 +1226,11 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
             <div className="mt-8 grid grid-cols-2 gap-3 border-t border-zinc-200 pt-5 dark:border-white/10">
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Developer Lokal</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">Developer Lokal</p>
                 <p className="mt-1 font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">{memberCount}</p>
               </div>
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-black/40">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Karya Terbuka</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">Karya Terbuka</p>
                 <p className="mt-1 font-mono text-xl font-bold text-emerald-600 dark:text-emerald-400">{projectCount}</p>
               </div>
             </div>
