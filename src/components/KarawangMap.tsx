@@ -1,6 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   Compass,
   Factory,
@@ -26,7 +24,15 @@ interface KarawangMapProps {
 }
 
 type ZoneId = 'all' | 'sawah' | 'kota' | 'industri';
-type GestureMode = 'pan' | 'rotate';
+type GestureMode = 'rotate' | 'pan';
+
+interface CameraPose {
+  yaw: number;
+  pitch: number;
+  distance: number;
+  targetX: number;
+  targetZ: number;
+}
 
 interface ZoneInfo {
   id: Exclude<ZoneId, 'all'>;
@@ -36,16 +42,23 @@ interface ZoneInfo {
   lon: number;
   lat: number;
   color: string;
+  rgb: [number, number, number];
   title: string;
   desc: string;
   highlights: string[];
-  camera: {
-    center: [number, number];
-    zoom: number;
-    pitch: number;
-    bearing: number;
-  };
+  pose: CameraPose;
 }
+
+const TERRAIN_BOUNDS = {
+  minLon: 107.02,
+  maxLon: 107.78,
+  minLat: -6.64,
+  maxLat: -5.88,
+};
+
+const MESH_RES = 144;
+const HEIGHT_SCALE = 0.44;
+const SPRING_OPT = { stiffness: 90, damping: 22, mass: 0.7 };
 
 const ZONES: ZoneInfo[] = [
   {
@@ -56,15 +69,11 @@ const ZONES: ZoneInfo[] = [
     lon: 107.355,
     lat: -6.145,
     color: '#10b981',
+    rgb: [0.06, 0.85, 0.56],
     title: 'Zona Persawahan & Pesisir Utara',
     desc: 'Dataran rendah subur yang membentang dari Rengasdengklok, Rawamerta, hingga pesisir Laut Jawa di Cilamaya & Tanjung Pakis—identitas asli Karawang sebagai lumbung padi nasional.',
     highlights: ['Rengasdengklok', 'Tanjung Pakis', 'Cilamaya'],
-    camera: {
-      center: [107.355, -6.165],
-      zoom: 10.65,
-      pitch: 58,
-      bearing: -16,
-    },
+    pose: { yaw: -0.32, pitch: 0.56, distance: 1.85, targetX: -0.1, targetZ: -0.28 },
   },
   {
     id: 'kota',
@@ -74,15 +83,11 @@ const ZONES: ZoneInfo[] = [
     lon: 107.305,
     lat: -6.308,
     color: '#22d3ee',
+    rgb: [0.13, 0.83, 0.93],
     title: 'Pusat Kota & Ekosistem Kampus',
     desc: 'Titik temu engineer, mahasiswa IT Unsika & kampus lokal, serta lokasi meetup rutin KarawangDev di sepanjang koridor Sungai Citarum hingga perbatasan Bekasi.',
     highlights: ['Karawang Barat', 'Unsika', 'Galuh Mas'],
-    camera: {
-      center: [107.308, -6.308],
-      zoom: 11.35,
-      pitch: 62,
-      bearing: 10,
-    },
+    pose: { yaw: 0.14, pitch: 0.62, distance: 1.72, targetX: -0.22, targetZ: 0.1 },
   },
   {
     id: 'industri',
@@ -92,345 +97,495 @@ const ZONES: ZoneInfo[] = [
     lon: 107.33,
     lat: -6.42,
     color: '#f59e0b',
+    rgb: [0.96, 0.68, 0.12],
     title: 'Sabuk Industri & Pegunungan Selatan',
     desc: 'Koridor KIIC, Suryacipta, dan KIM yang menghadap langsung ke lereng karst Pangkalan dan puncak Gunung Sanggabuana (1.291m) di batas Purwakarta & Bogor.',
     highlights: ['KIIC', 'Suryacipta', 'Gn. Sanggabuana'],
-    camera: {
-      center: [107.31, -6.45],
-      zoom: 10.85,
-      pitch: 68,
-      bearing: 24,
-    },
+    pose: { yaw: 0.44, pitch: 0.48, distance: 1.82, targetX: -0.22, targetZ: 0.45 },
   },
 ];
 
-const NEIGHBOR_LABELS: Array<{ id: string; name: string; lon: number; lat: number }> = [
-  { id: 'bekasi', name: 'KAB. BEKASI', lon: 107.12, lat: -6.26 },
-  { id: 'bogor', name: 'KAB. BOGOR', lon: 107.09, lat: -6.54 },
-  { id: 'purwakarta', name: 'KAB. PURWAKARTA', lon: 107.47, lat: -6.54 },
-  { id: 'subang', name: 'KAB. SUBANG', lon: 107.7, lat: -6.35 },
+const AMBIENT_LABELS: Array<{ id: string; text: string; lon: number; lat: number; kind: 'sea' | 'neighbor' | 'peak' }> = [
+  { id: 'sea', text: 'LAUT JAWA', lon: 107.56, lat: -6.02, kind: 'sea' },
+  { id: 'bekasi', text: 'KAB. BEKASI', lon: 107.11, lat: -6.27, kind: 'neighbor' },
+  { id: 'bogor', text: 'KAB. BOGOR', lon: 107.10, lat: -6.54, kind: 'neighbor' },
+  { id: 'purwakarta', text: 'KAB. PURWAKARTA', lon: 107.47, lat: -6.54, kind: 'neighbor' },
+  { id: 'subang', text: 'KAB. SUBANG', lon: 107.68, lat: -6.36, kind: 'neighbor' },
+  { id: 'peak', text: '▲ GN. SANGGABUANA · 1.291M', lon: 107.226, lat: -6.583, kind: 'peak' },
 ];
 
-const SPRING_OPT = { stiffness: 95, damping: 24, mass: 0.7 };
+function lonLatToWorldXZ(lon: number, lat: number): [number, number] {
+  const u = (lon - TERRAIN_BOUNDS.minLon) / (TERRAIN_BOUNDS.maxLon - TERRAIN_BOUNDS.minLon);
+  const v = (TERRAIN_BOUNDS.maxLat - lat) / (TERRAIN_BOUNDS.maxLat - TERRAIN_BOUNDS.minLat);
+  return [(u - 0.5) * 2.0, (v - 0.5) * 2.0];
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function getOrbitCamera(progress: number, reducedMotion: boolean) {
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function getScrollPose(progress: number, reducedMotion: boolean): CameraPose {
   if (reducedMotion) {
-    return {
-      center: [107.335, -6.305] as [number, number],
-      zoom: 9.75,
-      pitch: 58,
-      bearing: 0,
-    };
+    return { yaw: -0.14, pitch: 0.6, distance: 2.38, targetX: -0.05, targetZ: 0.04 };
   }
-  const p = Math.min(1, Math.max(0, progress));
-  // Smooth two-segment arc across top -> middle -> bottom viewport scroll
-  const bearing = p < 0.5 ? lerp(-34, 4, p * 2) : lerp(4, 38, (p - 0.5) * 2);
-  const pitch = p < 0.5 ? lerp(55, 66, p * 2) : lerp(66, 58, (p - 0.5) * 2);
-  const zoom = p < 0.5 ? lerp(9.55, 9.95, p * 2) : lerp(9.95, 9.6, (p - 0.5) * 2);
-  const lng = lerp(107.32, 107.35, p);
-  const lat = p < 0.5 ? lerp(-6.275, -6.315, p * 2) : lerp(-6.315, -6.285, (p - 0.5) * 2);
-
+  const p = clamp(progress, 0, 1);
   return {
-    center: [lng, lat] as [number, number],
-    zoom,
-    pitch,
-    bearing,
+    yaw: lerp(-0.56, 0.56, p),
+    pitch: p < 0.5 ? lerp(0.68, 0.46, p * 2) : lerp(0.46, 0.64, (p - 0.5) * 2),
+    distance: p < 0.5 ? lerp(2.58, 2.22, p * 2) : lerp(2.22, 2.48, (p - 0.5) * 2),
+    targetX: -0.05,
+    targetZ: lerp(-0.02, 0.08, p),
   };
 }
 
-function isWebGLSupported(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
-    );
-  } catch {
-    return false;
+// Column-major 4x4 perspective matrix & lookAt helpers
+function createPerspective(fovyRad: number, aspect: number, near: number, far: number): Float32Array {
+  const f = 1.0 / Math.tan(fovyRad / 2);
+  const nf = 1 / (near - far);
+  return new Float32Array([
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (far + near) * nf, -1,
+    0, 0, 2 * far * near * nf, 0,
+  ]);
+}
+
+function createLookAt(
+  eye: [number, number, number],
+  center: [number, number, number],
+  up: [number, number, number]
+): Float32Array {
+  let zx = eye[0] - center[0];
+  let zy = eye[1] - center[1];
+  let zz = eye[2] - center[2];
+  let len = Math.hypot(zx, zy, zz) || 1;
+  zx /= len;
+  zy /= len;
+  zz /= len;
+
+  let xx = up[1] * zz - up[2] * zy;
+  let xy = up[2] * zx - up[0] * zz;
+  let xz = up[0] * zy - up[1] * zx;
+  len = Math.hypot(xx, xy, xz) || 1;
+  xx /= len;
+  xy /= len;
+  xz /= len;
+
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+
+  return new Float32Array([
+    xx, yx, zx, 0,
+    xy, yy, zy, 0,
+    xz, yz, zz, 0,
+    -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+    -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+    -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+    1,
+  ]);
+}
+
+function multiplyMat4(a: Float32Array, b: Float32Array): Float32Array {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] =
+        a[0 * 4 + r] * b[c * 4 + 0] +
+        a[1 * 4 + r] * b[c * 4 + 1] +
+        a[2 * 4 + r] * b[c * 4 + 2] +
+        a[3 * 4 + r] * b[c * 4 + 3];
+    }
   }
+  return out;
 }
 
-function getOpenFreeMapStyleUrl(isDark: boolean): string {
-  return isDark
-    ? 'https://tiles.openfreemap.org/styles/dark'
-    : 'https://tiles.openfreemap.org/styles/positron';
-}
-
-function createEsriFallbackStyle(isDark: boolean): Exclude<maplibregl.MapOptions['style'], undefined> {
+function projectToScreen(
+  mvp: Float32Array,
+  x: number,
+  y: number,
+  z: number,
+  width: number,
+  height: number
+): { sx: number; sy: number; visible: boolean } {
+  const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+  const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+  const cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+  if (cw <= 0.05) return { sx: 0, sy: 0, visible: false };
+  const ndcX = cx / cw;
+  const ndcY = cy / cw;
+  const visible = ndcX >= -1.15 && ndcX <= 1.15 && ndcY >= -1.15 && ndcY <= 1.15;
   return {
-    version: 8,
-    sources: {
-      'esri-base': {
-        type: 'raster',
-        tiles: [
-          isDark
-            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-            : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-        ],
-        tileSize: 256,
-        maxzoom: isDark ? 16 : 17,
-        attribution: '© Esri · © OpenStreetMap · AWS Terrain Tiles',
-      },
-      ...(isDark
-        ? {
-            'esri-labels': {
-              type: 'raster' as const,
-              tiles: [
-                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-              ],
-              tileSize: 256,
-              maxzoom: 16,
-            },
-          }
-        : {}),
-    },
-    layers: [
-      {
-        id: 'esri-base-layer',
-        type: 'raster',
-        source: 'esri-base',
-        paint: {
-          'raster-opacity': 0.94,
-          'raster-contrast': isDark ? 0.16 : 0.04,
-        },
-      },
-      ...(isDark
-        ? [
-            {
-              id: 'esri-labels-layer',
-              type: 'raster' as const,
-              source: 'esri-labels',
-              paint: { 'raster-opacity': 0.85 },
-            },
-          ]
-        : []),
-    ],
+    sx: (ndcX * 0.5 + 0.5) * width,
+    sy: (0.5 - ndcY * 0.5) * height,
+    visible,
   };
 }
 
-function applyTerrainAndRegionLayers(map: maplibregl.Map, dark: boolean): void {
-  // Subtle coastal/reservoir ocean tint for OpenFreeMap vector styles
-  if (map.getLayer('background')) {
-    map.setPaintProperty('background', 'background-color', dark ? '#06090e' : '#f4f7f5');
-  }
-  if (map.getLayer('water')) {
-    map.setPaintProperty('water', 'fill-color', dark ? '#071d29' : '#bae6fd');
-  }
+const VERTEX_SHADER = `
+  attribute vec3 aPos;
+  attribute vec3 aNormal;
+  attribute vec3 aMeta;
 
-  if (!map.getSource('terrain-dem')) {
-    map.addSource('terrain-dem', {
-      type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 14,
-      encoding: 'terrarium',
-    });
+  uniform mat4 uMvp;
+  uniform vec3 uCamPos;
+  uniform float uTime;
+
+  varying vec3 vWorldPos;
+  varying vec3 vNormal;
+  varying vec3 vMeta;
+  varying float vDistCam;
+
+  void main() {
+    vec3 pos = aPos;
+    // Gentle oceanic tide animation on Laut Jawa water surface
+    if (aMeta.x < 0.15 && aPos.y > -0.04) {
+      float wave = sin(aPos.x * 16.0 + uTime * 1.45) * cos(aPos.z * 14.0 - uTime * 1.1);
+      pos.y += wave * 0.004;
+    }
+    vWorldPos = pos;
+    vNormal = aNormal;
+    vMeta = aMeta;
+    vDistCam = length(uCamPos - pos);
+    gl_Position = uMvp * vec4(pos, 1.0);
   }
+`;
 
-  if (!map.getSource('hillshade-dem')) {
-    map.addSource('hillshade-dem', {
-      type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 14,
-      encoding: 'terrarium',
-    });
+const FRAGMENT_SHADER = `
+  precision highp float;
+
+  varying vec3 vWorldPos;
+  varying vec3 vNormal;
+  varying vec3 vMeta;
+  varying float vDistCam;
+
+  uniform vec3 uCamPos;
+  uniform float uTime;
+  uniform float uIsDark;
+  uniform vec2 uFocusPos;
+  uniform vec3 uFocusColor;
+  uniform float uFocusActive;
+
+  void main() {
+    vec3 N = normalize(vNormal);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 L = normalize(vec3(-0.55, 0.82, 0.45));
+
+    float role = vMeta.x;        // 0 = sea, 0.5 = neighbor land, 1.0 = Karawang, -1.0 = slab skirt
+    float border = vMeta.y;      // 0..1 Karawang border glow
+    float elev = vMeta.z;        // 0..1 baked height
+
+    // Base slab edge skirt walls
+    if (role < -0.5) {
+      vec3 skirtCol = uIsDark > 0.5 ? vec3(0.035, 0.055, 0.08) : vec3(0.76, 0.81, 0.80);
+      float band = smoothstep(-0.18, 0.08, vWorldPos.y);
+      gl_FragColor = vec4(mix(skirtCol * 0.55, skirtCol * 1.2, band), 1.0);
+      return;
+    }
+
+    float ndl = max(dot(N, L), 0.0);
+    float hemi = 0.5 + 0.5 * N.y;
+    float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.8);
+
+    // Subtle distance fog at diorama boundaries
+    float edgeFade = smoothstep(0.95, 1.42, max(abs(vWorldPos.x), abs(vWorldPos.z)));
+    vec3 bgCol = uIsDark > 0.5 ? vec3(0.02, 0.032, 0.052) : vec3(0.92, 0.95, 0.94);
+
+    if (role < 0.15) {
+      // LAUT JAWA (Ocean + bathymetry grid + coastline surf)
+      vec3 deepSea = uIsDark > 0.5 ? vec3(0.015, 0.055, 0.095) : vec3(0.72, 0.88, 0.96);
+      vec3 coastSea = uIsDark > 0.5 ? vec3(0.04, 0.16, 0.23) : vec3(0.56, 0.82, 0.93);
+      float gx = smoothstep(0.93, 1.0, abs(cos(vWorldPos.x * 26.0)));
+      float gz = smoothstep(0.93, 1.0, abs(cos(vWorldPos.z * 26.0)));
+      float grid = max(gx, gz) * 0.22;
+      float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 24.0 + vWorldPos.z * 18.0 - uTime * 1.8);
+      vec3 seaCol = mix(deepSea, coastSea, border * 0.85 + ripple * 0.12);
+      seaCol += vec3(0.06, 0.45, 0.55) * grid;
+      seaCol += vec3(0.08, 0.72, 0.65) * pow(border, 1.7) * 0.65;
+      gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.65), 1.0);
+      return;
+    }
+
+    // Architectural topographic contour rings across elevation & stepped plateaus
+    float isoFreq = 26.0;
+    float isoDist = abs(fract(elev * isoFreq) - 0.5);
+    float contourLine = 1.0 - smoothstep(0.03, 0.09, isoDist);
+    float majorIso = 1.0 - smoothstep(0.025, 0.08, abs(fract(elev * 6.5) - 0.5));
+
+    if (role < 0.75) {
+      // NEIGHBORING REGENCIES (Bekasi, Bogor, Purwakarta, Subang)
+      vec3 nLow = uIsDark > 0.5 ? vec3(0.045, 0.065, 0.09) : vec3(0.84, 0.88, 0.86);
+      vec3 nPeak = uIsDark > 0.5 ? vec3(0.11, 0.17, 0.21) : vec3(0.70, 0.78, 0.74);
+      vec3 col = mix(nLow, nPeak, smoothstep(0.05, 0.85, elev));
+      col *= (0.58 + 0.58 * ndl + 0.2 * hemi);
+      vec3 lineCol = uIsDark > 0.5 ? vec3(0.18, 0.30, 0.36) : vec3(0.56, 0.65, 0.62);
+      col = mix(col, lineCol, contourLine * 0.32 + majorIso * 0.25);
+      // Slight Karawang border spill light
+      col += vec3(0.04, 0.55, 0.42) * pow(border, 2.0) * 0.45;
+      gl_FragColor = vec4(mix(col, bgCol, edgeFade * 0.6), 1.0);
+      return;
+    }
+
+    // PRIMARY TERRITORY: KABUPATEN KARAWANG
+    vec3 kPlain = uIsDark > 0.5 ? vec3(0.035, 0.145, 0.115) : vec3(0.82, 0.96, 0.89);
+    vec3 kMid = uIsDark > 0.5 ? vec3(0.055, 0.30, 0.22) : vec3(0.45, 0.85, 0.67);
+    vec3 kPeak = uIsDark > 0.5 ? vec3(0.18, 0.78, 0.54) : vec3(0.04, 0.55, 0.38);
+
+    vec3 terrain = mix(kPlain, kMid, smoothstep(0.12, 0.42, elev));
+    terrain = mix(terrain, kPeak, smoothstep(0.42, 0.92, elev));
+
+    // Subtle sunlit ridge & emerald atmospheric rim
+    vec3 lit = terrain * (0.56 + 0.78 * ndl + 0.24 * hemi);
+    lit += vec3(0.14, 0.85, 0.60) * fresnel * (uIsDark > 0.5 ? 0.35 : 0.18);
+
+    // Crisp topographic contour steps (stronger on slopes & Sanggabuana mountain)
+    vec3 isoCol = uIsDark > 0.5 ? vec3(0.24, 0.92, 0.66) : vec3(0.03, 0.45, 0.32);
+    lit = mix(lit, isoCol, contourLine * 0.28 + majorIso * 0.28);
+
+    // Illuminated Karawang border ridge / coastline edge
+    vec3 rimColor = mix(vec3(0.10, 0.85, 0.60), vec3(0.18, 0.85, 0.95), smoothstep(0.15, -0.8, vWorldPos.z));
+    lit += rimColor * pow(border, 1.35) * (uIsDark > 0.5 ? 0.85 : 0.55);
+
+    // Active Zone Beacon Ring projected smoothly over the 3D hills
+    if (uFocusActive > 0.5) {
+      float dZone = length(vWorldPos.xz - uFocusPos);
+      float halo = exp(-dZone * dZone * 16.0);
+      float pulseRing = smoothstep(0.025, 0.0, abs(dZone - (0.14 + 0.03 * sin(uTime * 2.5))));
+      lit += uFocusColor * (halo * 0.45 + pulseRing * 0.75);
+    }
+
+    gl_FragColor = vec4(mix(lit, bgCol, edgeFade * 0.4), 1.0);
   }
+`;
 
-  if (!map.getSource('karawang-regions')) {
-    map.addSource('karawang-regions', {
-      type: 'geojson',
-      data: '/karawang-region.geojson',
-    });
-  }
-
-  // Insert hillshade & region highlights beneath roads/buildings/labels when present
-  const beforeLayerId = map.getLayer('building')
-    ? 'building'
-    : map.getLayer('esri-labels-layer')
-      ? 'esri-labels-layer'
-      : undefined;
-
-  if (!map.getLayer('terrain-hillshade')) {
-    map.addLayer(
-      {
-        id: 'terrain-hillshade',
-        type: 'hillshade',
-        source: 'hillshade-dem',
-        paint: {
-          'hillshade-method': 'multidirectional',
-          'hillshade-exaggeration': dark ? 0.72 : 0.45,
-          'hillshade-shadow-color': dark ? '#020608' : '#334155',
-          'hillshade-highlight-color': dark ? '#34d399' : '#ecfdf5',
-          'hillshade-accent-color': dark ? '#065f46' : '#059669',
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  if (!map.getLayer('neighbor-fill')) {
-    map.addLayer(
-      {
-        id: 'neighbor-fill',
-        type: 'fill',
-        source: 'karawang-regions',
-        filter: ['==', ['get', 'role'], 'neighbor'],
-        paint: {
-          'fill-color': dark ? '#0f172a' : '#cbd5e1',
-          'fill-opacity': dark ? 0.2 : 0.12,
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  if (!map.getLayer('neighbor-border')) {
-    map.addLayer(
-      {
-        id: 'neighbor-border',
-        type: 'line',
-        source: 'karawang-regions',
-        filter: ['==', ['get', 'role'], 'neighbor'],
-        paint: {
-          'line-color': dark ? '#64748b' : '#475569',
-          'line-width': 1.2,
-          'line-dasharray': [4, 3],
-          'line-opacity': dark ? 0.55 : 0.45,
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  if (!map.getLayer('karawang-fill')) {
-    map.addLayer(
-      {
-        id: 'karawang-fill',
-        type: 'fill',
-        source: 'karawang-regions',
-        filter: ['==', ['get', 'role'], 'primary'],
-        paint: {
-          'fill-color': '#10b981',
-          'fill-opacity': dark ? 0.13 : 0.11,
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  if (!map.getLayer('karawang-glow')) {
-    map.addLayer(
-      {
-        id: 'karawang-glow',
-        type: 'line',
-        source: 'karawang-regions',
-        filter: ['==', ['get', 'role'], 'primary'],
-        paint: {
-          'line-color': '#10b981',
-          'line-width': 9,
-          'line-blur': 6,
-          'line-opacity': dark ? 0.45 : 0.28,
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  if (!map.getLayer('karawang-border')) {
-    map.addLayer(
-      {
-        id: 'karawang-border',
-        type: 'line',
-        source: 'karawang-regions',
-        filter: ['==', ['get', 'role'], 'primary'],
-        paint: {
-          'line-color': dark ? '#34d399' : '#059669',
-          'line-width': 2.5,
-          'line-opacity': 0.95,
-        },
-      },
-      beforeLayerId
-    );
-  }
-
-  map.setTerrain({
-    source: 'terrain-dem',
-    exaggeration: 2.8,
-  });
-  map.setSky(getSkyOptions(dark));
+interface BakedHeightData {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
 }
 
-function getSkyOptions(isDark: boolean): Parameters<maplibregl.MapLibreMap['setSky']>[0] {
-  return isDark
-    ? {
-        'sky-color': '#04080e',
-        'horizon-color': '#0b2220',
-        'fog-color': '#060a10',
-        'fog-ground-blend': 0.55,
-        'horizon-fog-blend': 0.65,
-        'sky-horizon-blend': 0.72,
+function sampleBakedPixel(baked: BakedHeightData, u: number, v: number): { h: number; role: number; border: number } {
+  const fx = clamp(u, 0, 1) * (baked.width - 1);
+  const fy = clamp(v, 0, 1) * (baked.height - 1);
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const x1 = Math.min(baked.width - 1, x0 + 1);
+  const y1 = Math.min(baked.height - 1, y0 + 1);
+  const tx = fx - x0;
+  const ty = fy - y0;
+
+  const idx = (x: number, y: number) => (y * baked.width + x) * 4;
+  const i00 = idx(x0, y0);
+  const i10 = idx(x1, y0);
+  const i01 = idx(x0, y1);
+  const i11 = idx(x1, y1);
+
+  const bilerp = (ch: number) => {
+    const top = lerp(baked.data[i00 + ch], baked.data[i10 + ch], tx);
+    const bot = lerp(baked.data[i01 + ch], baked.data[i11 + ch], tx);
+    return lerp(top, bot, ty) / 255.0;
+  };
+
+  // Nearest for crisp role separation, bilerp for smooth height & glow
+  const nx = Math.round(fx);
+  const ny = Math.round(fy);
+  const ni = idx(nx, ny);
+  const gVal = baked.data[ni + 1];
+  const role = gVal > 200 ? 1.0 : gVal > 64 ? 0.5 : 0.0;
+
+  return {
+    h: bilerp(0),
+    role,
+    border: bilerp(2),
+  };
+}
+
+function buildTerrainGeometry(baked: BakedHeightData) {
+  const G = MESH_RES;
+  const gridVerts = G * G;
+  // Extra 4 edge skirts so the diorama looks like a solid 3D machined block
+  const skirtVerts = G * 4 * 2;
+  const totalVerts = gridVerts + skirtVerts;
+
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const meta = new Float32Array(totalVerts * 3);
+  const heights = new Float32Array(gridVerts);
+
+  for (let r = 0; r < G; r++) {
+    const v = r / (G - 1);
+    const wz = (v - 0.5) * 2.0;
+    for (let c = 0; c < G; c++) {
+      const u = c / (G - 1);
+      const wx = (u - 0.5) * 2.0;
+      const sample = sampleBakedPixel(baked, u, v);
+      const wy = sample.h * HEIGHT_SCALE;
+
+      const vi = r * G + c;
+      heights[vi] = wy;
+      pos[vi * 3 + 0] = wx;
+      pos[vi * 3 + 1] = wy;
+      pos[vi * 3 + 2] = wz;
+
+      meta[vi * 3 + 0] = sample.role;
+      meta[vi * 3 + 1] = sample.border;
+      meta[vi * 3 + 2] = sample.h;
+    }
+  }
+
+  // Smooth finite-difference 3D normals
+  const stepXZ = 2.0 / (G - 1);
+  for (let r = 0; r < G; r++) {
+    const rm = Math.max(0, r - 1);
+    const rp = Math.min(G - 1, r + 1);
+    for (let c = 0; c < G; c++) {
+      const cm = Math.max(0, c - 1);
+      const cp = Math.min(G - 1, c + 1);
+
+      const hL = heights[r * G + cm];
+      const hR = heights[r * G + cp];
+      const hU = heights[rm * G + c];
+      const hD = heights[rp * G + c];
+
+      const nx = hL - hR;
+      const ny = 2.0 * stepXZ;
+      const nz = hU - hD;
+      const len = Math.hypot(nx, ny, nz) || 1;
+
+      const vi = r * G + c;
+      norm[vi * 3 + 0] = nx / len;
+      norm[vi * 3 + 1] = ny / len;
+      norm[vi * 3 + 2] = nz / len;
+    }
+  }
+
+  const gridTris = (G - 1) * (G - 1) * 2;
+  const skirtTris = (G - 1) * 4 * 2;
+  const indices = new Uint16Array((gridTris + skirtTris) * 3);
+  let ptr = 0;
+
+  for (let r = 0; r < G - 1; r++) {
+    for (let c = 0; c < G - 1; c++) {
+      const a = r * G + c;
+      const b = a + 1;
+      const d = (r + 1) * G + c;
+      const e = d + 1;
+      indices[ptr++] = a;
+      indices[ptr++] = d;
+      indices[ptr++] = b;
+      indices[ptr++] = b;
+      indices[ptr++] = d;
+      indices[ptr++] = e;
+    }
+  }
+
+  // Add architectural diorama block skirt walls along all 4 sides
+  let sv = gridVerts;
+  const baseY = -0.14;
+  const addSkirtWall = (edgeCoords: Array<{ r: number; c: number; nx: number; nz: number }>, flip: boolean) => {
+    const startIdx = sv;
+    for (const pt of edgeCoords) {
+      const src = pt.r * G + pt.c;
+      // Top edge vertex
+      pos[sv * 3 + 0] = pos[src * 3 + 0];
+      pos[sv * 3 + 1] = pos[src * 3 + 1];
+      pos[sv * 3 + 2] = pos[src * 3 + 2];
+      norm[sv * 3 + 0] = pt.nx;
+      norm[sv * 3 + 1] = 0;
+      norm[sv * 3 + 2] = pt.nz;
+      meta[sv * 3 + 0] = -1.0;
+      meta[sv * 3 + 1] = 0;
+      meta[sv * 3 + 2] = 0;
+      sv++;
+
+      // Bottom baseplate vertex
+      pos[sv * 3 + 0] = pos[src * 3 + 0];
+      pos[sv * 3 + 1] = baseY;
+      pos[sv * 3 + 2] = pos[src * 3 + 2];
+      norm[sv * 3 + 0] = pt.nx;
+      norm[sv * 3 + 1] = 0;
+      norm[sv * 3 + 2] = pt.nz;
+      meta[sv * 3 + 0] = -1.0;
+      meta[sv * 3 + 1] = 0;
+      meta[sv * 3 + 2] = 0;
+      sv++;
+    }
+    for (let i = 0; i < edgeCoords.length - 1; i++) {
+      const t0 = startIdx + i * 2;
+      const b0 = t0 + 1;
+      const t1 = t0 + 2;
+      const b1 = t0 + 3;
+      if (!flip) {
+        indices[ptr++] = t0;
+        indices[ptr++] = b0;
+        indices[ptr++] = t1;
+        indices[ptr++] = t1;
+        indices[ptr++] = b0;
+        indices[ptr++] = b1;
+      } else {
+        indices[ptr++] = t0;
+        indices[ptr++] = t1;
+        indices[ptr++] = b0;
+        indices[ptr++] = t1;
+        indices[ptr++] = b1;
+        indices[ptr++] = b0;
       }
-    : {
-        'sky-color': '#bae6fd',
-        'horizon-color': '#ecfdf5',
-        'fog-color': '#e2e8f0',
-        'fog-ground-blend': 0.45,
-        'horizon-fog-blend': 0.6,
-        'sky-horizon-blend': 0.75,
-      };
+    }
+  };
+
+  addSkirtWall(Array.from({ length: G }, (_, c) => ({ r: 0, c, nx: 0, nz: -1 })), true);
+  addSkirtWall(Array.from({ length: G }, (_, c) => ({ r: G - 1, c, nx: 0, nz: 1 })), false);
+  addSkirtWall(Array.from({ length: G }, (_, r) => ({ r, c: 0, nx: -1, nz: 0 })), false);
+  addSkirtWall(Array.from({ length: G }, (_, r) => ({ r, c: G - 1, nx: 1, nz: 0 })), true);
+
+  return { pos, norm, meta, indices: indices.subarray(0, ptr) };
 }
 
-function buildTextPillEl(text: string, variant: 'sea' | 'neighbor' | 'peak'): HTMLDivElement {
-  const el = document.createElement('div');
-  el.style.pointerEvents = variant === 'peak' ? 'auto' : 'none';
-  el.style.userSelect = 'none';
-  if (variant === 'sea') {
-    el.className =
-      'rounded-full border border-cyan-500/35 bg-cyan-950/75 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan-300 shadow backdrop-blur-sm';
-  } else if (variant === 'peak') {
-    el.className =
-      'cursor-pointer rounded-full border border-emerald-400/50 bg-zinc-950/85 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-emerald-300 shadow-md backdrop-blur-sm transition hover:scale-105';
-  } else {
-    el.className =
-      'rounded border border-white/15 bg-zinc-950/65 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-zinc-300 backdrop-blur-[2px]';
+function compileShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
+  const s = gl.createShader(type);
+  if (!s) return null;
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    gl.deleteShader(s);
+    return null;
   }
-  el.textContent = text;
-  return el;
+  return s;
 }
 
 export default function KarawangMap({ memberCount, projectCount }: KarawangMapProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
-  const zonePinButtonsRef = useRef<Record<string, HTMLButtonElement>>({});
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const markerRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const prefersReducedMotion = useReducedMotion();
-  const [webglReady] = useState(() => isWebGLSupported());
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
-  const [gestureMode, setGestureMode] = useState<GestureMode>('pan');
+  const [gestureMode, setGestureMode] = useState<GestureMode>('rotate');
   const [orbitPaused, setOrbitPaused] = useState(false);
-  const [isDraggingMap, setIsDraggingMap] = useState(false);
-  const [mapLoaded, setMapLoaded] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [webglError, setWebglError] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
   );
+
+  // Target & animated camera states inside refs for 60fps zero-rerender loop
+  const scrollTargetRef = useRef<CameraPose>(getScrollPose(0.25, Boolean(prefersReducedMotion)));
+  const desiredPoseRef = useRef<CameraPose>({ ...scrollTargetRef.current });
+  const currentPoseRef = useRef<CameraPose>({ ...scrollTargetRef.current });
 
   const orbitActiveRef = useRef(true);
   orbitActiveRef.current = activeZone === 'all' && !orbitPaused;
   const gestureModeRef = useRef<GestureMode>(gestureMode);
   gestureModeRef.current = gestureMode;
+  const activeZoneRef = useRef<ZoneId>(activeZone);
+  activeZoneRef.current = activeZone;
   const isDarkRef = useRef(isDark);
   isDarkRef.current = isDark;
-  const fallbackUsedRef = useRef(false);
-  const styleReadyOnceRef = useRef(false);
-  const prevIsDarkRef = useRef(isDark);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -446,289 +601,365 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     return () => mo.disconnect();
   }, []);
 
-  const focusZone = useCallback((zoneId: ZoneId) => {
-    setActiveZone(zoneId);
-    const map = mapRef.current;
-
-    if (zoneId === 'all') {
-      setOrbitPaused(false);
-      orbitActiveRef.current = true;
-      setGestureMode('pan');
-      if (map) {
-        const cam = getOrbitCamera(smoothProgress.get(), Boolean(prefersReducedMotion));
-        map.easeTo({
-          ...cam,
-          duration: 900,
-          essential: true,
-        });
+  useEffect(() => {
+    const unsub = smoothProgress.on('change', (latest) => {
+      const next = getScrollPose(latest, Boolean(prefersReducedMotion));
+      scrollTargetRef.current = next;
+      if (orbitActiveRef.current) {
+        desiredPoseRef.current = { ...next };
       }
-      return;
-    }
+    });
+    return unsub;
+  }, [prefersReducedMotion, smoothProgress]);
 
-    const zone = ZONES.find((z) => z.id === zoneId);
-    if (!zone) return;
+  const focusZone = useCallback(
+    (zoneId: ZoneId) => {
+      setActiveZone(zoneId);
+      if (zoneId === 'all') {
+        setOrbitPaused(false);
+        orbitActiveRef.current = true;
+        desiredPoseRef.current = { ...getScrollPose(smoothProgress.get(), Boolean(prefersReducedMotion)) };
+        return;
+      }
+      const zone = ZONES.find((z) => z.id === zoneId);
+      if (!zone) return;
+      setOrbitPaused(true);
+      orbitActiveRef.current = false;
+      desiredPoseRef.current = { ...zone.pose };
+    },
+    [prefersReducedMotion, smoothProgress]
+  );
+
+  const focusPeak = useCallback(() => {
+    setActiveZone('industri');
     setOrbitPaused(true);
     orbitActiveRef.current = false;
-    map?.flyTo({
-      center: zone.camera.center,
-      zoom: zone.camera.zoom,
-      pitch: zone.camera.pitch,
-      bearing: zone.camera.bearing,
-      duration: 1200,
-      essential: true,
-    });
-  }, [prefersReducedMotion, smoothProgress]);
-
-  // Initialize MapLibre WebGL 3D Terrain Map
-  useEffect(() => {
-    const container = mapContainerRef.current;
-    if (!container || !webglReady) return;
-
-    const initialCam = getOrbitCamera(smoothProgress.get(), Boolean(prefersReducedMotion));
-    const map = new maplibregl.Map({
-      container,
-      style: getOpenFreeMapStyleUrl(isDarkRef.current),
-      center: initialCam.center,
-      zoom: initialCam.zoom,
-      pitch: initialCam.pitch,
-      bearing: initialCam.bearing,
-      minZoom: 8.6,
-      maxZoom: 14,
-      maxPitch: 78,
-      maxBounds: [
-        [106.45, -7.15],
-        [108.25, -5.55],
-      ],
-      dragPan: true,
-      dragRotate: true,
-      touchZoomRotate: true,
-      touchPitch: true,
-      scrollZoom: false, // keep page scroll smooth while driving scroll orbit
-      attributionControl: { compact: true },
-    });
-
-    mapRef.current = map;
-
-    const pauseOnUserGesture = () => {
-      orbitActiveRef.current = false;
-      setOrbitPaused(true);
+    desiredPoseRef.current = {
+      yaw: 0.35,
+      pitch: 0.42,
+      distance: 1.55,
+      targetX: -0.46,
+      targetZ: 0.84,
     };
+  }, []);
 
-    map.on('mousedown', pauseOnUserGesture);
-    map.on('touchstart', pauseOnUserGesture);
-    map.on('dragstart', () => {
-      pauseOnUserGesture();
-      setIsDraggingMap(true);
-    });
-    map.on('dragend', () => setIsDraggingMap(false));
-    map.on('rotatestart', pauseOnUserGesture);
-    map.on('pitchstart', pauseOnUserGesture);
-
-    map.on('style.load', () => {
-      styleReadyOnceRef.current = true;
-      applyTerrainAndRegionLayers(map, isDarkRef.current);
-      setMapLoaded(true);
-    });
-
-    map.on('error', () => {
-      if (!fallbackUsedRef.current && !styleReadyOnceRef.current) {
-        fallbackUsedRef.current = true;
-        map.setStyle(createEsriFallbackStyle(isDarkRef.current));
-      }
-    });
-
-    map.on('load', () => {
-      // Ambient terrain labels anchored to coordinates on the 3D terrain mesh
-      const seaMarker = new maplibregl.Marker({
-        element: buildTextPillEl('LAUT JAWA', 'sea'),
-        anchor: 'center',
-      })
-        .setLngLat([107.43, -5.99])
-        .addTo(map);
-
-      const peakEl = buildTextPillEl('▲ GN. SANGGABUANA · 1.291M', 'peak');
-      peakEl.addEventListener('click', () => {
-        focusZone('industri');
-        map.flyTo({
-          center: [107.245, -6.545],
-          zoom: 11.45,
-          pitch: 72,
-          bearing: 26,
-          duration: 1300,
-          essential: true,
-        });
-      });
-      const peakMarker = new maplibregl.Marker({
-        element: peakEl,
-        anchor: 'bottom',
-      })
-        .setLngLat([107.226, -6.583])
-        .addTo(map);
-
-      const created: maplibregl.Marker[] = [seaMarker, peakMarker];
-
-      for (const n of NEIGHBOR_LABELS) {
-        created.push(
-          new maplibregl.Marker({
-            element: buildTextPillEl(n.name, 'neighbor'),
-            anchor: 'center',
-          })
-            .setLngLat([n.lon, n.lat])
-            .addTo(map)
-        );
-      }
-
-      // Interactive 3D Zone Pins
-      for (const zone of ZONES) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('aria-label', `Sorot zona ${zone.label}`);
-        btn.className = 'group flex cursor-pointer flex-col items-center focus:outline-none';
-        btn.innerHTML = `
-          <span data-pill class="whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur transition-transform duration-200 group-hover:scale-105">
-            ${zone.label}
-          </span>
-          <span class="mt-1 h-5 w-0.5" style="background:${zone.color}"></span>
-          <span class="h-2.5 w-2.5 rounded-full" style="background:${zone.color};box-shadow:0 0 12px ${zone.color}"></span>
-        `;
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          focusZone(zone.id);
-        });
-        zonePinButtonsRef.current[zone.id] = btn;
-
-        created.push(
-          new maplibregl.Marker({
-            element: btn,
-            anchor: 'bottom',
-          })
-            .setLngLat([zone.lon, zone.lat])
-            .addTo(map)
-        );
-      }
-
-      markersRef.current = created;
-    });
-
-    return () => {
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
-      zonePinButtonsRef.current = {};
-      map.remove();
-      mapRef.current = null;
-      setMapLoaded(false);
+  const zoomBy = useCallback((delta: number) => {
+    setOrbitPaused(true);
+    orbitActiveRef.current = false;
+    desiredPoseRef.current = {
+      ...desiredPoseRef.current,
+      distance: clamp(desiredPoseRef.current.distance + delta, 1.35, 3.25),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglReady]);
+  }, []);
 
-  // Sync pin highlight styling cleanly without recreating markers
+  // Main WebGL 3D Terrain Diorama setup & render loop
   useEffect(() => {
-    for (const zone of ZONES) {
-      const btn = zonePinButtonsRef.current[zone.id];
-      if (!btn) continue;
-      const pill = btn.querySelector<HTMLSpanElement>('[data-pill]');
-      if (!pill) continue;
-      const isSelected = activeZone === zone.id || (activeZone === 'all' && zone.id === 'kota');
-      pill.style.borderColor = zone.color;
-      pill.style.backgroundColor = isSelected
-        ? zone.color
-        : isDark
-          ? 'rgba(9, 9, 11, 0.9)'
-          : 'rgba(255, 255, 255, 0.94)';
-      pill.style.color = isSelected ? '#09090b' : isDark ? '#f4f4f5' : '#18181b';
-    }
-  }, [activeZone, isDark, mapLoaded]);
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
 
-  // Switch base vector style cleanly on theme toggle (style.load re-applies terrain + GeoJSON layers)
-  useEffect(() => {
-    if (prevIsDarkRef.current === isDark) return;
-    prevIsDarkRef.current = isDark;
-    const map = mapRef.current;
-    if (!map) return;
-
-    map.setStyle(fallbackUsedRef.current ? createEsriFallbackStyle(isDark) : getOpenFreeMapStyleUrl(isDark));
-  }, [isDark]);
-
-  // Smooth scroll-driven 3D camera orbit when scroll orbit is active
-  useEffect(() => {
-    const unsubscribe = smoothProgress.on('change', (latest) => {
-      const map = mapRef.current;
-      if (!map || !orbitActiveRef.current || prefersReducedMotion) return;
-      const cam = getOrbitCamera(latest, false);
-      map.jumpTo({
-        center: cam.center,
-        zoom: cam.zoom,
-        pitch: cam.pitch,
-        bearing: cam.bearing,
-      });
-    });
-    return unsubscribe;
-  }, [prefersReducedMotion, smoothProgress]);
-
-  // Toggle between manual 1-finger/left-drag Pan vs 1-finger/left-drag 3D Orbit Rotate (desktop + mobile)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapLoaded) return;
-
-    if (gestureMode === 'pan') {
-      map.dragPan.enable();
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) {
+      setWebglError(true);
       return;
     }
 
-    map.dragPan.disable();
-    const canvas = map.getCanvas();
-    const activePointers = new Map<number, { x: number; y: number }>();
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    if (!vs || !fs) {
+      setWebglError(true);
+      return;
+    }
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const prog = gl.createProgram();
+    if (!prog) {
+      setWebglError(true);
+      return;
+    }
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      setWebglError(true);
+      return;
+    }
+
+    const aPosLoc = gl.getAttribLocation(prog, 'aPos');
+    const aNormLoc = gl.getAttribLocation(prog, 'aNormal');
+    const aMetaLoc = gl.getAttribLocation(prog, 'aMeta');
+    const uMvpLoc = gl.getUniformLocation(prog, 'uMvp');
+    const uCamLoc = gl.getUniformLocation(prog, 'uCamPos');
+    const uTimeLoc = gl.getUniformLocation(prog, 'uTime');
+    const uIsDarkLoc = gl.getUniformLocation(prog, 'uIsDark');
+    const uFocusPosLoc = gl.getUniformLocation(prog, 'uFocusPos');
+    const uFocusColorLoc = gl.getUniformLocation(prog, 'uFocusColor');
+    const uFocusActiveLoc = gl.getUniformLocation(prog, 'uFocusActive');
+
+    let disposed = false;
+    let rafId = 0;
+    let bakedRef: BakedHeightData | null = null;
+    let indexCount = 0;
+
+    const posBuf = gl.createBuffer();
+    const normBuf = gl.createBuffer();
+    const metaBuf = gl.createBuffer();
+    const idxBuf = gl.createBuffer();
+
+    const resizeCanvas = () => {
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.floor(rect.width * dpr));
+      const h = Math.max(1, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+
+    const ro = new ResizeObserver(resizeCanvas);
+    ro.observe(stage);
+    resizeCanvas();
+
+    const img = new Image();
+    img.src = '/karawang-terrain.png';
+    img.onload = () => {
+      if (disposed) return;
+      const off = document.createElement('canvas');
+      off.width = img.width;
+      off.height = img.height;
+      const ctx = off.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0);
+      const imgData = ctx.getImageData(0, 0, img.width, img.height);
+      bakedRef = { width: img.width, height: img.height, data: imgData.data };
+
+      const geom = buildTerrainGeometry(bakedRef);
+      indexCount = geom.indices.length;
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, geom.pos, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, geom.norm, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, geom.meta, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geom.indices, gl.STATIC_DRAW);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+
+      const startMs = performance.now();
+      const tick = (nowMs: number) => {
+        if (disposed) return;
+        const tSec = (nowMs - startMs) * 0.001;
+
+        // Smooth camera interpolation toward desired pose
+        const cur = currentPoseRef.current;
+        const dst = desiredPoseRef.current;
+        const ease = 0.14;
+        cur.yaw = lerp(cur.yaw, dst.yaw, ease);
+        cur.pitch = lerp(cur.pitch, dst.pitch, ease);
+        cur.distance = lerp(cur.distance, dst.distance, ease);
+        cur.targetX = lerp(cur.targetX, dst.targetX, ease);
+        cur.targetZ = lerp(cur.targetZ, dst.targetZ, ease);
+
+        const dark = isDarkRef.current;
+        if (dark) {
+          gl.clearColor(0.02, 0.032, 0.052, 1.0);
+        } else {
+          gl.clearColor(0.92, 0.95, 0.94, 1.0);
+        }
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        const cosP = Math.cos(cur.pitch);
+        const eye: [number, number, number] = [
+          cur.targetX + Math.sin(cur.yaw) * cosP * cur.distance,
+          0.08 + Math.sin(cur.pitch) * cur.distance,
+          cur.targetZ + Math.cos(cur.yaw) * cosP * cur.distance,
+        ];
+        const center: [number, number, number] = [cur.targetX, 0.06, cur.targetZ];
+        const aspect = canvas.width / Math.max(1, canvas.height);
+        const proj = createPerspective((38 * Math.PI) / 180, aspect, 0.1, 20.0);
+        const view = createLookAt(eye, center, [0, 1, 0]);
+        const mvp = multiplyMat4(proj, view);
+
+        gl.useProgram(prog);
+        gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+        gl.uniform3fv(uCamLoc, eye);
+        gl.uniform1f(uTimeLoc, tSec);
+        gl.uniform1f(uIsDarkLoc, dark ? 1.0 : 0.0);
+
+        const zone = ZONES.find((z) => z.id === activeZoneRef.current);
+        if (zone) {
+          const [zx, zz] = lonLatToWorldXZ(zone.lon, zone.lat);
+          gl.uniform2f(uFocusPosLoc, zx, zz);
+          gl.uniform3fv(uFocusColorLoc, zone.rgb);
+          gl.uniform1f(uFocusActiveLoc, 1.0);
+        } else {
+          gl.uniform2f(uFocusPosLoc, 0, 0);
+          gl.uniform3f(uFocusColorLoc, 0.06, 0.85, 0.56);
+          gl.uniform1f(uFocusActiveLoc, 0.0);
+        }
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.enableVertexAttribArray(aPosLoc);
+        gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.enableVertexAttribArray(aNormLoc);
+        gl.vertexAttribPointer(aNormLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+        gl.enableVertexAttribArray(aMetaLoc);
+        gl.vertexAttribPointer(aMetaLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+        gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+
+        // Project 3D Terrain Pins & Territory Labels into exact screen pixels
+        if (bakedRef) {
+          const cssW = stage.clientWidth;
+          const cssH = stage.clientHeight;
+
+          const positionMarker = (id: string, lon: number, lat: number, extraY: number) => {
+            const el = markerRefs.current[id];
+            if (!el || !bakedRef) return;
+            const u = (lon - TERRAIN_BOUNDS.minLon) / (TERRAIN_BOUNDS.maxLon - TERRAIN_BOUNDS.minLon);
+            const v = (TERRAIN_BOUNDS.maxLat - lat) / (TERRAIN_BOUNDS.maxLat - TERRAIN_BOUNDS.minLat);
+            const [wx, wz] = lonLatToWorldXZ(lon, lat);
+            const wy = sampleBakedPixel(bakedRef, u, v).h * HEIGHT_SCALE + extraY;
+            const { sx, sy, visible } = projectToScreen(mvp, wx, wy, wz, cssW, cssH);
+            if (!visible) {
+              el.style.opacity = '0';
+              el.style.pointerEvents = 'none';
+            } else {
+              el.style.opacity = '1';
+              el.style.pointerEvents = el.dataset.interactive === 'true' ? 'auto' : 'none';
+              el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            }
+          };
+
+          for (const z of ZONES) {
+            positionMarker(`zone-${z.id}`, z.lon, z.lat, 0.025);
+          }
+          for (const lbl of AMBIENT_LABELS) {
+            positionMarker(`lbl-${lbl.id}`, lbl.lon, lbl.lat, lbl.kind === 'peak' ? 0.025 : 0.015);
+          }
+        }
+
+        rafId = requestAnimationFrame(tick);
+      };
+
+      rafId = requestAnimationFrame(tick);
+    };
+    img.onerror = () => {
+      if (!disposed) setWebglError(true);
+    };
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+      gl.deleteBuffer(posBuf);
+      gl.deleteBuffer(normBuf);
+      gl.deleteBuffer(metaBuf);
+      gl.deleteBuffer(idxBuf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    };
+  }, []);
+
+  // Unified Pointer Gesture Handling (Desktop mouse + Mobile 1-finger Rotate/Pan + 2-finger Pinch Zoom)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    let prevPinchDist = 0;
+
+    const pauseOrbit = () => {
       orbitActiveRef.current = false;
       setOrbitPaused(true);
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      setIsDraggingMap(true);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      pauseOrbit();
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      setIsDragging(true);
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
-        // Ignore if pointer capture isn't supported
+        // Ignore if not supported
+      }
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       }
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (gestureModeRef.current !== 'rotate') return;
-      if (activePointers.size !== 1 || !activePointers.has(e.pointerId)) return;
-      const prev = activePointers.get(e.pointerId)!;
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId)!;
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      const nextBearing = map.getBearing() + dx * 0.45;
-      const nextPitch = Math.max(15, Math.min(78, map.getPitch() - dy * 0.35));
-      map.jumpTo({
-        bearing: nextBearing,
-        pitch: nextPitch,
-      });
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (prevPinchDist > 0) {
+          const dd = (prevPinchDist - dist) * 0.008;
+          desiredPoseRef.current.distance = clamp(desiredPoseRef.current.distance + dd, 1.35, 3.25);
+        }
+        prevPinchDist = dist;
+        return;
+      }
+
+      if (pointers.size !== 1) return;
+
+      const isRightDrag = e.pointerType === 'mouse' && (e.buttons & 2) === 2;
+      const shouldPan = gestureModeRef.current === 'pan' || isRightDrag;
+
+      if (!shouldPan) {
+        desiredPoseRef.current.yaw -= dx * 0.0075;
+        desiredPoseRef.current.pitch = clamp(desiredPoseRef.current.pitch + dy * 0.006, 0.28, 1.32);
+      } else {
+        const yaw = desiredPoseRef.current.yaw;
+        const panScale = 0.0022 * desiredPoseRef.current.distance;
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const stepX = (-dx * cosY - dy * sinY) * panScale;
+        const stepZ = (dx * sinY - dy * cosY) * panScale;
+        desiredPoseRef.current.targetX = clamp(desiredPoseRef.current.targetX + stepX, -0.65, 0.65);
+        desiredPoseRef.current.targetZ = clamp(desiredPoseRef.current.targetZ + stepZ, -0.65, 0.65);
+      }
     };
 
     const onPointerEnd = (e: PointerEvent) => {
-      activePointers.delete(e.pointerId);
-      if (activePointers.size === 0) {
-        setIsDraggingMap(false);
-      }
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) prevPinchDist = 0;
+      if (pointers.size === 0) setIsDragging(false);
     };
+
+    const preventContext = (e: MouseEvent) => e.preventDefault();
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerEnd);
     canvas.addEventListener('pointercancel', onPointerEnd);
+    canvas.addEventListener('contextmenu', preventContext);
 
     return () => {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerEnd);
       canvas.removeEventListener('pointercancel', onPointerEnd);
-      map.dragPan.enable();
-      setIsDraggingMap(false);
+      canvas.removeEventListener('contextmenu', preventContext);
     };
-  }, [gestureMode, mapLoaded]);
+  }, []);
 
   const selectedZone = ZONES.find((z) => z.id === activeZone) || ZONES[1];
 
@@ -754,7 +985,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               Peta Karawang<span className="text-emerald-600 dark:text-emerald-400">.</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-              Peta 3D terrain interaktif dengan data elevasi asli (SRTM DEM)—dari dataran pesisir Laut Jawa, lembah Citarum, hingga puncak Gunung Sanggabuana 1.291m.
+              Diorama terrain 3D kustom dengan kontur elevasi asli Kabupaten Karawang—mulai dari pesisir Laut Jawa, lumbung padi, hingga puncak Gunung Sanggabuana.
             </p>
           </div>
 
@@ -811,13 +1042,16 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
         </motion.div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* WebGL 3D Terrain Viewport */}
-          <div className="relative min-h-[430px] overflow-hidden rounded-2xl border border-zinc-200 bg-[#05080d] shadow-sm dark:border-white/10 dark:shadow-none sm:min-h-[500px] lg:col-span-7">
+          {/* Custom Zero-Watermark WebGL 3D Terrain Diorama */}
+          <div
+            ref={stageRef}
+            className="relative min-h-[430px] overflow-hidden rounded-2xl border border-zinc-200 bg-[#05080d] shadow-sm dark:border-white/10 dark:shadow-none sm:min-h-[500px] lg:col-span-7"
+          >
             {/* Top Telemetry HUD */}
-            <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+            <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/90 px-2.5 py-1 text-zinc-700 shadow-sm backdrop-blur dark:border-white/15 dark:bg-zinc-950/80 dark:text-zinc-300">
                 <Waves className="h-3 w-3 text-cyan-600 dark:text-cyan-400" />
-                LAUT JAWA <span className="hidden sm:inline">· CITARUM</span> · SANGGABUANA
+                LAUT JAWA <span className="hidden sm:inline">· KARAWANG</span> · SANGGABUANA
               </span>
               <div className="pointer-events-auto flex items-center gap-1.5">
                 {orbitPaused ? (
@@ -839,65 +1073,49 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
             </div>
 
             {/* Bottom Interactive Mode Controls (Desktop & Mobile) */}
-            <div className="pointer-events-none absolute bottom-2.5 left-3 right-10 z-10 flex items-end justify-between gap-2">
+            <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2">
               <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 font-mono text-[10px] shadow backdrop-blur">
                 <button
                   type="button"
-                  onClick={() => {
-                    setOrbitPaused(true);
-                    orbitActiveRef.current = false;
-                    setGestureMode('pan');
-                  }}
-                  aria-pressed={gestureMode === 'pan'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
-                    gestureMode === 'pan'
-                      ? 'bg-emerald-400 text-zinc-950'
-                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Move className="h-3 w-3" />
-                  Geser
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOrbitPaused(true);
-                    orbitActiveRef.current = false;
-                    setGestureMode('rotate');
-                  }}
+                  onClick={() => setGestureMode('rotate')}
                   aria-pressed={gestureMode === 'rotate'}
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
                     gestureMode === 'rotate'
-                      ? 'bg-cyan-400 text-zinc-950'
+                      ? 'bg-emerald-400 text-zinc-950'
                       : 'text-zinc-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Rotate3d className="h-3 w-3" />
                   Putar 3D
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setGestureMode('pan')}
+                  aria-pressed={gestureMode === 'pan'}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
+                    gestureMode === 'pan'
+                      ? 'bg-cyan-400 text-zinc-950'
+                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Move className="h-3 w-3" />
+                  Geser
+                </button>
               </div>
 
               <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 shadow backdrop-blur">
                 <button
                   type="button"
-                  aria-label="Perbesar peta 3D"
-                  onClick={() => {
-                    setOrbitPaused(true);
-                    orbitActiveRef.current = false;
-                    mapRef.current?.zoomIn({ duration: 350 });
-                  }}
+                  aria-label="Perbesar terrain 3D"
+                  onClick={() => zoomBy(-0.28)}
                   className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-300 transition hover:bg-white/10 hover:text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
-                  aria-label="Perkecil peta 3D"
-                  onClick={() => {
-                    setOrbitPaused(true);
-                    orbitActiveRef.current = false;
-                    mapRef.current?.zoomOut({ duration: 350 });
-                  }}
+                  aria-label="Perkecil terrain 3D"
+                  onClick={() => zoomBy(0.28)}
                   className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-300 transition hover:bg-white/10 hover:text-white"
                 >
                   <Minus className="h-3.5 w-3.5" />
@@ -905,14 +1123,92 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               </div>
             </div>
 
-            {webglReady ? (
-              <div
-                ref={mapContainerRef}
-                className={`h-full min-h-[430px] w-full sm:min-h-[500px] ${
-                  isDraggingMap ? 'cursor-grabbing' : 'cursor-grab'
-                }`}
-                aria-label="Peta 3D Terrain Interaktif Kabupaten Karawang"
-              />
+            {!webglError ? (
+              <>
+                <canvas
+                  ref={canvasRef}
+                  className={`block h-full min-h-[430px] w-full touch-none select-none sm:min-h-[500px] ${
+                    isDragging ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
+                  aria-label="Diorama WebGL 3D Terrain Kabupaten Karawang"
+                />
+
+                {/* 3D Projected Territory & Peak Labels */}
+                <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+                  {AMBIENT_LABELS.map((lbl) =>
+                    lbl.kind === 'peak' ? (
+                      <button
+                        key={lbl.id}
+                        ref={(el) => {
+                          markerRefs.current[`lbl-${lbl.id}`] = el;
+                        }}
+                        data-interactive="true"
+                        type="button"
+                        onClick={focusPeak}
+                        style={{ opacity: 0 }}
+                        className="absolute top-0 left-0 cursor-pointer whitespace-nowrap rounded-full border border-emerald-400/60 bg-zinc-950/85 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-emerald-300 shadow-md backdrop-blur-sm transition-colors hover:bg-emerald-400 hover:text-zinc-950"
+                      >
+                        {lbl.text}
+                      </button>
+                    ) : (
+                      <span
+                        key={lbl.id}
+                        ref={(el) => {
+                          markerRefs.current[`lbl-${lbl.id}`] = el;
+                        }}
+                        data-interactive="false"
+                        style={{ opacity: 0 }}
+                        className={
+                          lbl.kind === 'sea'
+                            ? 'absolute top-0 left-0 whitespace-nowrap rounded-full border border-cyan-500/40 bg-cyan-950/80 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] text-cyan-300 backdrop-blur-sm'
+                            : 'absolute top-0 left-0 whitespace-nowrap rounded border border-white/15 bg-zinc-950/65 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold tracking-wider text-zinc-300 backdrop-blur-[2px]'
+                        }
+                      >
+                        {lbl.text}
+                      </span>
+                    )
+                  )}
+
+                  {/* 3D Floating Upright Zone Pins */}
+                  {ZONES.map((zone) => {
+                    const isSelected = activeZone === zone.id || (activeZone === 'all' && zone.id === 'kota');
+                    return (
+                      <button
+                        key={zone.id}
+                        ref={(el) => {
+                          markerRefs.current[`zone-${zone.id}`] = el;
+                        }}
+                        data-interactive="true"
+                        type="button"
+                        onClick={() => focusZone(zone.id)}
+                        aria-label={`Sorot zona ${zone.label}`}
+                        style={{ opacity: 0 }}
+                        className="group absolute top-0 left-0 flex cursor-pointer flex-col items-center focus:outline-none"
+                      >
+                        <span
+                          className="whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-lg backdrop-blur transition-transform duration-150 group-hover:scale-105"
+                          style={{
+                            borderColor: zone.color,
+                            backgroundColor: isSelected
+                              ? zone.color
+                              : isDark
+                                ? 'rgba(9, 9, 11, 0.9)'
+                                : 'rgba(255, 255, 255, 0.94)',
+                            color: isSelected ? '#09090b' : isDark ? '#f4f4f5' : '#18181b',
+                          }}
+                        >
+                          {zone.label}
+                        </span>
+                        <span className="mt-0.5 h-5 w-0.5" style={{ backgroundColor: zone.color }} />
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: zone.color, boxShadow: `0 0 12px ${zone.color}` }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
               <div className="flex h-full min-h-[430px] flex-col items-center justify-center p-6 text-center text-zinc-400 sm:min-h-[500px]">
                 <Mountain className="mb-3 h-8 w-8 text-emerald-400" />
