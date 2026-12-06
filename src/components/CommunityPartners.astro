@@ -131,7 +131,7 @@ const remainingSlots = partners.length >= 3 ? [] : OPEN_SLOTS.slice(0, 3 - partn
     </div>
   </div>
 
-  <PartnerApplyModal client:only="react" />
+  <PartnerApplyModal client:visible={{ rootMargin: '250px' }} />
 </section>
 
 <script>

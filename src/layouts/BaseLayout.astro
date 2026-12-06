@@ -180,13 +180,27 @@ const allSchemas = [
     <link
       href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&f[]=sentient@400i&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&f[]=sentient@400i&display=swap"
+        rel="stylesheet"
+      />
+      <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <style is:global>
       html {
         color-scheme: light;
@@ -499,9 +513,24 @@ const allSchemas = [
             let isPressed = false;
             let cursorRaf = 0;
 
+            const scheduleCursor = () => {
+              if (cursorVisible && !cursorRaf) {
+                cursorRaf = requestAnimationFrame(renderCursor);
+              }
+            };
+
             const renderCursor = () => {
-              rx += (tx - rx) * 0.22;
-              ry += (ty - ry) * 0.22;
+              const dx = tx - rx;
+              const dy = ty - ry;
+              const settled = Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25;
+
+              if (settled) {
+                rx = tx;
+                ry = ty;
+              } else {
+                rx += dx * 0.22;
+                ry += dy * 0.22;
+              }
 
               const ringScale = isTextField ? 0.5 : isPressed ? 0.82 : isHovering ? 1.55 : 1;
               const dotScale = isTextField ? 0 : isPressed ? 1.35 : isHovering ? 0.65 : 1;
@@ -515,7 +544,7 @@ const allSchemas = [
               cursorRing.classList.toggle('border-emerald-400', isHovering);
               cursorRing.classList.toggle('bg-emerald-500/10', isHovering);
 
-              if (cursorVisible) {
+              if (cursorVisible && !settled) {
                 cursorRaf = requestAnimationFrame(renderCursor);
               } else {
                 cursorRaf = 0;
@@ -542,9 +571,7 @@ const allSchemas = [
                   document.documentElement.classList.add('kd-custom-cursor');
                 }
                 syncHoverState(e.target);
-                if (!cursorRaf) {
-                  cursorRaf = requestAnimationFrame(renderCursor);
-                }
+                scheduleCursor();
               },
               { passive: true }
             );
@@ -553,6 +580,7 @@ const allSchemas = [
               'mouseover',
               (e) => {
                 syncHoverState(e.target);
+                scheduleCursor();
               },
               { passive: true }
             );
@@ -561,6 +589,7 @@ const allSchemas = [
               'mousedown',
               () => {
                 isPressed = true;
+                scheduleCursor();
               },
               { passive: true }
             );
@@ -569,6 +598,7 @@ const allSchemas = [
               'mouseup',
               () => {
                 isPressed = false;
+                scheduleCursor();
               },
               { passive: true }
             );

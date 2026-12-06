@@ -4,3 +4,24 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/logo.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/footer-landscape.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/karawang-terrain.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/karawang-region.geojson
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og-cover.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/logo-square.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400

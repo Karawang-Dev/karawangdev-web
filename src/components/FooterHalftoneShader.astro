@@ -196,15 +196,15 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([0]));
 
-    let texW = 2048;
-    let texH = 1024;
+    let texW = 1024;
+    let texH = 512;
     let texReady = false;
+    let texStarted = false;
 
     const img = new Image();
-    img.src = '/footer-landscape.webp';
     img.onload = () => {
-      texW = img.naturalWidth || 2048;
-      texH = img.naturalHeight || 1024;
+      texW = img.naturalWidth || 1024;
+      texH = img.naturalHeight || 512;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -216,9 +216,15 @@
       drawFrame(performance.now());
     };
 
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const loadFooterTexture = () => {
+      if (texStarted) return;
+      texStarted = true;
+      img.src = '/footer-landscape.webp';
+    };
+
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const rect = parent.getBoundingClientRect();
       const w = Math.max(1, Math.floor(rect.width * dpr));
       const h = Math.max(1, Math.floor(rect.height * dpr));
@@ -316,18 +322,19 @@
     const io = new IntersectionObserver(
       (entries) => {
         isVisible = entries.some((entry) => entry.isIntersecting);
-        if (isVisible && !rafId) {
+        if (isVisible) {
+          loadFooterTexture();
           if (reduceMotion) {
             if (texReady) drawFrame(performance.now());
-          } else {
+          } else if (!rafId) {
             rafId = requestAnimationFrame(tick);
           }
-        } else if (!isVisible && rafId) {
+        } else if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
       },
-      { rootMargin: '160px' }
+      { rootMargin: '350px' }
     );
     io.observe(parent);
   };
