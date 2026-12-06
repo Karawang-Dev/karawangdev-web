@@ -282,19 +282,19 @@ const FRAGMENT_SHADER = `
     float border = vMeta.y;      // 0..1 Karawang border glow
     float elev = vMeta.z;        // 0..1 baked height
 
-    // Base slab edge skirt walls (ocean cutaway block vs solid terrain slab)
+    // Base slab edge skirt walls (monochrome cutaway block vs solid terrain slab)
     if (role < -0.5) {
       float band = smoothstep(-0.14, 0.06, vWorldPos.y);
       if (border < 0.15) {
-        vec3 deepCut = uIsDark > 0.5 ? vec3(0.015, 0.075, 0.14) : vec3(0.09, 0.36, 0.56);
-        vec3 topCut = uIsDark > 0.5 ? vec3(0.07, 0.38, 0.52) : vec3(0.28, 0.72, 0.86);
+        vec3 deepCut = uIsDark > 0.5 ? vec3(0.018, 0.022, 0.030) : vec3(0.62, 0.66, 0.69);
+        vec3 topCut = uIsDark > 0.5 ? vec3(0.072, 0.088, 0.105) : vec3(0.80, 0.84, 0.86);
         vec3 waterCut = mix(deepCut, topCut, pow(band, 1.25));
-        float meniscus = smoothstep(0.88, 1.0, band) * 0.45;
-        waterCut += vec3(0.32, 0.85, 0.95) * meniscus;
+        float meniscus = smoothstep(0.88, 1.0, band) * 0.42;
+        waterCut += vec3(0.55, 0.60, 0.64) * meniscus;
         gl_FragColor = vec4(waterCut, 1.0);
         return;
       }
-      vec3 skirtCol = uIsDark > 0.5 ? vec3(0.035, 0.055, 0.08) : vec3(0.76, 0.81, 0.80);
+      vec3 skirtCol = uIsDark > 0.5 ? vec3(0.035, 0.048, 0.062) : vec3(0.76, 0.80, 0.79);
       gl_FragColor = vec4(mix(skirtCol * 0.55, skirtCol * 1.2, band), 1.0);
       return;
     }
@@ -308,7 +308,7 @@ const FRAGMENT_SHADER = `
     vec3 bgCol = uIsDark > 0.5 ? vec3(0.02, 0.032, 0.052) : vec3(0.92, 0.95, 0.94);
 
     if (role < 0.15) {
-      // LAUT JAWA (Rich 3D animated waves, specular glints, depth shading & shoreline surf)
+      // LAUT JAWA (Monochrome architectural water: 3D swells, silver specular glints & surf ripples)
       vec2 xz = vWorldPos.xz;
       float p1 = xz.x * 11.0 + xz.y * 8.5 + uTime * 2.0;
       float p2 = xz.x * 19.0 - xz.y * 15.0 + uTime * 2.65;
@@ -321,37 +321,38 @@ const FRAGMENT_SHADER = `
       vec3 wN = normalize(vec3(-dHx, 1.0, -dHz));
 
       vec3 H = normalize(L + V);
-      float spec = pow(max(dot(wN, H), 0.0), 46.0);
-      float broadSpec = pow(max(dot(wN, H), 0.0), 10.0);
+      float spec = pow(max(dot(wN, H), 0.0), 48.0);
+      float broadSpec = pow(max(dot(wN, H), 0.0), 11.0);
       float wFresnel = pow(clamp(1.0 - max(dot(wN, V), 0.0), 0.0, 1.0), 3.0);
       float waveCrest = clamp(0.5 + 0.5 * (sin(p1) * 0.55 + cos(p2) * 0.45), 0.0, 1.0);
 
-      vec3 deepSea = uIsDark > 0.5 ? vec3(0.025, 0.14, 0.27) : vec3(0.14, 0.50, 0.74);
-      vec3 midSea = uIsDark > 0.5 ? vec3(0.05, 0.28, 0.42) : vec3(0.22, 0.64, 0.82);
-      vec3 shallowSea = uIsDark > 0.5 ? vec3(0.07, 0.48, 0.58) : vec3(0.36, 0.82, 0.90);
+      vec3 deepSea = uIsDark > 0.5 ? vec3(0.026, 0.034, 0.044) : vec3(0.75, 0.78, 0.80);
+      vec3 midSea = uIsDark > 0.5 ? vec3(0.058, 0.072, 0.088) : vec3(0.83, 0.86, 0.87);
+      vec3 shallowSea = uIsDark > 0.5 ? vec3(0.088, 0.106, 0.124) : vec3(0.88, 0.90, 0.91);
 
-      vec3 seaCol = mix(deepSea, midSea, waveCrest * 0.65);
-      seaCol = mix(seaCol, shallowSea, smoothstep(0.05, 0.85, border) * 0.82);
+      vec3 seaCol = mix(deepSea, midSea, waveCrest * 0.68);
+      seaCol = mix(seaCol, shallowSea, smoothstep(0.05, 0.85, border) * 0.72);
 
-      // Sun sparkles on wave facets + sky fresnel reflection
-      vec3 skyRef = uIsDark > 0.5 ? vec3(0.14, 0.62, 0.82) : vec3(0.75, 0.94, 1.0);
-      seaCol = mix(seaCol, skyRef, wFresnel * (uIsDark > 0.5 ? 0.42 : 0.36));
-      seaCol += vec3(0.18, 0.68, 0.85) * broadSpec * (uIsDark > 0.5 ? 0.24 : 0.16);
-      seaCol += vec3(0.72, 0.96, 1.0) * spec * (uIsDark > 0.5 ? 0.72 : 0.55);
+      // Monochrome silver sky reflection + crisp white-silver glints on wave crests
+      vec3 skyRef = uIsDark > 0.5 ? vec3(0.24, 0.29, 0.34) : vec3(0.95, 0.97, 0.98);
+      seaCol = mix(seaCol, skyRef, wFresnel * (uIsDark > 0.5 ? 0.36 : 0.32));
+      seaCol += vec3(0.45, 0.50, 0.55) * broadSpec * (uIsDark > 0.5 ? 0.22 : 0.16);
+      seaCol += vec3(0.86, 0.90, 0.94) * spec * (uIsDark > 0.5 ? 0.65 : 0.55);
 
-      // Subtle bathymetry coordinate lines underneath the waves
-      float gx = smoothstep(0.95, 1.0, abs(cos(xz.x * 26.0)));
-      float gz = smoothstep(0.95, 1.0, abs(cos(xz.y * 26.0)));
-      seaCol += vec3(0.10, 0.55, 0.68) * max(gx, gz) * 0.16;
+      // Subtle monochrome bathymetry grid underneath the waves
+      float gx = smoothstep(0.955, 1.0, abs(cos(xz.x * 26.0)));
+      float gz = smoothstep(0.955, 1.0, abs(cos(xz.y * 26.0)));
+      vec3 gridCol = uIsDark > 0.5 ? vec3(0.22, 0.26, 0.30) : vec3(0.55, 0.58, 0.61);
+      seaCol = mix(seaCol, gridCol, max(gx, gz) * 0.18);
 
-      // Rolling shoreline surf & whitewater seafoam breaking along north Karawang coast
+      // Rolling monochrome surf ripples breaking softly against north coastline
       float surfPhase = border * 28.0 - uTime * 3.4 + sin(xz.x * 16.0 + xz.y * 9.0) * 1.1;
       float surfBand = smoothstep(0.45, 0.95, sin(surfPhase)) * smoothstep(0.10, 0.65, border);
       float shoreFoam = smoothstep(0.58, 0.98, border) * (0.65 + 0.35 * sin(uTime * 2.8 + xz.x * 22.0));
-      vec3 foamCol = uIsDark > 0.5 ? vec3(0.52, 0.96, 0.92) : vec3(0.94, 0.99, 1.0);
-      seaCol = mix(seaCol, foamCol, clamp(surfBand * 0.42 + shoreFoam * 0.55, 0.0, 0.82));
+      vec3 foamCol = uIsDark > 0.5 ? vec3(0.58, 0.64, 0.68) : vec3(0.97, 0.98, 0.99);
+      seaCol = mix(seaCol, foamCol, clamp(surfBand * 0.38 + shoreFoam * 0.45, 0.0, 0.75));
 
-      gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.22), 1.0);
+      gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.25), 1.0);
       return;
     }
 
@@ -765,7 +766,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     resizeCanvas();
 
     const img = new Image();
-    img.src = '/karawang-terrain.png';
+    img.src = '/karawang-terrain.png?v=2';
     img.onload = () => {
       if (disposed) return;
       const off = document.createElement('canvas');
