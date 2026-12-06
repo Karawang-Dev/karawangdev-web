@@ -240,10 +240,15 @@ const VERTEX_SHADER = `
 
   void main() {
     vec3 pos = aPos;
-    // Gentle oceanic tide animation on Laut Jawa water surface
-    if (aMeta.x < 0.15 && aPos.y > -0.04) {
-      float wave = sin(aPos.x * 16.0 + uTime * 1.45) * cos(aPos.z * 14.0 - uTime * 1.1);
-      pos.y += wave * 0.004;
+    // Animated Laut Jawa swells on both water surface & cutaway ocean rim
+    bool isSeaSurface = aMeta.x > -0.25 && aMeta.x < 0.15;
+    bool isSeaTopSkirt = aMeta.x > -1.5 && aMeta.x < -0.5 && aMeta.y < 0.15;
+    if (isSeaSurface || isSeaTopSkirt) {
+      float w1 = sin(aPos.x * 11.0 + aPos.z * 8.5 + uTime * 2.0);
+      float w2 = cos(aPos.x * 19.0 - aPos.z * 15.0 + uTime * 2.65);
+      float w3 = sin((aPos.x + aPos.z) * 29.0 - uTime * 3.2);
+      float waveH = w1 * 0.0085 + w2 * 0.005 + w3 * 0.0025;
+      pos.y += 0.008 + waveH;
     }
     vWorldPos = pos;
     vNormal = aNormal;
@@ -277,10 +282,19 @@ const FRAGMENT_SHADER = `
     float border = vMeta.y;      // 0..1 Karawang border glow
     float elev = vMeta.z;        // 0..1 baked height
 
-    // Base slab edge skirt walls
+    // Base slab edge skirt walls (ocean cutaway block vs solid terrain slab)
     if (role < -0.5) {
+      float band = smoothstep(-0.14, 0.06, vWorldPos.y);
+      if (border < 0.15) {
+        vec3 deepCut = uIsDark > 0.5 ? vec3(0.015, 0.075, 0.14) : vec3(0.09, 0.36, 0.56);
+        vec3 topCut = uIsDark > 0.5 ? vec3(0.07, 0.38, 0.52) : vec3(0.28, 0.72, 0.86);
+        vec3 waterCut = mix(deepCut, topCut, pow(band, 1.25));
+        float meniscus = smoothstep(0.88, 1.0, band) * 0.45;
+        waterCut += vec3(0.32, 0.85, 0.95) * meniscus;
+        gl_FragColor = vec4(waterCut, 1.0);
+        return;
+      }
       vec3 skirtCol = uIsDark > 0.5 ? vec3(0.035, 0.055, 0.08) : vec3(0.76, 0.81, 0.80);
-      float band = smoothstep(-0.18, 0.08, vWorldPos.y);
       gl_FragColor = vec4(mix(skirtCol * 0.55, skirtCol * 1.2, band), 1.0);
       return;
     }
@@ -290,21 +304,54 @@ const FRAGMENT_SHADER = `
     float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.8);
 
     // Subtle distance fog at diorama boundaries
-    float edgeFade = smoothstep(0.95, 1.42, max(abs(vWorldPos.x), abs(vWorldPos.z)));
+    float edgeFade = smoothstep(0.96, 1.44, max(abs(vWorldPos.x), abs(vWorldPos.z)));
     vec3 bgCol = uIsDark > 0.5 ? vec3(0.02, 0.032, 0.052) : vec3(0.92, 0.95, 0.94);
 
     if (role < 0.15) {
-      // LAUT JAWA (Ocean + bathymetry grid + coastline surf)
-      vec3 deepSea = uIsDark > 0.5 ? vec3(0.015, 0.055, 0.095) : vec3(0.72, 0.88, 0.96);
-      vec3 coastSea = uIsDark > 0.5 ? vec3(0.04, 0.16, 0.23) : vec3(0.56, 0.82, 0.93);
-      float gx = smoothstep(0.93, 1.0, abs(cos(vWorldPos.x * 26.0)));
-      float gz = smoothstep(0.93, 1.0, abs(cos(vWorldPos.z * 26.0)));
-      float grid = max(gx, gz) * 0.22;
-      float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 24.0 + vWorldPos.z * 18.0 - uTime * 1.8);
-      vec3 seaCol = mix(deepSea, coastSea, border * 0.85 + ripple * 0.12);
-      seaCol += vec3(0.06, 0.45, 0.55) * grid;
-      seaCol += vec3(0.08, 0.72, 0.65) * pow(border, 1.7) * 0.65;
-      gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.65), 1.0);
+      // LAUT JAWA (Rich 3D animated waves, specular glints, depth shading & shoreline surf)
+      vec2 xz = vWorldPos.xz;
+      float p1 = xz.x * 11.0 + xz.y * 8.5 + uTime * 2.0;
+      float p2 = xz.x * 19.0 - xz.y * 15.0 + uTime * 2.65;
+      float p3 = (xz.x + xz.y) * 29.0 - uTime * 3.2;
+      float p4 = xz.x * 43.0 - xz.y * 37.0 + uTime * 4.1;
+
+      // Analytical wave gradient for shimmering 3D water normals
+      float dHx = cos(p1) * 0.09 + (-sin(p2)) * 0.095 + cos(p3) * 0.072 + cos(p4) * 0.042;
+      float dHz = cos(p1) * 0.072 + sin(p2) * 0.075 + cos(p3) * 0.072 - cos(p4) * 0.036;
+      vec3 wN = normalize(vec3(-dHx, 1.0, -dHz));
+
+      vec3 H = normalize(L + V);
+      float spec = pow(max(dot(wN, H), 0.0), 46.0);
+      float broadSpec = pow(max(dot(wN, H), 0.0), 10.0);
+      float wFresnel = pow(clamp(1.0 - max(dot(wN, V), 0.0), 0.0, 1.0), 3.0);
+      float waveCrest = clamp(0.5 + 0.5 * (sin(p1) * 0.55 + cos(p2) * 0.45), 0.0, 1.0);
+
+      vec3 deepSea = uIsDark > 0.5 ? vec3(0.025, 0.14, 0.27) : vec3(0.14, 0.50, 0.74);
+      vec3 midSea = uIsDark > 0.5 ? vec3(0.05, 0.28, 0.42) : vec3(0.22, 0.64, 0.82);
+      vec3 shallowSea = uIsDark > 0.5 ? vec3(0.07, 0.48, 0.58) : vec3(0.36, 0.82, 0.90);
+
+      vec3 seaCol = mix(deepSea, midSea, waveCrest * 0.65);
+      seaCol = mix(seaCol, shallowSea, smoothstep(0.05, 0.85, border) * 0.82);
+
+      // Sun sparkles on wave facets + sky fresnel reflection
+      vec3 skyRef = uIsDark > 0.5 ? vec3(0.14, 0.62, 0.82) : vec3(0.75, 0.94, 1.0);
+      seaCol = mix(seaCol, skyRef, wFresnel * (uIsDark > 0.5 ? 0.42 : 0.36));
+      seaCol += vec3(0.18, 0.68, 0.85) * broadSpec * (uIsDark > 0.5 ? 0.24 : 0.16);
+      seaCol += vec3(0.72, 0.96, 1.0) * spec * (uIsDark > 0.5 ? 0.72 : 0.55);
+
+      // Subtle bathymetry coordinate lines underneath the waves
+      float gx = smoothstep(0.95, 1.0, abs(cos(xz.x * 26.0)));
+      float gz = smoothstep(0.95, 1.0, abs(cos(xz.y * 26.0)));
+      seaCol += vec3(0.10, 0.55, 0.68) * max(gx, gz) * 0.16;
+
+      // Rolling shoreline surf & whitewater seafoam breaking along north Karawang coast
+      float surfPhase = border * 28.0 - uTime * 3.4 + sin(xz.x * 16.0 + xz.y * 9.0) * 1.1;
+      float surfBand = smoothstep(0.45, 0.95, sin(surfPhase)) * smoothstep(0.10, 0.65, border);
+      float shoreFoam = smoothstep(0.58, 0.98, border) * (0.65 + 0.35 * sin(uTime * 2.8 + xz.x * 22.0));
+      vec3 foamCol = uIsDark > 0.5 ? vec3(0.52, 0.96, 0.92) : vec3(0.94, 0.99, 1.0);
+      seaCol = mix(seaCol, foamCol, clamp(surfBand * 0.42 + shoreFoam * 0.55, 0.0, 0.82));
+
+      gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.22), 1.0);
       return;
     }
 
@@ -421,7 +468,7 @@ function buildTerrainGeometry(baked: BakedHeightData) {
       const u = c / (G - 1);
       const wx = (u - 0.5) * 2.0;
       const sample = sampleBakedPixel(baked, u, v);
-      const wy = sample.h * HEIGHT_SCALE;
+      const wy = sample.role < 0.15 ? 0.0 : Math.max(sample.h * HEIGHT_SCALE, 0.026);
 
       const vi = r * G + c;
       heights[vi] = wy;
@@ -496,7 +543,7 @@ function buildTerrainGeometry(baked: BakedHeightData) {
       norm[sv * 3 + 1] = 0;
       norm[sv * 3 + 2] = pt.nz;
       meta[sv * 3 + 0] = -1.0;
-      meta[sv * 3 + 1] = 0;
+      meta[sv * 3 + 1] = meta[src * 3 + 0];
       meta[sv * 3 + 2] = 0;
       sv++;
 
@@ -507,8 +554,8 @@ function buildTerrainGeometry(baked: BakedHeightData) {
       norm[sv * 3 + 0] = pt.nx;
       norm[sv * 3 + 1] = 0;
       norm[sv * 3 + 2] = pt.nz;
-      meta[sv * 3 + 0] = -1.0;
-      meta[sv * 3 + 1] = 0;
+      meta[sv * 3 + 0] = -2.0;
+      meta[sv * 3 + 1] = meta[src * 3 + 0];
       meta[sv * 3 + 2] = 0;
       sv++;
     }
@@ -846,7 +893,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
             const u = (lon - TERRAIN_BOUNDS.minLon) / (TERRAIN_BOUNDS.maxLon - TERRAIN_BOUNDS.minLon);
             const v = (TERRAIN_BOUNDS.maxLat - lat) / (TERRAIN_BOUNDS.maxLat - TERRAIN_BOUNDS.minLat);
             const [wx, wz] = lonLatToWorldXZ(lon, lat);
-            const wy = sampleBakedPixel(bakedRef, u, v).h * HEIGHT_SCALE + extraY;
+            const s = sampleBakedPixel(bakedRef, u, v);
+            const wy = (s.role < 0.15 ? 0.008 : Math.max(s.h * HEIGHT_SCALE, 0.026)) + extraY;
             const { sx, sy, visible } = projectToScreen(mvp, wx, wy, wz, cssW, cssH);
             if (!visible) {
               el.style.opacity = '0';
@@ -862,7 +910,12 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
             positionMarker(`zone-${z.id}`, z.lon, z.lat, 0.025);
           }
           for (const lbl of AMBIENT_LABELS) {
-            positionMarker(`lbl-${lbl.id}`, lbl.lon, lbl.lat, lbl.kind === 'peak' ? 0.025 : 0.015);
+            positionMarker(
+              `lbl-${lbl.id}`,
+              lbl.lon,
+              lbl.lat,
+              lbl.kind === 'peak' || lbl.kind === 'sea' ? 0.028 : 0.015
+            );
           }
         }
 
