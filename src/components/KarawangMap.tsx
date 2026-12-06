@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Cloud,
+  CloudLightning,
+  CloudRain,
   Compass,
   Factory,
   Layers,
@@ -10,6 +13,7 @@ import {
   Rotate3d,
   RotateCcw,
   Sprout,
+  Sun,
   Terminal,
   Waves,
 } from 'lucide-react';
@@ -23,6 +27,13 @@ interface KarawangMapProps {
 }
 
 type ZoneId = 'all' | 'sawah' | 'kota' | 'industri';
+type WeatherKind = 'clear' | 'cloudy' | 'rain' | 'storm';
+
+interface LiveWeatherState {
+  kind: WeatherKind;
+  label: string;
+  tempC: number | null;
+}
 
 interface CameraPose {
   yaw: number;
@@ -272,6 +283,13 @@ const FRAGMENT_SHADER = `
   uniform vec2 uFocusPos;
   uniform vec3 uFocusColor;
   uniform float uFocusActive;
+  uniform float uRain;
+  uniform float uCloud;
+  uniform float uFlash;
+
+  float hash12(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
 
   void main() {
     vec3 N = normalize(vNormal);
@@ -352,6 +370,22 @@ const FRAGMENT_SHADER = `
       vec3 foamCol = uIsDark > 0.5 ? vec3(0.58, 0.64, 0.68) : vec3(0.97, 0.98, 0.99);
       seaCol = mix(seaCol, foamCol, clamp(surfBand * 0.38 + shoreFoam * 0.45, 0.0, 0.75));
 
+      // Raindrop concentric impact ripples across Laut Jawa during rain/storm
+      if (uRain > 0.02) {
+        vec2 rc = xz * 11.5;
+        vec2 ri = floor(rc);
+        vec2 rf = fract(rc) - 0.5;
+        float h = hash12(ri);
+        float age = fract(uTime * (0.85 + h * 0.55) + h * 6.28);
+        vec2 dropOffset = vec2(hash12(ri + 7.1) - 0.5, hash12(ri + 13.7) - 0.5) * 0.45;
+        float dist = length(rf - dropOffset);
+        float rad = age * 0.42;
+        float ring = smoothstep(0.055, 0.0, abs(dist - rad)) * (1.0 - age) * step(0.28, h);
+        vec3 rippleCol = uIsDark > 0.5 ? vec3(0.78, 0.84, 0.88) : vec3(0.98, 0.99, 1.0);
+        seaCol = mix(seaCol, rippleCol, clamp(ring * uRain * 0.68, 0.0, 0.72));
+      }
+
+      seaCol += vec3(0.32, 0.38, 0.44) * uFlash * 0.35;
       gl_FragColor = vec4(mix(seaCol, bgCol, edgeFade * 0.25), 1.0);
       return;
     }
@@ -386,6 +420,12 @@ const FRAGMENT_SHADER = `
 
     // Subtle sunlit ridge & emerald atmospheric rim
     vec3 lit = terrain * (0.56 + 0.78 * ndl + 0.24 * hemi);
+    // Wet surface sheen & overcast cooling during cloudy/rainy telemetry
+    vec3 H = normalize(L + V);
+    float wetSpec = pow(max(dot(N, H), 0.0), 28.0) * uRain * 0.24;
+    lit = mix(lit, lit * (uIsDark > 0.5 ? vec3(0.76, 0.80, 0.84) : vec3(0.84, 0.87, 0.88)), uCloud * 0.34);
+    lit += vec3(0.78, 0.84, 0.86) * wetSpec;
+    lit += vec3(0.28, 0.34, 0.38) * uFlash * 0.35;
     lit += vec3(0.14, 0.85, 0.60) * fresnel * (uIsDark > 0.5 ? 0.35 : 0.18);
 
     // Crisp topographic contour steps (stronger on slopes & Sanggabuana mountain)
@@ -405,6 +445,43 @@ const FRAGMENT_SHADER = `
     }
 
     gl_FragColor = vec4(mix(lit, bgCol, edgeFade * 0.4), 1.0);
+  }
+`;
+
+const RAIN_VERTEX_SHADER = `
+  attribute vec4 aDrop; // xz = position, z = initial y phase (0..1.45), w = fall speed
+  attribute float aEnd; // 0.0 = top trail, 1.0 = bottom tip
+
+  uniform mat4 uMvp;
+  uniform float uTime;
+  uniform float uRain;
+
+  varying float vAlpha;
+
+  void main() {
+    float y = mod(aDrop.z - uTime * aDrop.w, 1.45) - 0.05;
+    float len = mix(0.06, 0.13, uRain);
+    vec3 pos = vec3(aDrop.x, y, aDrop.y);
+    if (aEnd < 0.5) {
+      pos += vec3(0.028 * len, len, 0.012 * len);
+    }
+    float skyFade = smoothstep(1.38, 1.05, pos.y) * smoothstep(-0.04, 0.08, pos.y);
+    vAlpha = aEnd * skyFade;
+    gl_Position = uMvp * vec4(pos, 1.0);
+  }
+`;
+
+const RAIN_FRAGMENT_SHADER = `
+  precision mediump float;
+  uniform float uRain;
+  uniform float uIsDark;
+  varying float vAlpha;
+
+  void main() {
+    vec3 dropCol = uIsDark > 0.5 ? vec3(0.84, 0.88, 0.92) : vec3(0.26, 0.32, 0.38);
+    float alpha = vAlpha * uRain * (uIsDark > 0.5 ? 0.42 : 0.36);
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(dropCol, alpha);
   }
 `;
 
@@ -614,9 +691,19 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
   const [orbitPaused, setOrbitPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [webglError, setWebglError] = useState(false);
+  const [liveWeather, setLiveWeather] = useState<LiveWeatherState>({
+    kind: 'clear',
+    label: 'Cerah',
+    tempC: null,
+  });
+  const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
   );
+
+  const effectiveWeather: WeatherKind = weatherOverride ?? liveWeather.kind;
+  const effectiveWeatherRef = useRef<WeatherKind>(effectiveWeather);
+  effectiveWeatherRef.current = effectiveWeather;
 
   // Target & animated camera states inside refs for 60fps zero-rerender loop
   const scrollTargetRef = useRef<CameraPose>(getScrollPose(0.25, Boolean(prefersReducedMotion)));
@@ -642,6 +729,32 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     const mo = new MutationObserver(sync);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/v1/weather.json', { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<Partial<LiveWeatherState>>) : null))
+      .then((data) => {
+        if (!data || !data.kind) return;
+        setLiveWeather({
+          kind: data.kind,
+          label: data.label || 'Cerah',
+          tempC: typeof data.tempC === 'number' ? data.tempC : null,
+        });
+      })
+      .catch(() => {
+        // Silent fallback when weather API is unavailable
+      });
+    return () => controller.abort();
+  }, []);
+
+  const cycleWeatherPreview = useCallback(() => {
+    const order: Array<WeatherKind | null> = [null, 'rain', 'storm', 'cloudy', 'clear'];
+    setWeatherOverride((prev) => {
+      const idx = order.indexOf(prev);
+      return order[(idx + 1) % order.length];
+    });
   }, []);
 
   useEffect(() => {
@@ -737,6 +850,55 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     const uFocusPosLoc = gl.getUniformLocation(prog, 'uFocusPos');
     const uFocusColorLoc = gl.getUniformLocation(prog, 'uFocusColor');
     const uFocusActiveLoc = gl.getUniformLocation(prog, 'uFocusActive');
+    const uRainLoc = gl.getUniformLocation(prog, 'uRain');
+    const uCloudLoc = gl.getUniformLocation(prog, 'uCloud');
+    const uFlashLoc = gl.getUniformLocation(prog, 'uFlash');
+
+    // Optional GPU Rain Streak pass (ZERO CPU updates per frame)
+    const rVs = compileShader(gl, gl.VERTEX_SHADER, RAIN_VERTEX_SHADER);
+    const rFs = compileShader(gl, gl.FRAGMENT_SHADER, RAIN_FRAGMENT_SHADER);
+    const rainProg = rVs && rFs ? gl.createProgram() : null;
+    if (rainProg && rVs && rFs) {
+      gl.attachShader(rainProg, rVs);
+      gl.attachShader(rainProg, rFs);
+      gl.linkProgram(rainProg);
+    }
+    const rainReady = Boolean(rainProg && gl.getProgramParameter(rainProg, gl.LINK_STATUS));
+    const rDropLoc = rainReady && rainProg ? gl.getAttribLocation(rainProg, 'aDrop') : -1;
+    const rEndLoc = rainReady && rainProg ? gl.getAttribLocation(rainProg, 'aEnd') : -1;
+    const rMvpLoc = rainReady && rainProg ? gl.getUniformLocation(rainProg, 'uMvp') : null;
+    const rTimeLoc = rainReady && rainProg ? gl.getUniformLocation(rainProg, 'uTime') : null;
+    const rRainLoc = rainReady && rainProg ? gl.getUniformLocation(rainProg, 'uRain') : null;
+    const rDarkLoc = rainReady && rainProg ? gl.getUniformLocation(rainProg, 'uIsDark') : null;
+
+    const DROP_COUNT = 220;
+    const rainDrops = new Float32Array(DROP_COUNT * 2 * 4);
+    const rainEnds = new Float32Array(DROP_COUNT * 2);
+    for (let i = 0; i < DROP_COUNT; i++) {
+      // Deterministic pseudo-random spread across [-1.15, 1.15] XZ arena
+      const h1 = Math.sin(i * 12.9898) * 43758.5453;
+      const h2 = Math.sin(i * 78.233 + 1.7) * 28461.1234;
+      const h3 = Math.sin(i * 39.425 + 4.3) * 19384.6712;
+      const rx = ((h1 - Math.floor(h1)) - 0.5) * 2.25;
+      const rz = ((h2 - Math.floor(h2)) - 0.5) * 2.25;
+      const phaseY = (h3 - Math.floor(h3)) * 1.45;
+      const speed = 1.65 + (h3 - Math.floor(h3)) * 0.75;
+
+      const v0 = i * 2;
+      const v1 = v0 + 1;
+      rainDrops.set([rx, rz, phaseY, speed], v0 * 4);
+      rainDrops.set([rx, rz, phaseY, speed], v1 * 4);
+      rainEnds[v0] = 0.0;
+      rainEnds[v1] = 1.0;
+    }
+    const rainDropBuf = rainReady ? gl.createBuffer() : null;
+    const rainEndBuf = rainReady ? gl.createBuffer() : null;
+    if (rainReady && rainDropBuf && rainEndBuf) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, rainDropBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, rainDrops, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, rainEndBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, rainEnds, gl.STATIC_DRAW);
+    }
 
     let disposed = false;
     let rafId = 0;
@@ -803,6 +965,10 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       let prevTickMs = 0;
       let slowFrames = 0;
       let throttleMode = isSoftwareGpu;
+      let curRain = 0;
+      let curCloud = 0;
+      let nextBoltSec = 4.2;
+      let curFlash = 0;
       const tick = (nowMs: number) => {
         if (disposed || !inView || document.hidden) {
           rafId = 0;
@@ -850,11 +1016,26 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
         const view = createLookAt(eye, center, [0, 1, 0]);
         const mvp = multiplyMat4(proj, view);
 
+        const weather = effectiveWeatherRef.current;
+        const targetRain = weather === 'storm' ? 1.0 : weather === 'rain' ? 0.84 : 0.0;
+        const targetCloud = weather === 'storm' || weather === 'rain' ? 1.0 : weather === 'cloudy' ? 0.65 : 0.0;
+        curRain = lerp(curRain, targetRain, 0.08);
+        curCloud = lerp(curCloud, targetCloud, 0.08);
+        if (weather === 'storm' && tSec > nextBoltSec) {
+          curFlash = 0.42;
+          nextBoltSec = tSec + 3.2 + (Math.abs(Math.sin(tSec * 7.3)) * 4.5);
+        } else {
+          curFlash *= 0.84;
+        }
+
         gl.useProgram(prog);
         gl.uniformMatrix4fv(uMvpLoc, false, mvp);
         gl.uniform3fv(uCamLoc, eye);
         gl.uniform1f(uTimeLoc, tSec);
         gl.uniform1f(uIsDarkLoc, dark ? 1.0 : 0.0);
+        gl.uniform1f(uRainLoc, curRain);
+        gl.uniform1f(uCloudLoc, curCloud);
+        gl.uniform1f(uFlashLoc, curFlash);
 
         const zone = ZONES.find((z) => z.id === activeZoneRef.current);
         if (zone) {
@@ -882,6 +1063,29 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
         gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+
+        if (rainReady && rainProg && rainDropBuf && rainEndBuf && curRain > 0.02 && !throttleMode) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          gl.useProgram(rainProg);
+          gl.uniformMatrix4fv(rMvpLoc, false, mvp);
+          gl.uniform1f(rTimeLoc, tSec);
+          gl.uniform1f(rRainLoc, curRain);
+          gl.uniform1f(rDarkLoc, dark ? 1.0 : 0.0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, rainDropBuf);
+          gl.enableVertexAttribArray(rDropLoc);
+          gl.vertexAttribPointer(rDropLoc, 4, gl.FLOAT, false, 0, 0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, rainEndBuf);
+          gl.enableVertexAttribArray(rEndLoc);
+          gl.vertexAttribPointer(rEndLoc, 1, gl.FLOAT, false, 0, 0);
+
+          gl.drawArrays(gl.LINES, 0, DROP_COUNT * 2);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
 
         // Project 3D Terrain Pins & Territory Labels into exact screen pixels
         if (bakedRef) {
@@ -957,6 +1161,11 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       gl.deleteBuffer(normBuf);
       gl.deleteBuffer(metaBuf);
       gl.deleteBuffer(idxBuf);
+      if (rainDropBuf) gl.deleteBuffer(rainDropBuf);
+      if (rainEndBuf) gl.deleteBuffer(rainEndBuf);
+      if (rainProg) gl.deleteProgram(rainProg);
+      if (rVs) gl.deleteShader(rVs);
+      if (rFs) gl.deleteShader(rFs);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
@@ -1126,10 +1335,42 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           >
             {/* Top Telemetry HUD */}
             <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/90 px-2.5 py-1 text-zinc-700 shadow-sm backdrop-blur dark:border-white/15 dark:bg-zinc-950/80 dark:text-zinc-300">
-                <Waves className="h-3 w-3 text-cyan-600 dark:text-cyan-400" />
-                LAUT JAWA <span className="hidden sm:inline">· KARAWANG</span> · SANGGABUANA
-              </span>
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/90 px-2.5 py-1 text-zinc-700 shadow-sm backdrop-blur dark:border-white/15 dark:bg-zinc-950/80 dark:text-zinc-300">
+                  <Waves className="h-3 w-3 text-zinc-500 dark:text-zinc-400" />
+                  LAUT JAWA <span className="hidden sm:inline">· KARAWANG</span> · SANGGABUANA
+                </span>
+
+                <button
+                  type="button"
+                  onClick={cycleWeatherPreview}
+                  title="Klik untuk ganti simulasi cuaca (Live / Hujan / Petir / Mendung / Cerah)"
+                  aria-label="Status cuaca realtime Karawang dan simulasi atmosfer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/90 px-2.5 py-1 text-zinc-700 shadow-sm backdrop-blur transition hover:border-emerald-500/60 hover:text-zinc-950 dark:border-white/15 dark:bg-zinc-950/80 dark:text-zinc-200 dark:hover:border-emerald-400/50"
+                >
+                  {effectiveWeather === 'storm' ? (
+                    <CloudLightning className="h-3 w-3 text-amber-500 dark:text-amber-400" />
+                  ) : effectiveWeather === 'rain' ? (
+                    <CloudRain className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                  ) : effectiveWeather === 'cloudy' ? (
+                    <Cloud className="h-3 w-3 text-zinc-500 dark:text-zinc-400" />
+                  ) : (
+                    <Sun className="h-3 w-3 text-amber-500 dark:text-amber-300" />
+                  )}
+                  <span>
+                    {liveWeather.tempC !== null && !weatherOverride ? `${liveWeather.tempC}°C · ` : ''}
+                    {weatherOverride
+                      ? weatherOverride === 'rain'
+                        ? 'SIM HUJAN'
+                        : weatherOverride === 'storm'
+                          ? 'SIM PETIR'
+                          : weatherOverride === 'cloudy'
+                            ? 'SIM MENDUNG'
+                            : 'SIM CERAH'
+                      : liveWeather.label}
+                  </span>
+                </button>
+              </div>
               <div className="pointer-events-auto flex items-center gap-1.5">
                 {orbitPaused ? (
                   <button
