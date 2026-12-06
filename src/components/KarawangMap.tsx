@@ -6,7 +6,6 @@ import {
   MapPin,
   Minus,
   Mountain,
-  Move,
   Plus,
   Rotate3d,
   RotateCcw,
@@ -24,7 +23,6 @@ interface KarawangMapProps {
 }
 
 type ZoneId = 'all' | 'sawah' | 'kota' | 'industri';
-type GestureMode = 'rotate' | 'pan';
 
 interface CameraPose {
   yaw: number;
@@ -565,7 +563,6 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
   const prefersReducedMotion = useReducedMotion();
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
-  const [gestureMode, setGestureMode] = useState<GestureMode>('rotate');
   const [orbitPaused, setOrbitPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [webglError, setWebglError] = useState(false);
@@ -580,8 +577,6 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
   const orbitActiveRef = useRef(true);
   orbitActiveRef.current = activeZone === 'all' && !orbitPaused;
-  const gestureModeRef = useRef<GestureMode>(gestureMode);
-  gestureModeRef.current = gestureMode;
   const activeZoneRef = useRef<ZoneId>(activeZone);
   activeZoneRef.current = activeZone;
   const isDarkRef = useRef(isDark);
@@ -920,22 +915,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
       if (pointers.size !== 1) return;
 
-      const isRightDrag = e.pointerType === 'mouse' && (e.buttons & 2) === 2;
-      const shouldPan = gestureModeRef.current === 'pan' || isRightDrag;
-
-      if (!shouldPan) {
-        desiredPoseRef.current.yaw -= dx * 0.0075;
-        desiredPoseRef.current.pitch = clamp(desiredPoseRef.current.pitch + dy * 0.006, 0.28, 1.32);
-      } else {
-        const yaw = desiredPoseRef.current.yaw;
-        const panScale = 0.0022 * desiredPoseRef.current.distance;
-        const cosY = Math.cos(yaw);
-        const sinY = Math.sin(yaw);
-        const stepX = (-dx * cosY - dy * sinY) * panScale;
-        const stepZ = (dx * sinY - dy * cosY) * panScale;
-        desiredPoseRef.current.targetX = clamp(desiredPoseRef.current.targetX + stepX, -0.65, 0.65);
-        desiredPoseRef.current.targetZ = clamp(desiredPoseRef.current.targetZ + stepZ, -0.65, 0.65);
-      }
+      desiredPoseRef.current.yaw -= dx * 0.0075;
+      desiredPoseRef.current.pitch = clamp(desiredPoseRef.current.pitch + dy * 0.006, 0.28, 1.32);
     };
 
     const onPointerEnd = (e: PointerEvent) => {
@@ -1072,36 +1053,12 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
               </div>
             </div>
 
-            {/* Bottom Interactive Mode Controls (Desktop & Mobile) */}
+            {/* Bottom Interactive Hint & Zoom Controls */}
             <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2">
-              <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 font-mono text-[10px] shadow backdrop-blur">
-                <button
-                  type="button"
-                  onClick={() => setGestureMode('rotate')}
-                  aria-pressed={gestureMode === 'rotate'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
-                    gestureMode === 'rotate'
-                      ? 'bg-emerald-400 text-zinc-950'
-                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Rotate3d className="h-3 w-3" />
-                  Putar 3D
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGestureMode('pan')}
-                  aria-pressed={gestureMode === 'pan'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition ${
-                    gestureMode === 'pan'
-                      ? 'bg-cyan-400 text-zinc-950'
-                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Move className="h-3 w-3" />
-                  Geser
-                </button>
-              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-zinc-950/80 px-2.5 py-1 font-mono text-[10px] text-zinc-300 backdrop-blur">
+                <Rotate3d className="h-3 w-3 text-emerald-400" />
+                Drag bebas untuk putar 3D
+              </span>
 
               <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/85 p-1 shadow backdrop-blur">
                 <button
