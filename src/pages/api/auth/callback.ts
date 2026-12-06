@@ -1,11 +1,17 @@
 import type { APIRoute } from 'astro';
 import {
+  clearReferralCookie,
   consumeOAuthNextCookie,
   consumeOAuthStateCookie,
+  getReferralCookie,
   setSessionCookie,
   signSession,
 } from '../../../lib/auth';
-import { upsertMemberWithStatus } from '../../../lib/db';
+import {
+  getMemberByUsername,
+  setMemberReferredBy,
+  upsertMemberWithStatus,
+} from '../../../lib/db';
 import { notifyDiscordNewMember, scheduleDiscordTask } from '../../../lib/discord';
 import { checkAndSyncMilestones } from '../../../lib/milestones';
 
@@ -82,6 +88,20 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
   });
 
   if (isNew) {
+    let invitedByUsername: string | null = null;
+    const rawReferrer = getReferralCookie(cookies);
+    clearReferralCookie(cookies);
+
+    if (rawReferrer && rawReferrer.toLowerCase() !== ghUser.login.toLowerCase()) {
+      const referrer = await getMemberByUsername(env.DB, rawReferrer);
+      if (referrer && referrer.id !== memberId) {
+        const linked = await setMemberReferredBy(env.DB, memberId, referrer.id);
+        if (linked) {
+          invitedByUsername = referrer.username;
+        }
+      }
+    }
+
     scheduleDiscordTask(
       locals,
       notifyDiscordNewMember(env, {
@@ -90,6 +110,7 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
         name: ghUser.name,
         avatarUrl: ghUser.avatar_url,
         bio: ghUser.bio,
+        invitedByUsername,
       })
     );
     scheduleDiscordTask(locals, checkAndSyncMilestones(env.DB, env));

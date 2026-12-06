@@ -97,6 +97,8 @@ export const GET: APIRoute = async ({ locals }) => {
       role: m.role,
       zone: m.zone,
       affiliation: m.affiliation,
+      referralCount: m.referral_count,
+      referralPoints: m.referral_points,
       score: m.score,
       projectCount: m.project_count,
       upvotesReceived: m.upvotes_received,

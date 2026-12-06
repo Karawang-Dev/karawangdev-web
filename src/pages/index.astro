@@ -7,7 +7,7 @@ import Milestones from '../components/Milestones.astro';
 import MemberSpotlight from '../components/MemberSpotlight.astro';
 import CommunityPartners from '../components/CommunityPartners.astro';
 import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
-import { getSessionUser } from '../lib/auth';
+import { getReferralCookie, getSessionUser } from '../lib/auth';
 import { getActivePartners, getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
 import { getAchievedMilestones } from '../lib/milestones';
 
@@ -24,6 +24,7 @@ const [user, builderMembers, events, officialProjects, memberProjects, partners,
   db ? getAchievedMilestones(db) : Promise.resolve([]),
 ]);
 const memberCount = builderMembers.length;
+const referredByUsername = !user ? getReferralCookie(Astro.cookies) : null;
 
 const upcomingEvents = events.filter((e) => e.status === 'upcoming' && Number(e.is_demo ?? 0) === 0);
 const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length;
@@ -41,6 +42,20 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
       <TopoShaderBackdrop />
 
       <div id="hero-foreground" class="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center will-change-transform">
+        {referredByUsername && (
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 backdrop-blur">
+            <p class="font-mono text-xs text-emerald-800 dark:text-emerald-200">
+              Kamu diundang oleh <strong class="font-bold">@{referredByUsername}</strong> untuk gabung KarawangDev.
+            </p>
+            <a
+              href={`/api/auth/login?ref=${encodeURIComponent(referredByUsername)}`}
+              class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-950 transition-colors hover:bg-emerald-400"
+            >
+              Gabung via GitHub →
+            </a>
+          </div>
+        )}
+
         <div class="mb-6 flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400 sm:text-[11px] sm:tracking-[0.2em]">
           <span class="inline-block h-2 w-2 shrink-0 animate-ping rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
           <span>EXPERIMENTAL COLLECTIVE // -6.30°S 107.30°E</span>

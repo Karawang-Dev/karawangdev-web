@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { handleWellKnownRequest, PUBLIC_DISCOVERY_LINK_HEADER } from './lib/agentDiscovery';
+import { setReferralCookie } from './lib/auth';
 import { REDIRECT_TO_PRIMARY_HOSTS, SITE_DOMAIN } from './lib/site';
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -12,6 +13,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     target.hostname = SITE_DOMAIN;
     target.port = '';
     return Response.redirect(target.toString(), 301);
+  }
+
+  const refParam = url.searchParams.get('ref');
+  if (refParam) {
+    setReferralCookie(context.cookies, refParam, url.protocol === 'https:');
   }
 
   const wellKnownResponse = handleWellKnownRequest(url.pathname);

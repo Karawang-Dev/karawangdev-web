@@ -196,6 +196,11 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
                     </p>
                   </div>
                 </div>
+                {entry.referral_count > 0 && (
+                  <p className="mt-2 font-mono text-[10px] text-cyan-700 dark:text-cyan-300">
+                    +{entry.referral_points} PTS dari {entry.referral_count} referral ({entry.completed_referral_count} profil lengkap)
+                  </p>
+                )}
               </a>
             );
           })}
@@ -346,6 +351,11 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
                       <span className="text-zinc-600 dark:text-zinc-400">
                         ▲ <strong className="text-zinc-950 dark:text-zinc-100">{entry.upvotes_received}</strong>
                       </span>
+                      {entry.referral_count > 0 && (
+                        <span className="hidden text-cyan-700 dark:text-cyan-300 sm:inline">
+                          <strong>{entry.referral_count}</strong> ref
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">
                         <Zap className="h-3 w-3" />
                         {entry.score} PTS

@@ -108,6 +108,9 @@ export interface BuilderLeaderboardEntry {
   project_count: number;
   upvotes_received: number;
   upvotes_given: number;
+  referral_count: number;
+  completed_referral_count: number;
+  referral_points: number;
   score: number;
   builder_rank: number;
 }
@@ -142,6 +145,8 @@ export interface MemberProfile {
   skills: string | null;
   website_url: string | null;
   featured_repos: string | null;
+  referred_by_id: number | null;
+  invited_by_username: string | null;
   created_at: string;
 }
 
@@ -208,15 +213,85 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
   try {
     return await db
       .prepare(
-        `SELECT id, github_id, username, name, avatar_url, bio, zone, affiliation, role, skills, website_url, featured_repos, created_at
-         FROM members
-         WHERE LOWER(username) = LOWER(?)
+        `SELECT m.id, m.github_id, m.username, m.name, m.avatar_url, m.bio, m.zone, m.affiliation,
+                m.role, m.skills, m.website_url, m.featured_repos, m.referred_by_id,
+                ref.username AS invited_by_username, m.created_at
+         FROM members m
+         LEFT JOIN members ref ON ref.id = m.referred_by_id
+         WHERE LOWER(m.username) = LOWER(?)
          LIMIT 1`
       )
       .bind(username)
       .first<MemberProfile>();
   } catch {
     return null;
+  }
+}
+
+export async function setMemberReferredBy(
+  db: D1Database,
+  memberId: number,
+  referrerId: number
+): Promise<boolean> {
+  if (!memberId || !referrerId || memberId === referrerId) return false;
+  try {
+    const res = await db
+      .prepare(
+        `UPDATE members
+         SET referred_by_id = ?, updated_at = datetime('now')
+         WHERE id = ? AND referred_by_id IS NULL`
+      )
+      .bind(referrerId, memberId)
+      .run();
+    return Boolean(res.meta?.changes && res.meta.changes > 0);
+  } catch {
+    return false;
+  }
+}
+
+export interface MemberReferralStats {
+  referralCount: number;
+  completedReferralCount: number;
+  referralPoints: number;
+}
+
+export async function getMemberReferralStats(
+  db: D1Database,
+  memberId: number
+): Promise<MemberReferralStats> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT
+           COUNT(*) AS referral_count,
+           SUM(
+             CASE
+               WHEN LENGTH(TRIM(COALESCE(role, ''))) > 0
+                AND LENGTH(TRIM(COALESCE(zone, ''))) > 0
+                AND LENGTH(TRIM(COALESCE(skills, ''))) > 0
+                AND LENGTH(TRIM(COALESCE(bio, ''))) > 0
+               THEN 1 ELSE 0
+             END
+           ) AS completed_referral_count
+         FROM members
+         WHERE referred_by_id = ?`
+      )
+      .bind(memberId)
+      .first<{ referral_count: number | null; completed_referral_count: number | null }>();
+
+    const referralCount = Number(row?.referral_count ?? 0);
+    const completedReferralCount = Number(row?.completed_referral_count ?? 0);
+    const { referralPoints } = computeBuilderScore({
+      projectCount: 0,
+      upvotesReceived: 0,
+      upvotesGiven: 0,
+      hasCompleteProfile: false,
+      referralCount,
+      completedReferralCount,
+    });
+    return { referralCount, completedReferralCount, referralPoints };
+  } catch {
+    return { referralCount: 0, completedReferralCount: 0, referralPoints: 0 };
   }
 }
 
@@ -760,17 +835,37 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
              FROM project_upvotes
              WHERE member_username IS NOT NULL
              GROUP BY LOWER(member_username)
+           ),
+           referral_stats AS (
+             SELECT
+               referred_by_id AS ref_id,
+               COUNT(*) AS referral_count,
+               SUM(
+                 CASE
+                   WHEN LENGTH(TRIM(COALESCE(role, ''))) > 0
+                    AND LENGTH(TRIM(COALESCE(zone, ''))) > 0
+                    AND LENGTH(TRIM(COALESCE(skills, ''))) > 0
+                    AND LENGTH(TRIM(COALESCE(bio, ''))) > 0
+                   THEN 1 ELSE 0
+                 END
+               ) AS completed_referral_count
+             FROM members
+             WHERE referred_by_id IS NOT NULL
+             GROUP BY referred_by_id
            )
          SELECT
            m.id, m.username, m.name, m.avatar_url, m.bio,
            m.zone, m.affiliation, m.role, m.skills, m.created_at,
            COALESCE(pc.project_count, 0) AS project_count,
            COALESCE(rv.upvotes_received, 0) AS upvotes_received,
-           COALESCE(gv.upvotes_given, 0) AS upvotes_given
+           COALESCE(gv.upvotes_given, 0) AS upvotes_given,
+           COALESCE(rs.referral_count, 0) AS referral_count,
+           COALESCE(rs.completed_referral_count, 0) AS completed_referral_count
          FROM members m
          LEFT JOIN proj_counts pc ON pc.uname = LOWER(m.username)
          LEFT JOIN recv_votes rv ON rv.uname = LOWER(m.username)
-         LEFT JOIN given_votes gv ON gv.uname = LOWER(m.username)`
+         LEFT JOIN given_votes gv ON gv.uname = LOWER(m.username)
+         LEFT JOIN referral_stats rs ON rs.ref_id = m.id`
       )
       .all<{
         id: number;
@@ -786,12 +881,16 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         project_count: number;
         upvotes_received: number;
         upvotes_given: number;
+        referral_count: number;
+        completed_referral_count: number;
       }>();
 
     const scored = (results ?? []).map((row) => {
       const projectCount = Number(row.project_count ?? 0);
       const upvotesReceived = Number(row.upvotes_received ?? 0);
       const upvotesGiven = Number(row.upvotes_given ?? 0);
+      const referralCount = Number(row.referral_count ?? 0);
+      const completedReferralCount = Number(row.completed_referral_count ?? 0);
       const hasCompleteProfile = Boolean(
         row.role?.trim() && row.zone?.trim() && row.skills?.trim() && row.bio?.trim()
       );
@@ -800,6 +899,8 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         upvotesReceived,
         upvotesGiven,
         hasCompleteProfile,
+        referralCount,
+        completedReferralCount,
       });
       return {
         id: row.id,
@@ -815,6 +916,9 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         project_count: projectCount,
         upvotes_received: upvotesReceived,
         upvotes_given: upvotesGiven,
+        referral_count: referralCount,
+        completed_referral_count: completedReferralCount,
+        referral_points: breakdown.referralPoints,
         score: breakdown.score,
         builder_rank: 0,
       };

@@ -158,11 +158,17 @@ export function formatJoinDate(raw: string | null | undefined): string {
   });
 }
 
+export const REFERRAL_SIGNUP_POINTS = 5;
+export const REFERRAL_PROFILE_BONUS_POINTS = 10;
+export const REFERRAL_MAX_POINTS = 150;
+
 export interface BuilderScoreInput {
   projectCount: number;
   upvotesReceived: number;
   upvotesGiven: number;
   hasCompleteProfile: boolean;
+  referralCount?: number;
+  completedReferralCount?: number;
 }
 
 export interface BuilderScoreBreakdown {
@@ -171,6 +177,18 @@ export interface BuilderScoreBreakdown {
   upvotePoints: number;
   supportPoints: number;
   profilePoints: number;
+  referralPoints: number;
+}
+
+export function computeReferralPoints(
+  referralCount: number,
+  completedReferralCount: number
+): number {
+  const safeCount = Math.max(0, Math.floor(referralCount || 0));
+  const safeCompleted = Math.min(safeCount, Math.max(0, Math.floor(completedReferralCount || 0)));
+  const raw =
+    safeCount * REFERRAL_SIGNUP_POINTS + safeCompleted * REFERRAL_PROFILE_BONUS_POINTS;
+  return Math.min(REFERRAL_MAX_POINTS, raw);
 }
 
 export function computeBuilderScore(input: BuilderScoreInput): BuilderScoreBreakdown {
@@ -178,11 +196,16 @@ export function computeBuilderScore(input: BuilderScoreInput): BuilderScoreBreak
   const upvotePoints = input.upvotesReceived * 10;
   const supportPoints = input.upvotesGiven * 3;
   const profilePoints = input.hasCompleteProfile ? 5 : 0;
+  const referralPoints = computeReferralPoints(
+    input.referralCount ?? 0,
+    input.completedReferralCount ?? 0
+  );
   return {
-    score: projectPoints + upvotePoints + supportPoints + profilePoints,
+    score: projectPoints + upvotePoints + supportPoints + profilePoints + referralPoints,
     projectPoints,
     upvotePoints,
     supportPoints,
     profilePoints,
+    referralPoints,
   };
 }

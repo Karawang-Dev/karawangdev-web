@@ -7,7 +7,12 @@ import ProfileStudio from '../../components/ProfileStudio';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
 import { SITE_ORIGIN } from '../../lib/site';
-import { getBuilderLeaderboard, getMemberByUsername, getRankedMemberProjects } from '../../lib/db';
+import {
+  getBuilderLeaderboard,
+  getMemberByUsername,
+  getMemberReferralStats,
+  getRankedMemberProjects,
+} from '../../lib/db';
 import {
   formatJoinDate,
   formatMemberCode,
@@ -16,6 +21,9 @@ import {
   getMemberTier,
   parseFeaturedRepos,
   parseSkills,
+  REFERRAL_MAX_POINTS,
+  REFERRAL_PROFILE_BONUS_POINTS,
+  REFERRAL_SIGNUP_POINTS,
   type FeaturedRepo,
 } from '../../lib/member';
 
@@ -32,6 +40,10 @@ if (!member) {
 
 const allRankedProjects = member && db ? await getRankedMemberProjects(db, '') : [];
 const builderLeaderboard = member && db ? await getBuilderLeaderboard(db) : [];
+const referralStats =
+  member && db
+    ? await getMemberReferralStats(db, member.id)
+    : { referralCount: 0, completedReferralCount: 0, referralPoints: 0 };
 const builderEntry = member
   ? builderLeaderboard.find((b) => b.username.toLowerCase() === member.username.toLowerCase()) ?? null
   : null;
@@ -284,6 +296,17 @@ const profileSchema = member
                       <span>Koordinat</span>
                       <span class="text-emerald-700 dark:text-emerald-400">-6.30°S 107.30°E</span>
                     </div>
+                    {member.invited_by_username && (
+                      <div class="mt-1 flex items-center justify-between">
+                        <span>Diundang Oleh</span>
+                        <a
+                          href={`/u/${encodeURIComponent(member.invited_by_username)}`}
+                          class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                        >
+                          @{member.invited_by_username}
+                        </a>
+                      </div>
+                    )}
                   </div>
 
                   <div class="mt-1 flex flex-wrap gap-2 border-t border-zinc-200 pt-3 dark:border-white/10">
@@ -338,6 +361,33 @@ const profileSchema = member
                   >
                     Gabung Discord ↗
                   </a>
+                </section>
+
+                <section class="mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.07] p-5 sm:flex-row sm:items-center sm:px-7">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        REFERRAL // +{REFERRAL_SIGNUP_POINTS} + {REFERRAL_PROFILE_BONUS_POINTS} PTS
+                      </span>
+                      <span class="font-mono text-[10px] text-emerald-700/90 dark:text-emerald-300/85">
+                        {referralStats.referralCount} diajak · {referralStats.completedReferralCount} profil lengkap · +{referralStats.referralPoints} / {REFERRAL_MAX_POINTS} PTS
+                      </span>
+                    </div>
+                    <h2 class="text-base font-bold text-zinc-950 dark:text-zinc-50">
+                      Undang Developer via Link Personalmu
+                    </h2>
+                    <p class="text-xs text-zinc-700 dark:text-zinc-300">
+                      Dapat +{REFERRAL_SIGNUP_POINTS} PTS saat teman daftar via GitHub, ditambah +{REFERRAL_PROFILE_BONUS_POINTS} PTS bonus setelah mereka melengkapi profil. Link: <code class="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">{siteOrigin}/join/{member.username}</code>
+                    </p>
+                  </div>
+                  <button
+                    id="copy-invite-url"
+                    type="button"
+                    data-url={`${siteOrigin}/join/${member.username}`}
+                    class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-50 shadow-sm transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+                  >
+                    Copy Invite Link
+                  </button>
                 </section>
 
                 <ProfileStudio
@@ -471,18 +521,23 @@ const profileSchema = member
   <Footer />
 
   <script>
-    const copyBtn = document.getElementById('copy-profile-url') as HTMLButtonElement | null;
-    copyBtn?.addEventListener('click', async () => {
-      const targetUrl = copyBtn.dataset.url || window.location.href;
-      try {
-        await navigator.clipboard.writeText(targetUrl);
-        const original = copyBtn.textContent;
-        copyBtn.textContent = 'Link Tersalin!';
-        setTimeout(() => {
-          copyBtn.textContent = original || 'Copy Profile Link';
-        }, 1600);
-      } catch {}
-    });
+    function attachCopyButton(id: string, fallbackText: string) {
+      const btn = document.getElementById(id) as HTMLButtonElement | null;
+      btn?.addEventListener('click', async () => {
+        const targetUrl = btn.dataset.url || window.location.href;
+        try {
+          await navigator.clipboard.writeText(targetUrl);
+          const original = btn.textContent;
+          btn.textContent = 'Link Tersalin!';
+          setTimeout(() => {
+            btn.textContent = original || fallbackText;
+          }, 1600);
+        } catch {}
+      });
+    }
+
+    attachCopyButton('copy-profile-url', 'Copy Profile Link');
+    attachCopyButton('copy-invite-url', 'Copy Invite Link');
 
     document.querySelectorAll('.badge-readme-jump').forEach((btn) => {
       btn.addEventListener('click', () => {

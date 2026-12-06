@@ -73,12 +73,15 @@ export async function notifyDiscordNewMember(
     name: string | null;
     avatarUrl: string | null;
     bio: string | null;
+    invitedByUsername?: string | null;
   }
 ): Promise<void> {
   const profileUrl = `${SITE_URL}/u/${encodeURIComponent(input.username)}`;
   const passNumber = `KD-${String(input.memberId).padStart(3, '0')}`;
   await postDiscordWebhook(env.DISCORD_WEBHOOK_INTRODUCE, {
-    content: `👋 Selamat datang **${input.name || '@' + input.username}** di KarawangDev! Yuk sapa dan kenalan di sini!`,
+    content: input.invitedByUsername
+      ? `👋 Selamat datang **${input.name || '@' + input.username}** di KarawangDev (diundang oleh **@${input.invitedByUsername}**)! Yuk sapa dan kenalan di sini!`
+      : `👋 Selamat datang **${input.name || '@' + input.username}** di KarawangDev! Yuk sapa dan kenalan di sini!`,
     embeds: [
       {
         title: `${input.name || input.username} (@${input.username}) · ${passNumber}`,
@@ -99,6 +102,15 @@ export async function notifyDiscordNewMember(
             value: `[github.com/${input.username} ↗](https://github.com/${encodeURIComponent(input.username)})`,
             inline: true,
           },
+          ...(input.invitedByUsername
+            ? [
+                {
+                  name: 'Diundang Oleh',
+                  value: `[@${input.invitedByUsername} ↗](${SITE_URL}/u/${encodeURIComponent(input.invitedByUsername)})`,
+                  inline: true,
+                },
+              ]
+            : []),
         ],
         footer: { text: 'KarawangDev Member Onboarding' },
         timestamp: new Date().toISOString(),

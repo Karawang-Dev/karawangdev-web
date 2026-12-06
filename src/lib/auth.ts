@@ -178,3 +178,40 @@ export function resolveVoterKey(
   });
   return `anon:${generated}`;
 }
+
+const REFERRAL_COOKIE = 'kd_ref';
+const REFERRAL_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+
+export function sanitizeReferralUsername(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^@+/, '');
+  if (!/^[a-zA-Z0-9-]{1,39}$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function setReferralCookie(
+  cookies: AstroCookies,
+  username: string | null | undefined,
+  isProd: boolean
+): string | null {
+  const safe = sanitizeReferralUsername(username);
+  if (!safe) return null;
+  cookies.set(REFERRAL_COOKIE, safe, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: REFERRAL_MAX_AGE,
+  });
+  return safe;
+}
+
+export function getReferralCookie(cookies: AstroCookies): string | null {
+  return sanitizeReferralUsername(cookies.get(REFERRAL_COOKIE)?.value);
+}
+
+export function clearReferralCookie(cookies: AstroCookies): void {
+  cookies.delete(REFERRAL_COOKIE, { path: '/' });
+}
