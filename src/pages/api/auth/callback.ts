@@ -108,5 +108,15 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
 
   setSessionCookie(cookies, sessionToken, url.protocol === 'https:');
   const nextPath = consumeOAuthNextCookie(cookies);
-  return redirect(nextPath || '/', 302);
+  const safeNext =
+    nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : null;
+
+  if (isNew) {
+    const onboardingUrl = safeNext
+      ? `/onboarding?next=${encodeURIComponent(safeNext)}`
+      : '/onboarding';
+    return redirect(onboardingUrl, 302);
+  }
+
+  return redirect(safeNext || '/', 302);
 };

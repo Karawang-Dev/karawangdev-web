@@ -1,0 +1,74 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import OnboardingFlow from '../components/OnboardingFlow';
+import { getSessionUser } from '../lib/auth';
+import { getMemberByUsername } from '../lib/db';
+import { formatMemberCode, formatMemberNumber } from '../lib/member';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+if (!user) {
+  return Astro.redirect('/api/auth/login?next=/onboarding', 302);
+}
+
+const member = db ? await getMemberByUsername(db, user.username) : null;
+if (!member) {
+  return Astro.redirect('/', 302);
+}
+
+const rawNext = Astro.url.searchParams.get('next');
+const nextPath = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
+const memberCode = formatMemberCode(member.id);
+const memberNumber = formatMemberNumber(member.id);
+---
+
+<BaseLayout
+  title="Onboarding Member Baru — KarawangDev"
+  description="Atur identitas Developer Pass dan keterhubunganmu dengan komunitas developer Karawang."
+  noindex={true}
+>
+  <Navbar user={user} activePath="/onboarding" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-4xl px-4 sm:px-8">
+      <div class="mb-8">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          WELCOME // DEVELOPER PASS SETUP
+        </p>
+        <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+          Selamat Datang di KarawangDev.
+        </h1>
+        <p class="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+          Label ini bersifat opsional dan setara—hanya membantu sesama member tahu konteks jaringanmu saat meetup offline atau kolaborasi remote.
+        </p>
+      </div>
+
+      <OnboardingFlow
+        client:load
+        username={member.username}
+        displayName={member.name || member.username}
+        avatarUrl={member.avatar_url || `https://github.com/${member.username}.png`}
+        memberCode={memberCode}
+        memberNumber={memberNumber}
+        initialAffiliation={member.affiliation}
+        initialZone={member.zone || 'Karawang'}
+        initialRole={member.role || ''}
+        initialSkills={member.skills || ''}
+        initialBio={member.bio || ''}
+        nextPath={nextPath}
+      />
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

@@ -4,8 +4,10 @@ import type { BuilderLeaderboardEntry } from '../lib/db';
 import {
   formatMemberCode,
   formatMemberNumber,
+  getMemberAffiliation,
   getMemberTier,
   KARAWANG_ZONES,
+  MEMBER_AFFILIATIONS,
   parseSkills,
 } from '../lib/member';
 import { Input } from './ui/input';
@@ -36,6 +38,7 @@ const PODIUM_STYLES = [
 export default function LeaderboardBoard({ entries, currentUsername }: LeaderboardBoardProps) {
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
+  const [affiliationFilter, setAffiliationFilter] = useState('all');
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('q');
@@ -49,10 +52,18 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
     return KARAWANG_ZONES.filter((z) => used.has(z));
   }, [entries]);
 
+  const affiliationsPresent = useMemo(() => {
+    const used = new Set(entries.map((e) => e.affiliation).filter(Boolean) as string[]);
+    return MEMBER_AFFILIATIONS.filter((a) => used.has(a.key));
+  }, [entries]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((entry) => {
       if (zoneFilter !== 'all' && (entry.zone?.trim() || 'Karawang') !== zoneFilter) {
+        return false;
+      }
+      if (affiliationFilter !== 'all' && entry.affiliation !== affiliationFilter) {
         return false;
       }
       if (!q) return true;
@@ -63,7 +74,7 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
         (entry.skills || '').toLowerCase().includes(q)
       );
     });
-  }, [entries, search, zoneFilter]);
+  }, [entries, search, zoneFilter, affiliationFilter]);
 
   return (
     <div className="space-y-12">
@@ -111,6 +122,7 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
 
             const code = formatMemberCode(entry.id);
             const tier = getMemberTier(entry.id);
+            const affiliationMeta = getMemberAffiliation(entry.affiliation);
             const isSelf = currentUsername?.toLowerCase() === entry.username.toLowerCase();
 
             return (
@@ -139,10 +151,15 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
                       className="h-14 w-14 shrink-0 rounded-xl border border-zinc-200 object-cover dark:border-white/15"
                     />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <h2 className="truncate text-lg font-black tracking-tight text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
                           {entry.name || entry.username}
                         </h2>
+                        {affiliationMeta && (
+                          <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${affiliationMeta.pillClass}`}>
+                            {affiliationMeta.shortLabel}
+                          </span>
+                        )}
                         {isSelf && (
                           <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
                             YOU
@@ -198,6 +215,24 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {affiliationsPresent.length > 0 && (
+              <div className="relative">
+                <select
+                  value={affiliationFilter}
+                  onChange={(e) => setAffiliationFilter(e.target.value)}
+                  aria-label="Filter status keterhubungan Karawang"
+                  className="h-10 rounded-lg border border-zinc-300 bg-white px-3 font-mono text-xs text-zinc-800 focus:border-emerald-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  <option value="all">Semua Status</option>
+                  {affiliationsPresent.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {zonesPresent.length > 1 && (
               <div className="relative">
                 <select
@@ -238,6 +273,7 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
             filtered.map((entry) => {
               const skills = parseSkills(entry.skills).slice(0, 4);
               const num = formatMemberNumber(entry.id);
+              const affiliationMeta = getMemberAffiliation(entry.affiliation);
               const isSelf = currentUsername?.toLowerCase() === entry.username.toLowerCase();
 
               return (
@@ -276,6 +312,11 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
                         <span className="rounded border border-zinc-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-600 dark:border-white/10 dark:text-zinc-400">
                           {num}
                         </span>
+                        {affiliationMeta && (
+                          <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${affiliationMeta.pillClass}`}>
+                            {affiliationMeta.shortLabel}
+                          </span>
+                        )}
                         {isSelf && (
                           <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                             YOU

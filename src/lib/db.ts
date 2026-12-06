@@ -101,6 +101,7 @@ export interface BuilderLeaderboardEntry {
   avatar_url: string | null;
   bio: string | null;
   zone: string | null;
+  affiliation: string | null;
   role: string | null;
   skills: string | null;
   created_at: string;
@@ -136,6 +137,7 @@ export interface MemberProfile {
   avatar_url: string | null;
   bio: string | null;
   zone: string | null;
+  affiliation: string | null;
   role: string | null;
   skills: string | null;
   website_url: string | null;
@@ -146,6 +148,7 @@ export interface MemberProfile {
 export interface UpdateMemberProfileInput {
   role: string | null;
   zone: string | null;
+  affiliation: string | null;
   bio: string | null;
   skills: string | null;
   websiteUrl: string | null;
@@ -205,7 +208,7 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
   try {
     return await db
       .prepare(
-        `SELECT id, github_id, username, name, avatar_url, bio, zone, role, skills, website_url, featured_repos, created_at
+        `SELECT id, github_id, username, name, avatar_url, bio, zone, affiliation, role, skills, website_url, featured_repos, created_at
          FROM members
          WHERE LOWER(username) = LOWER(?)
          LIMIT 1`
@@ -225,12 +228,13 @@ export async function updateMemberProfile(
   await db
     .prepare(
       `UPDATE members
-       SET role = ?, zone = ?, bio = ?, skills = ?, website_url = ?, featured_repos = ?, updated_at = datetime('now')
+       SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?, featured_repos = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
     .bind(
       input.role,
       input.zone,
+      input.affiliation,
       input.bio,
       input.skills,
       input.websiteUrl,
@@ -759,7 +763,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
            )
          SELECT
            m.id, m.username, m.name, m.avatar_url, m.bio,
-           m.zone, m.role, m.skills, m.created_at,
+           m.zone, m.affiliation, m.role, m.skills, m.created_at,
            COALESCE(pc.project_count, 0) AS project_count,
            COALESCE(rv.upvotes_received, 0) AS upvotes_received,
            COALESCE(gv.upvotes_given, 0) AS upvotes_given
@@ -775,6 +779,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         avatar_url: string | null;
         bio: string | null;
         zone: string | null;
+        affiliation: string | null;
         role: string | null;
         skills: string | null;
         created_at: string;
@@ -803,6 +808,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         avatar_url: row.avatar_url,
         bio: row.bio,
         zone: row.zone,
+        affiliation: row.affiliation,
         role: row.role,
         skills: row.skills,
         created_at: row.created_at,

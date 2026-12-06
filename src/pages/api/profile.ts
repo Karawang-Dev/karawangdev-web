@@ -1,11 +1,12 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../lib/auth';
 import { getMemberByUsername, updateMemberProfile } from '../../lib/db';
-import type { FeaturedRepo } from '../../lib/member';
+import { isValidAffiliation, type FeaturedRepo } from '../../lib/member';
 
 interface ProfileUpdateBody {
   role?: unknown;
   zone?: unknown;
+  affiliation?: unknown;
   bio?: unknown;
   skills?: unknown;
   website_url?: unknown;
@@ -101,16 +102,34 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     );
   }
 
+  let nextAffiliation = member.affiliation;
+  if (body.affiliation !== undefined) {
+    if (body.affiliation === null || body.affiliation === '') {
+      nextAffiliation = null;
+    } else if (isValidAffiliation(body.affiliation)) {
+      nextAffiliation = body.affiliation;
+    } else {
+      return new Response(JSON.stringify({ error: 'Pilihan status keterhubungan Karawang tidak valid.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  }
+
   const featuredReposJson =
     body.featured_repos !== undefined ? sanitizeFeaturedRepos(body.featured_repos) : member.featured_repos;
 
+  const nextWebsiteUrl =
+    body.website_url !== undefined ? cleanWebsite(rawWebsite) : member.website_url;
+
   try {
     await updateMemberProfile(env.DB, member.id, {
-      role: cleanText(body.role, 60),
-      zone: cleanText(body.zone, 48),
-      bio: cleanText(body.bio, 220),
-      skills: cleanText(body.skills, 140),
-      websiteUrl: cleanWebsite(rawWebsite),
+      role: body.role !== undefined ? cleanText(body.role, 60) : member.role,
+      zone: body.zone !== undefined ? cleanText(body.zone, 48) : member.zone,
+      affiliation: nextAffiliation,
+      bio: body.bio !== undefined ? cleanText(body.bio, 220) : member.bio,
+      skills: body.skills !== undefined ? cleanText(body.skills, 140) : member.skills,
+      websiteUrl: nextWebsiteUrl,
       featuredReposJson,
     });
   } catch (err) {

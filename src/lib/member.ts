@@ -13,6 +13,62 @@ export interface MemberTier {
   accentHex: string;
 }
 
+export type MemberAffiliationKey = 'native' | 'resident' | 'remote';
+
+export interface MemberAffiliationMeta {
+  key: MemberAffiliationKey;
+  label: string;
+  shortLabel: string;
+  badgeCode: string;
+  description: string;
+  defaultZone: string;
+  pillClass: string;
+}
+
+export const MEMBER_AFFILIATIONS: readonly MemberAffiliationMeta[] = [
+  {
+    key: 'native',
+    label: 'Asli Karawang',
+    shortLabel: 'ASLI KRW',
+    badgeCode: 'NATIVE // KRW',
+    description: 'Lahir, besar, atau berdomisili tetap di Kabupaten Karawang.',
+    defaultZone: 'Karawang',
+    pillClass:
+      'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    key: 'resident',
+    label: 'Kuliah / Kerja di Karawang',
+    shortLabel: 'STAY KRW',
+    badgeCode: 'STAY // KRW',
+    description: 'Merantau sementara untuk kuliah atau bekerja di perusahaan/kawasan industri Karawang.',
+    defaultZone: 'Telukjambe Timur',
+    pillClass:
+      'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  {
+    key: 'remote',
+    label: 'Luar Karawang',
+    shortLabel: 'LUAR KRW',
+    badgeCode: 'REMOTE // ID',
+    description: 'Berdomisili di luar Karawang, ikut berkolaborasi dan berkontribusi di ekosistem KarawangDev.',
+    defaultZone: 'Luar Karawang',
+    pillClass:
+      'border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+  },
+] as const;
+
+export function isValidAffiliation(raw: unknown): raw is MemberAffiliationKey {
+  return raw === 'native' || raw === 'resident' || raw === 'remote';
+}
+
+export function getMemberAffiliation(
+  raw: string | null | undefined
+): MemberAffiliationMeta | null {
+  if (!isValidAffiliation(raw)) return null;
+  return MEMBER_AFFILIATIONS.find((item) => item.key === raw) ?? null;
+}
+
 export const KARAWANG_ZONES = [
   'Karawang Barat',
   'Karawang Timur',
@@ -25,6 +81,7 @@ export const KARAWANG_ZONES = [
   'Kotabaru',
   'Rengasdengklok',
   'Karawang',
+  'Luar Karawang',
 ] as const;
 
 export function formatMemberNumber(id: number): string {

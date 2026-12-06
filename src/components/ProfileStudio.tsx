@@ -14,12 +14,19 @@ import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { fetchMemberGithubRepos } from '../lib/github';
-import { KARAWANG_ZONES, type FeaturedRepo } from '../lib/member';
+import {
+  getMemberAffiliation,
+  KARAWANG_ZONES,
+  MEMBER_AFFILIATIONS,
+  type FeaturedRepo,
+  type MemberAffiliationKey,
+} from '../lib/member';
 
 interface ProfileStudioProps {
   username: string;
   initialRole: string;
   initialZone: string;
+  initialAffiliation: string | null;
   initialBio: string;
   initialSkills: string;
   initialWebsiteUrl: string;
@@ -30,6 +37,7 @@ export default function ProfileStudio({
   username,
   initialRole,
   initialZone,
+  initialAffiliation,
   initialBio,
   initialSkills,
   initialWebsiteUrl,
@@ -43,6 +51,9 @@ export default function ProfileStudio({
   });
 
   const [role, setRole] = useState(initialRole);
+  const [affiliation, setAffiliation] = useState<MemberAffiliationKey | null>(
+    () => getMemberAffiliation(initialAffiliation)?.key ?? null
+  );
   const [zone, setZone] = useState(initialZone || 'Karawang');
   const [bio, setBio] = useState(initialBio);
   const [skills, setSkills] = useState(initialSkills);
@@ -115,6 +126,21 @@ export default function ProfileStudio({
     });
   };
 
+  const handleSelectAffiliation = (key: MemberAffiliationKey) => {
+    if (affiliation === key) {
+      setAffiliation(null);
+      return;
+    }
+    setAffiliation(key);
+    const meta = MEMBER_AFFILIATIONS.find((item) => item.key === key);
+    if (!meta) return;
+    if (key === 'remote') {
+      setZone('Luar Karawang');
+    } else if (zone === 'Luar Karawang' || !zone) {
+      setZone(meta.defaultZone);
+    }
+  };
+
   const handleSave = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
@@ -127,6 +153,7 @@ export default function ProfileStudio({
         body: JSON.stringify({
           role,
           zone,
+          affiliation,
           bio,
           skills,
           website_url: websiteUrl,
@@ -192,6 +219,46 @@ export default function ProfileStudio({
           </div>
 
           <form onSubmit={handleSave} className="mt-5 space-y-6">
+            <div>
+              <span className="mb-2 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                Status Keterhubungan Karawang (opsional — klik lagi untuk mengosongkan)
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {MEMBER_AFFILIATIONS.map((item) => {
+                  const active = affiliation === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handleSelectAffiliation(item.key)}
+                      aria-pressed={active}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                        active
+                          ? 'border-emerald-500 bg-emerald-500/10 text-zinc-950 dark:border-emerald-400/70 dark:text-zinc-50'
+                          : 'border-zinc-200 bg-zinc-50/70 text-zinc-700 hover:border-zinc-300 dark:border-white/10 dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:border-white/20'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold">{item.label}</p>
+                        <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                          {item.badgeCode}
+                        </p>
+                      </div>
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                          active
+                            ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
+                            : 'border-zinc-300 dark:border-zinc-700'
+                        }`}
+                      >
+                        {active && <Check className="h-2.5 w-2.5 stroke-[2.5]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">

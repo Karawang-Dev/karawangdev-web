@@ -12,6 +12,7 @@ import {
   formatJoinDate,
   formatMemberCode,
   formatMemberNumber,
+  getMemberAffiliation,
   getMemberTier,
   parseFeaturedRepos,
   parseSkills,
@@ -60,6 +61,7 @@ const isOwner = Boolean(member && viewer && viewer.username.toLowerCase() === me
 const memberCode = member ? formatMemberCode(member.id) : '';
 const memberNumber = member ? formatMemberNumber(member.id) : '';
 const tier = member ? getMemberTier(member.id) : null;
+const affiliationMeta = member ? getMemberAffiliation(member.affiliation) : null;
 const skills = member ? parseSkills(member.skills) : [];
 const joinedAt = member ? formatJoinDate(member.created_at) : '';
 const siteOrigin = Astro.url.origin;
@@ -161,6 +163,26 @@ const profileSchema = member
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
+                  {affiliationMeta ? (
+                    <span
+                      title={affiliationMeta.description}
+                      class:list={[
+                        'rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider',
+                        affiliationMeta.pillClass,
+                      ]}
+                    >
+                      {affiliationMeta.label}
+                    </span>
+                  ) : (
+                    isOwner && (
+                      <a
+                        href={`/onboarding?next=${encodeURIComponent(`/u/${member.username}`)}`}
+                        class="rounded-full border border-dashed border-emerald-500/50 bg-emerald-500/5 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                      >
+                        + Atur Status Karawang
+                      </a>
+                    )
+                  )}
                   {tier && (
                     <span
                       class:list={[
@@ -323,6 +345,7 @@ const profileSchema = member
                   username={member.username}
                   initialRole={member.role || ''}
                   initialZone={member.zone || 'Karawang'}
+                  initialAffiliation={member.affiliation}
                   initialBio={member.bio || ''}
                   initialSkills={member.skills || ''}
                   initialWebsiteUrl={member.website_url || ''}
