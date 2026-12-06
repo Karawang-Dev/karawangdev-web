@@ -6,6 +6,11 @@
 <canvas id="hero-particles-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 z-[5] h-full w-full"></canvas>
 
 <script>
+  const probeCanvas = document.createElement('canvas');
+  const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+  const heroIsSoftwareGpu = !hwGl;
+  hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
+
   // 1. WebGL GLSL Interactive Topographic Contours Shader
   const canvas = document.getElementById('hero-topo-canvas') as HTMLCanvasElement | null;
   if (canvas) {
@@ -30,28 +35,41 @@
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
         }
 
-        // C2 quintic value noise so gradient-normalized contours stay silky smooth without grid kinks
-        float noise(vec2 p) {
+        // C2 quintic value noise + analytic gradient so contour normalization needs 3x fewer hash evaluations
+        vec3 noiseGrad(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
           vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-          return mix(
-            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
+          vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+
+          float k1 = b - a;
+          float k2 = c - a;
+          float k3 = a - b - c + d;
+
+          float val = a + k1 * u.x + k2 * u.y + k3 * u.x * u.y;
+          vec2 grad = vec2(k1 + k3 * u.y, k2 + k3 * u.x) * du;
+          return vec3(val, grad);
         }
 
-        float elevation(vec2 p, vec2 mPos, float mActive, float t) {
+        vec3 elevationGrad(vec2 p, vec2 mPos, float mActive, float t) {
           vec2 q = p * 1.45 + vec2(t * 0.032, -t * 0.022);
-          float n1 = noise(q);
-          float n2 = noise(q * 2.05 + vec2(4.2 - t * 0.02, 1.7 + t * 0.015));
-          float n3 = noise(q * 4.1 + vec2(-2.1, 6.4));
-          float h = n1 * 0.62 + n2 * 0.28 + n3 * 0.10;
+          vec3 n1 = noiseGrad(q);
+          vec3 n2 = noiseGrad(q * 2.05 + vec2(4.2 - t * 0.02, 1.7 + t * 0.015));
+          vec3 n3 = noiseGrad(q * 4.1 + vec2(-2.1, 6.4));
 
-          float d = length(p - mPos);
-          h += mActive * 0.20 * exp(-d * d * 5.5);
-          return h;
+          float h = n1.x * 0.62 + n2.x * 0.28 + n3.x * 0.10;
+          vec2 g = (n1.yz * 0.62 + n2.yz * (0.28 * 2.05) + n3.yz * (0.10 * 4.1)) * 1.45;
+
+          vec2 dm = p - mPos;
+          float bump = mActive * 0.20 * exp(-dot(dm, dm) * 5.5);
+          h += bump;
+          g += bump * (-11.0 * dm);
+          return vec3(h, g);
         }
 
         void main() {
@@ -64,11 +82,9 @@
           mPos.y += u_scroll * 0.78;
           mPos *= 1.0 + u_scroll * 0.14;
 
-          float eps = 0.0025;
-          float h0 = elevation(p, mPos, u_mouseActive, u_time);
-          float hx = elevation(p + vec2(eps, 0.0), mPos, u_mouseActive, u_time);
-          float hy = elevation(p + vec2(0.0, eps), mPos, u_mouseActive, u_time);
-          float gradLen = max(length(vec2(hx - h0, hy - h0) / eps), 0.0005);
+          vec3 eg = elevationGrad(p, mPos, u_mouseActive, u_time);
+          float h0 = eg.x;
+          float gradLen = max(length(eg.yz), 0.0005);
 
           float levelsMinor = 15.0;
           float levelsMajor = levelsMinor / 4.0;
@@ -154,15 +170,14 @@
         const heroForeground = document.getElementById('hero-foreground') as HTMLElement | null;
         const heroTelemetry = document.getElementById('hero-telemetry') as HTMLElement | null;
 
-        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-        const rendererName = String(
-          (dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''
-        );
-        const isSoftwareGpu = /(swiftshader|llvmpipe|softpipe|basic render)/i.test(rendererName);
+        const isSoftwareGpu = heroIsSoftwareGpu;
         const maxShaderDpr = isSoftwareGpu ? 0.65 : 1.0;
 
         let dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
         let cachedHeroH = 800;
+        let cachedHeroW = 1200;
+        let cachedLeft = 0;
+        let cachedTop = 0;
         let targetMx = 0.5;
         let targetMy = 0.5;
         let curMx = 0.5;
@@ -180,21 +195,28 @@
         updateTargetScroll();
 
         heroSection.addEventListener('pointermove', (e) => {
-          const rect = canvas.getBoundingClientRect();
-          targetMx = (e.clientX - rect.left) / Math.max(rect.width, 1);
-          targetMy = 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+          targetMx = (e.clientX - cachedLeft) / Math.max(cachedHeroW, 1);
+          targetMy = 1.0 - (e.clientY - (cachedTop - window.scrollY)) / Math.max(cachedHeroH, 1);
           targetActive = 1;
         });
         heroSection.addEventListener('pointerleave', () => {
           targetActive = 0;
         });
 
-        const resize = () => {
+        const resize = (entryW?: number, entryH?: number) => {
           dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
-          const rect = heroSection.getBoundingClientRect();
-          cachedHeroH = Math.max(rect.height, 400);
-          const w = Math.max(1, Math.floor(rect.width * dpr));
-          const h = Math.max(1, Math.floor(rect.height * dpr));
+          if (entryW && entryH) {
+            cachedHeroW = Math.max(1, entryW);
+            cachedHeroH = Math.max(400, entryH);
+          } else {
+            const rect = heroSection.getBoundingClientRect();
+            cachedHeroW = Math.max(1, rect.width);
+            cachedHeroH = Math.max(rect.height, 400);
+            cachedLeft = rect.left;
+            cachedTop = rect.top + window.scrollY;
+          }
+          const w = Math.max(1, Math.floor(cachedHeroW * dpr));
+          const h = Math.max(1, Math.floor(cachedHeroH * dpr));
           if (canvas.width !== w || canvas.height !== h) {
             canvas.width = w;
             canvas.height = h;
@@ -207,11 +229,11 @@
         let isVisible = true;
         let rafId = 0;
         let lastDraw = 0;
+        let prevTickNow = 0;
         let slowFrames = 0;
         const start = performance.now();
 
         const drawFrame = (now: number) => {
-          const t0 = performance.now();
           curMx += (targetMx - curMx) * 0.12;
           curMy += (targetMy - curMy) * 0.12;
           curActive += (targetActive - curActive) * 0.08;
@@ -236,18 +258,11 @@
           gl.uniform1f(uIsDark, document.documentElement.classList.contains('dark') ? 1.0 : 0.0);
           gl.uniform1f(uScroll, curScroll);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-          if (!staticMode) {
-            const cost = performance.now() - t0;
-            slowFrames = cost > 24 ? slowFrames + 1 : 0;
-            if (slowFrames >= 3) {
-              staticMode = true;
-            }
-          }
         };
 
-        const ro = new ResizeObserver(() => {
-          resize();
+        const ro = new ResizeObserver((entries) => {
+          const r = entries[0]?.contentRect;
+          resize(r?.width, r?.height);
           drawFrame(performance.now());
         });
         ro.observe(heroSection);
@@ -256,17 +271,28 @@
         const tick = (now: number) => {
           if (!isVisible || document.hidden || staticMode) {
             rafId = 0;
+            prevTickNow = 0;
             return;
           }
+          if (prevTickNow > 0) {
+            const rafGap = now - prevTickNow;
+            if (rafGap > 65) {
+              slowFrames += 1;
+              if (slowFrames >= 2) {
+                staticMode = true;
+                rafId = 0;
+                return;
+              }
+            } else {
+              slowFrames = 0;
+            }
+          }
+          prevTickNow = now;
           if (now - lastDraw >= 32) {
             lastDraw = now;
             drawFrame(now);
           }
-          if (!staticMode) {
-            rafId = requestAnimationFrame(tick);
-          } else {
-            rafId = 0;
-          }
+          rafId = requestAnimationFrame(tick);
         };
 
         const io = new IntersectionObserver(
@@ -278,6 +304,7 @@
             } else if (rafId) {
               cancelAnimationFrame(rafId);
               rafId = 0;
+              prevTickNow = 0;
             }
           },
           { threshold: 0.01 }
@@ -288,6 +315,7 @@
           if (document.hidden && rafId) {
             cancelAnimationFrame(rafId);
             rafId = 0;
+            prevTickNow = 0;
           } else if (!document.hidden && isVisible && !staticMode && !rafId) {
             rafId = requestAnimationFrame(tick);
           }
@@ -334,7 +362,7 @@
         maxRadius: number;
       }
 
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || heroIsSoftwareGpu;
       let pDpr = Math.min(window.devicePixelRatio || 1, 1.25);
       let cssW = pHero.clientWidth || 1200;
       let cssH = pHero.clientHeight || 800;

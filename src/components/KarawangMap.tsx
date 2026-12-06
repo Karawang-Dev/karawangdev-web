@@ -692,6 +692,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
     let disposed = false;
     let rafId = 0;
+    let ioRef: IntersectionObserver | null = null;
     let bakedRef: BakedHeightData | null = null;
     let indexCount = 0;
 
@@ -745,9 +746,30 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.BACK);
 
+      const probeCanvas = document.createElement('canvas');
+      const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+      const isSoftwareGpu = !hwGl;
+      hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
+      let inView = true;
       const startMs = performance.now();
+      let prevTickMs = 0;
+      let slowFrames = 0;
+      let throttleMode = isSoftwareGpu;
       const tick = (nowMs: number) => {
-        if (disposed) return;
+        if (disposed || !inView || document.hidden) {
+          rafId = 0;
+          prevTickMs = 0;
+          return;
+        }
+        if (!throttleMode && prevTickMs > 0) {
+          if (nowMs - prevTickMs > 65) {
+            slowFrames += 1;
+            if (slowFrames >= 2) throttleMode = true;
+          } else {
+            slowFrames = 0;
+          }
+        }
+        prevTickMs = nowMs;
         const tSec = (nowMs - startMs) * 0.001;
 
         // Smooth camera interpolation toward desired pose
@@ -844,8 +866,27 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
           }
         }
 
-        rafId = requestAnimationFrame(tick);
+        if (!throttleMode) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
       };
+
+      ioRef = new IntersectionObserver(
+        (entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+          if (inView && !document.hidden) {
+            if (!rafId) rafId = requestAnimationFrame(tick);
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+            prevTickMs = 0;
+          }
+        },
+        { threshold: 0.01 }
+      );
+      ioRef.observe(stage);
 
       rafId = requestAnimationFrame(tick);
     };
@@ -856,6 +897,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
+      ioRef?.disconnect();
       ro.disconnect();
       gl.deleteBuffer(posBuf);
       gl.deleteBuffer(normBuf);
