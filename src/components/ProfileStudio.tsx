@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowUp,
   Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   MapPin,
   PencilLine,
@@ -67,6 +71,67 @@ export default function ProfileStudio({
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [apiKeyLoading, setApiKeyLoading] = useState(false);
+  const [apiKeyVisible, setApiKeyVisible] = useState(false);
+  const [apiKeyCopied, setApiKeyCopied] = useState(false);
+
+  const maskApiKey = (raw: string): string => {
+    const underscoreIdx = raw.indexOf('_');
+    const prefix = underscoreIdx > 0 ? raw.slice(0, underscoreIdx + 1) : '';
+    const suffix = raw.slice(-4);
+    return `${prefix}••••••••••••${suffix}`;
+  };
+
+  const handleCopyApiKey = async () => {
+    if (!apiKey) return;
+    try {
+      await navigator.clipboard?.writeText(apiKey);
+      setApiKeyCopied(true);
+      setTimeout(() => setApiKeyCopied(false), 1600);
+    } catch {}
+  };
+
+  const renderApiKeySection = (wrapperClass: string) => (
+    <div className={wrapperClass}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            <KeyRound className="h-3.5 w-3.5 text-emerald-500" />
+            KarawangDev API Key
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            Satu key personal lintas layanan KarawangDev (Open Karawang API &amp; integrasi ekosistem berikutnya).
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={handleGenerateApiKey} disabled={apiKeyLoading}>
+          {apiKeyLoading ? 'Memproses...' : apiKey ? 'Rotate Key' : 'Generate Key'}
+        </Button>
+      </div>
+      {apiKey && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
+          <span className="truncate">{apiKeyVisible ? apiKey : maskApiKey(apiKey)}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setApiKeyVisible((v) => !v)}
+              aria-label={apiKeyVisible ? 'Sembunyikan API key' : 'Tampilkan API key'}
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold hover:bg-emerald-500/20"
+            >
+              {apiKeyVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+              {apiKeyVisible ? 'Tutup' : 'Lihat'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyApiKey}
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold hover:bg-emerald-500/20"
+            >
+              {apiKeyCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {apiKeyCopied ? 'Tersalin!' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   useEffect(() => {
     fetch('/api/api-key')
@@ -84,7 +149,10 @@ export default function ProfileStudio({
       const res = await fetch('/api/api-key', { method: 'POST' });
       if (res.ok) {
         const data = (await res.json()) as { apiKey?: string };
-        if (data?.apiKey) setApiKey(data.apiKey);
+        if (data?.apiKey) {
+          setApiKey(data.apiKey);
+          setApiKeyVisible(true);
+        }
       }
     } finally {
       setApiKeyLoading(false);
@@ -217,31 +285,7 @@ export default function ProfileStudio({
     <div className="mt-6">
       {!open ? (
         <div className="space-y-4">
-          <div className="rounded-xl border border-zinc-200 bg-white/80 p-4 dark:border-white/10 dark:bg-zinc-900/60">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Open Karawang API Key</p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Gunakan untuk akses <span className="font-mono">open.karawangdev.com/api/v1/*</span>
-                </p>
-              </div>
-              <Button type="button" variant="outline" onClick={handleGenerateApiKey} disabled={apiKeyLoading}>
-                {apiKeyLoading ? 'Memproses...' : apiKey ? 'Rotate Key' : 'Generate Key'}
-              </Button>
-            </div>
-            {apiKey && (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
-                <span className="truncate">{apiKey}</span>
-                <button
-                  type="button"
-                  onClick={() => navigator.clipboard?.writeText(apiKey)}
-                  className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold hover:bg-emerald-500/20"
-                >
-                  Copy
-                </button>
-              </div>
-            )}
-          </div>
+          {renderApiKeySection('rounded-xl border border-zinc-200 bg-white/80 p-4 dark:border-white/10 dark:bg-zinc-900/60')}
           <div className="flex justify-end">
             <Button type="button" onClick={() => setOpen(true)} className="gap-2 rounded-full">
               <PencilLine className="h-3.5 w-3.5" />
@@ -497,31 +541,7 @@ export default function ProfileStudio({
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-white/10 dark:bg-zinc-900/50">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Open Karawang API Key</p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Gunakan untuk akses <span className="font-mono">open.karawangdev.com/api/v1/*</span>
-                  </p>
-                </div>
-                <Button type="button" variant="outline" onClick={handleGenerateApiKey} disabled={apiKeyLoading}>
-                  {apiKeyLoading ? 'Memproses...' : apiKey ? 'Rotate Key' : 'Generate Key'}
-                </Button>
-              </div>
-              {apiKey && (
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
-                  <span className="truncate">{apiKey}</span>
-                  <button
-                    type="button"
-                    onClick={() => navigator.clipboard?.writeText(apiKey)}
-                    className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold hover:bg-emerald-500/20"
-                  >
-                    Copy
-                  </button>
-                </div>
-              )}
-            </div>
+            {renderApiKeySection('rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-white/10 dark:bg-zinc-900/50')}
 
             {statusMsg && (
               <div

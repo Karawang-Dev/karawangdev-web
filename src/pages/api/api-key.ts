@@ -2,11 +2,23 @@ import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../lib/auth';
 import { getMemberByUsername } from '../../lib/db';
 
+const BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const KEY_PREFIX = 'karawangdev_';
+const KEY_RANDOM_LENGTH = 24;
+
 function generateKey(): string {
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `ok_live_${hex}`;
+  // Rejection-sample random bytes < 248 (62 * 4) so every Base62 character is unbiased.
+  let token = '';
+  const buf = new Uint8Array(32);
+  while (token.length < KEY_RANDOM_LENGTH) {
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < buf.length && token.length < KEY_RANDOM_LENGTH; i++) {
+      if (buf[i] < 248) {
+        token += BASE62_ALPHABET[buf[i] % 62];
+      }
+    }
+  }
+  return `${KEY_PREFIX}${token}`;
 }
 
 export const GET: APIRoute = async ({ cookies, locals }) => {
