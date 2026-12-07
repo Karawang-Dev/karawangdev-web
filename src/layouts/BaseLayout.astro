@@ -1,5 +1,5 @@
 ---
-import { resolveCanonicalOrigin } from '../lib/site';
+import { resolveCanonicalOrigin, SITE_EMAIL } from '../lib/site';
 
 interface BreadcrumbEntry {
   name: string;
@@ -89,6 +89,7 @@ const globalSchemas: Record<string, unknown>[] = [
       height: 512,
     },
     description: 'Komunitas developer dan ekosistem open-source lokal di Karawang, Indonesia.',
+    email: SITE_EMAIL,
     areaServed: 'Karawang, Jawa Barat, Indonesia',
     sameAs: [
       'https://github.com/karawang-dev',

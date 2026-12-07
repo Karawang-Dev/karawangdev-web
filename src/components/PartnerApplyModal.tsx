@@ -125,7 +125,14 @@ export default function PartnerApplyModal() {
                   Pengajuan Diterima!
                 </h4>
                 <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Data kolaborasi sudah tersimpan di sistem KarawangDev. Tim kami akan menghubungi lewat kontak yang dicantumkan, atau bisa langsung DM ke{' '}
+                  Data kolaborasi sudah tersimpan di sistem KarawangDev. Tim kami akan menghubungi lewat kontak yang dicantumkan, atau bisa langsung kirim email ke{' '}
+                  <a
+                    href="mailto:halo@karawangdev.com"
+                    className="font-mono text-emerald-600 hover:underline dark:text-emerald-400"
+                  >
+                    halo@karawangdev.com
+                  </a>{' '}
+                  atau DM ke{' '}
                   <a
                     href="https://instagram.com/karawangdev"
                     target="_blank"

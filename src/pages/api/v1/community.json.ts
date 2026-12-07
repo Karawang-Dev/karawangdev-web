@@ -8,7 +8,7 @@ import {
   getRankedMemberProjects,
 } from '../../../lib/db';
 import { formatMemberCode } from '../../../lib/member';
-import { SITE_ORIGIN } from '../../../lib/site';
+import { SITE_EMAIL, SITE_ORIGIN } from '../../../lib/site';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -45,6 +45,7 @@ export const GET: APIRoute = async ({ locals }) => {
       name: 'KarawangDev',
       tagline: 'Komunitas Developer & Open-Source Karawang',
       url: SITE_ORIGIN,
+      email: SITE_EMAIL,
       region: 'Karawang, Jawa Barat, Indonesia',
       socials: {
         github: 'https://github.com/karawang-dev',

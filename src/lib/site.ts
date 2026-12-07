@@ -1,5 +1,6 @@
 export const SITE_DOMAIN = 'karawangdev.com';
 export const SITE_ORIGIN = 'https://karawangdev.com';
+export const SITE_EMAIL = 'halo@karawangdev.com';
 
 export const REDIRECT_TO_PRIMARY_HOSTS = new Set([
   'karawangdev.my.id',

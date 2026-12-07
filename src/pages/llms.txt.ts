@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { SITE_ORIGIN } from '../lib/site';
+import { SITE_EMAIL, SITE_ORIGIN } from '../lib/site';
 import {
   getActivePartners,
   getActiveProjects,
@@ -27,6 +27,7 @@ export const GET: APIRoute = async ({ locals }) => {
 > Portal resmi komunitas developer, engineer, dan pegiat open-source di Karawang, Indonesia.
 
 - Website: ${SITE_ORIGIN}
+- Email: ${SITE_EMAIL}
 - GitHub Organization: https://github.com/karawang-dev
 - Source Repository: https://github.com/Karawang-Dev/karawangdev-web (MIT License)
 - Instagram: https://instagram.com/karawangdev
