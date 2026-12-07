@@ -484,7 +484,7 @@ const profileSchema = member
                             >
                               Open Repository ↗
                             </a>
-                            {rankedMatch && (
+                            {isOwner && rankedMatch && (
                               <button
                                 type="button"
                                 data-readme-slug={rankedMatch.slug}
@@ -502,16 +502,20 @@ const profileSchema = member
               )}
             </section>
 
-            <!-- 4. Interactive GitHub README Kit -->
-            <section id="readme-kit" data-reveal style="--reveal-delay: 100ms" class="mt-14 scroll-mt-24">
-              <ReadmeKit
-                client:only="react"
-                username={member.username}
-                origin={siteOrigin}
-                memberCode={memberCode}
-                showcaseProjects={readmeShowcaseItems}
-              />
-            </section>
+            {/* 4. Interactive GitHub README Kit (hanya untuk pemilik profil) */}
+            {
+              isOwner && (
+                <section id="readme-kit" data-reveal style="--reveal-delay: 100ms" class="mt-14 scroll-mt-24">
+                  <ReadmeKit
+                    client:only="react"
+                    username={member.username}
+                    origin={siteOrigin}
+                    memberCode={memberCode}
+                    showcaseProjects={readmeShowcaseItems}
+                  />
+                </section>
+              )
+            }
           </>
         )
       }
