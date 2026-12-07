@@ -16,9 +16,9 @@ const db = Astro.locals.runtime?.env?.DB;
 const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
 ---
 
-<header class="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-4">
-  <div class="mx-auto max-w-5xl">
-    <div class="flex items-center justify-between gap-3 rounded-full border border-zinc-200/90 bg-white/85 px-4 py-2.5 shadow-lg shadow-zinc-900/5 backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-2xl sm:px-6">
+<header class="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-6">
+  <div class="mx-auto max-w-6xl">
+    <div class="flex items-center justify-between gap-4 rounded-full border border-zinc-200/90 bg-white/85 px-4 py-2.5 shadow-lg shadow-zinc-900/5 backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-2xl sm:px-6">
       <a href="/" class="flex shrink-0 items-center gap-2.5 text-xs font-bold tracking-wider uppercase text-zinc-950 dark:text-zinc-50">
         <img
           src="/logo.webp?v=2"
@@ -31,7 +31,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
       </a>
 
       <!-- Desktop Nav -->
-      <nav aria-label="Navigasi utama" class="hidden items-center gap-5 font-mono text-[11px] uppercase tracking-wider md:flex">
+      <nav aria-label="Navigasi utama" class="hidden items-center gap-4 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider lg:flex xl:gap-6">
         <a
           href="/"
           class:list={[
@@ -108,7 +108,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           </svg>
         </button>
 
-        <div class="hidden items-center gap-2 md:flex">
+        <div class="hidden items-center gap-2 lg:flex">
           {
             user ? (
               <>
@@ -174,7 +174,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           aria-expanded="false"
           aria-controls="mobile-menu"
           aria-label="Toggle Menu"
-          class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-700 hover:border-emerald-500/60 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-400/50 md:hidden"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-700 hover:border-emerald-500/60 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-400/50 lg:hidden"
         >
           <svg id="icon-open" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -189,7 +189,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
     <!-- Mobile Dropdown Panel -->
     <div
       id="mobile-menu"
-      class="mt-2 hidden origin-top rounded-2xl border border-zinc-200 bg-white/95 p-4 opacity-0 -translate-y-2 shadow-2xl backdrop-blur-xl transition-all duration-200 dark:border-white/10 dark:bg-zinc-950/95 md:hidden"
+      class="mt-2 hidden origin-top rounded-2xl border border-zinc-200 bg-white/95 p-4 opacity-0 -translate-y-2 shadow-2xl backdrop-blur-xl transition-all duration-200 dark:border-white/10 dark:bg-zinc-950/95 lg:hidden"
     >
       <nav aria-label="Navigasi mobile" class="flex flex-col gap-1 font-mono text-xs uppercase tracking-wider">
         <a
