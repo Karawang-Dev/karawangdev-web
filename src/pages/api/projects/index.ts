@@ -20,6 +20,9 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   const description = String(formData.get('description') ?? '').trim();
   const repoUrl = String(formData.get('repo_url') ?? '').trim();
   const rawLiveUrl = String(formData.get('live_url') ?? '').trim();
+  const rawRedirectTo = String(formData.get('redirect_to') ?? '').trim();
+  const redirectTarget =
+    rawRedirectTo.startsWith('/') && !rawRedirectTo.startsWith('//') ? rawRedirectTo : '/showcase';
   const techStack = String(formData.get('tech_stack') ?? '').trim();
 
   if (!name || !description || !repoUrl) {
@@ -66,5 +69,5 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
     return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });
   }
 
-  return redirect('/showcase', 303);
+  return redirect(redirectTarget, 303);
 };

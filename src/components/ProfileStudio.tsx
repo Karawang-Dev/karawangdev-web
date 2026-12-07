@@ -1,25 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  ArrowUp,
   Check,
   Loader2,
   MapPin,
   PencilLine,
   Save,
-  Search,
-  Star,
   X,
 } from 'lucide-react';
 import ApiKeysManager from './ApiKeysManager';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
-import { fetchMemberGithubRepos } from '../lib/github';
 import {
   getMemberAffiliation,
   KARAWANG_ZONES,
   MEMBER_AFFILIATIONS,
-  type FeaturedRepo,
   type MemberAffiliationKey,
 } from '../lib/member';
 
@@ -31,7 +26,6 @@ interface ProfileStudioProps {
   initialBio: string;
   initialSkills: string;
   initialWebsiteUrl: string;
-  initialCuratedRepos: FeaturedRepo[];
 }
 
 export default function ProfileStudio({
@@ -42,7 +36,6 @@ export default function ProfileStudio({
   initialBio,
   initialSkills,
   initialWebsiteUrl,
-  initialCuratedRepos,
 }: ProfileStudioProps) {
   const [open, setOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -60,72 +53,8 @@ export default function ProfileStudio({
   const [skills, setSkills] = useState(initialSkills);
   const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl);
 
-  const [selectedRepos, setSelectedRepos] = useState<FeaturedRepo[]>(initialCuratedRepos);
-  const [availableRepos, setAvailableRepos] = useState<FeaturedRepo[]>(initialCuratedRepos);
-  const [repoSearch, setRepoSearch] = useState('');
-  const [loadingRepos, setLoadingRepos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    setLoadingRepos(true);
-
-    fetchMemberGithubRepos(username)
-      .then((ghRepos) => {
-        if (!active) return;
-        const merged = new Map<string, FeaturedRepo>();
-        for (const r of initialCuratedRepos) {
-          merged.set(r.repo_url, r);
-        }
-        for (const r of ghRepos) {
-          if (!merged.has(r.repo_url)) {
-            merged.set(r.repo_url, r);
-          } else {
-            const prev = merged.get(r.repo_url)!;
-            merged.set(r.repo_url, { ...prev, stars: r.stars });
-          }
-        }
-        setAvailableRepos(Array.from(merged.values()));
-      })
-      .catch(() => {
-        if (active) {
-          setStatusMsg({
-            type: 'err',
-            text: 'Gagal mengambil daftar repo terbaru dari GitHub, menampilkan daftar tersimpan.',
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoadingRepos(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [open, username]);
-
-  const isSelected = (repoUrl: string) => selectedRepos.some((r) => r.repo_url === repoUrl);
-
-  const toggleRepo = (repo: FeaturedRepo) => {
-    setSelectedRepos((prev) => {
-      if (prev.some((r) => r.repo_url === repo.repo_url)) {
-        return prev.filter((r) => r.repo_url !== repo.repo_url);
-      }
-      if (prev.length >= 12) return prev;
-      return [...prev, repo];
-    });
-  };
-
-  const promoteRepo = (repoUrl: string) => {
-    setSelectedRepos((prev) => {
-      const idx = prev.findIndex((r) => r.repo_url === repoUrl);
-      if (idx <= 0) return prev;
-      const item = prev[idx];
-      return [item, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
-    });
-  };
 
   const handleSelectAffiliation = (key: MemberAffiliationKey) => {
     if (affiliation === key) {
@@ -158,7 +87,6 @@ export default function ProfileStudio({
           bio,
           skills,
           website_url: websiteUrl,
-          featured_repos: selectedRepos,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -166,7 +94,7 @@ export default function ProfileStudio({
         throw new Error(data.error || 'Gagal menyimpan profil.');
       }
 
-      setStatusMsg({ type: 'ok', text: 'Profil & kurasi project tersimpan. Memuat ulang...' });
+      setStatusMsg({ type: 'ok', text: 'Profil tersimpan. Memuat ulang...' });
       setTimeout(() => {
         window.location.href = `/u/${encodeURIComponent(username)}`;
       }, 650);
@@ -180,15 +108,6 @@ export default function ProfileStudio({
     }
   };
 
-  const filteredRepos = repoSearch.trim()
-    ? availableRepos.filter(
-        (r) =>
-          r.name.toLowerCase().includes(repoSearch.toLowerCase()) ||
-          r.description.toLowerCase().includes(repoSearch.toLowerCase()) ||
-          r.tech_stack.toLowerCase().includes(repoSearch.toLowerCase())
-      )
-    : availableRepos;
-
   return (
     <div className="mt-6">
       {!open ? (
@@ -197,7 +116,7 @@ export default function ProfileStudio({
           <div className="flex justify-end">
             <Button type="button" onClick={() => setOpen(true)} className="gap-2 rounded-full">
               <PencilLine className="h-3.5 w-3.5" />
-              Atur Profil &amp; Pilih Project
+              Atur Profil &amp; API Keys
             </Button>
           </div>
         </div>
@@ -209,7 +128,7 @@ export default function ProfileStudio({
                 OWNER STUDIO // EDIT MODE
               </p>
               <h2 className="mt-1 text-lg font-bold text-zinc-950 dark:text-zinc-50">
-                Personalisasi Profil &amp; Kurasi Project
+                Personalisasi Profil Member
               </h2>
             </div>
             <button
@@ -334,119 +253,12 @@ export default function ProfileStudio({
               </div>
             </div>
 
-            {/* Curated Projects Picker */}
-            <div className="border-t border-zinc-200 pt-5 dark:border-white/10">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-100">
-                    Pilih Project yang Ditampilkan ({selectedRepos.length}/12)
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                    Centang repo GitHub mana saja yang ingin kamu tampilkan di halaman profil publikmu.
-                  </p>
-                </div>
-                <div className="relative w-full sm:w-60">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-                  <Input
-                    type="search"
-                    value={repoSearch}
-                    onChange={(e) => setRepoSearch(e.target.value)}
-                    placeholder="Filter repository..."
-                    className="pl-9 text-xs"
-                  />
-                </div>
-              </div>
-
-              {selectedRepos.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {selectedRepos.map((repo, idx) => (
-                    <span
-                      key={repo.repo_url}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
-                    >
-                      <span>{repo.name}</span>
-                      {idx > 0 && (
-                        <button
-                          type="button"
-                          title="Jadikan paling atas"
-                          onClick={() => promoteRepo(repo.repo_url)}
-                          className="rounded p-0.5 hover:bg-emerald-500/20"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        title="Hapus dari daftar tampil"
-                        onClick={() => toggleRepo(repo)}
-                        className="rounded p-0.5 hover:bg-rose-500/20 hover:text-rose-500"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="mt-4 grid max-h-[320px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 md:grid-cols-2">
-                {loadingRepos ? (
-                  <div className="col-span-full flex items-center justify-center gap-2 py-8 text-xs text-zinc-500">
-                    <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
-                    Mengambil repository dari GitHub @{username}...
-                  </div>
-                ) : filteredRepos.length === 0 ? (
-                  <div className="col-span-full py-8 text-center text-xs text-zinc-500">
-                    Tidak ada repository yang cocok.
-                  </div>
-                ) : (
-                  filteredRepos.map((repo) => {
-                    const active = isSelected(repo.repo_url);
-                    return (
-                      <button
-                        key={repo.repo_url}
-                        type="button"
-                        onClick={() => toggleRepo(repo)}
-                        className={`flex items-start justify-between gap-3 rounded-xl border p-3 text-left transition-all ${
-                          active
-                            ? 'border-emerald-500/60 bg-emerald-500/10'
-                            : 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/20'
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-mono text-xs font-bold text-zinc-950 dark:text-zinc-100">
-                              {repo.name}
-                            </span>
-                            {typeof repo.stars === 'number' && repo.stars > 0 && (
-                              <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-600 dark:text-amber-400">
-                                <Star className="h-2.5 w-2.5 fill-current" />
-                                {repo.stars}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 line-clamp-1 text-[11px] text-zinc-600 dark:text-zinc-400">
-                            {repo.description || 'Tanpa deskripsi'}
-                          </p>
-                          {repo.tech_stack && (
-                            <p className="mt-1.5 truncate font-mono text-[10px] text-zinc-500">
-                              {repo.tech_stack}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                            active
-                              ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
-                              : 'border-zinc-300 dark:border-zinc-700'
-                          }`}
-                        >
-                          {active && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+            <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-4 py-3 text-xs text-zinc-600 dark:border-white/10 dark:bg-white/[0.02] dark:text-zinc-400">
+              Daftar karya di profil otomatis diambil dari{' '}
+              <a href="/showcase" className="font-mono font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
+                Showcase Komunitas
+              </a>
+              . Gunakan tombol <span className="font-mono font-semibold">+ Pamerkan Project</span> di bawah untuk menambahkan repository.
             </div>
 
             <ApiKeysManager wrapperClass="rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-white/10 dark:bg-zinc-900/50" />

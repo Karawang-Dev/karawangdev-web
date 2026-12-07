@@ -92,7 +92,18 @@ const showcaseSchema = {
         </div>
       </div>
 
-      {user && <RepoPicker client:only="react" username={user.username} avatarUrl={user.avatarUrl} />}
+      {
+        user && (
+          <RepoPicker
+            client:only="react"
+            username={user.username}
+            avatarUrl={user.avatarUrl}
+            existingRepoUrls={memberProjects
+              .filter((p) => p.author_username?.toLowerCase() === user.username.toLowerCase())
+              .map((p) => p.repo_url)}
+          />
+        )
+      }
 
       <!-- 01. Project Resmi KarawangDev -->
       <section class="mt-12">

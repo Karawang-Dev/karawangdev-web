@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import ReadmeKit from '../../components/ReadmeKit';
+import RepoPicker from '../../components/RepoPicker';
 import ProfileStudio from '../../components/ProfileStudio';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
@@ -19,12 +20,10 @@ import {
   formatMemberNumber,
   getMemberAffiliation,
   getMemberTier,
-  parseFeaturedRepos,
   parseSkills,
   REFERRAL_MAX_POINTS,
   REFERRAL_PROFILE_BONUS_POINTS,
   REFERRAL_SIGNUP_POINTS,
-  type FeaturedRepo,
 } from '../../lib/member';
 
 const env = Astro.locals.runtime?.env;
@@ -50,24 +49,13 @@ const builderEntry = member
 const showcaseProjects = member
   ? allRankedProjects.filter((p) => p.author_username?.toLowerCase() === member.username.toLowerCase())
   : [];
-const showcaseByRepo = new Map(showcaseProjects.map((p) => [p.repo_url, p]));
 const readmeShowcaseItems = showcaseProjects.map((p) => ({
   name: p.name,
   slug: p.slug,
   rank: p.rank,
   upvotes: p.upvotes,
 }));
-const curatedFromDb = member ? parseFeaturedRepos(member.featured_repos) : null;
-
-const displayedProjects: FeaturedRepo[] =
-  curatedFromDb !== null
-    ? curatedFromDb
-    : showcaseProjects.map((p) => ({
-        name: p.name,
-        description: p.description,
-        repo_url: p.repo_url,
-        tech_stack: p.tech_stack ?? '',
-      }));
+const displayedProjects = showcaseProjects;
 
 const isOwner = Boolean(member && viewer && viewer.username.toLowerCase() === member.username.toLowerCase());
 const memberCode = member ? formatMemberCode(member.id) : '';
@@ -399,35 +387,59 @@ const profileSchema = member
                   initialBio={member.bio || ''}
                   initialSkills={member.skills || ''}
                   initialWebsiteUrl={member.website_url || ''}
-                  initialCuratedRepos={displayedProjects}
                 />
               </>
             )}
 
-            <!-- 3. Curated Projects Section -->
+            <!-- 3. Showcase Projects Section -->
             <section class="mt-14">
               <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-                    01 // FEATURED BUILDS
+                    01 // SHOWCASE BUILDS
                   </p>
                   <h2 data-reveal style="--reveal-delay: 80ms" class="mt-1.5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
                     Karya &amp; Repository Pilihan
                   </h2>
                 </div>
-                <a
-                  href="/showcase"
-                  class="font-mono text-xs uppercase tracking-wider text-zinc-600 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
-                >
-                  Jelajahi Showcase Komunitas →
-                </a>
+                <div class="flex flex-wrap items-center gap-3">
+                  {
+                    isOwner && (
+                      <button
+                        id="toggle-profile-submit-project"
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-4 py-2 font-mono text-xs font-bold uppercase text-zinc-50 shadow-sm transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+                      >
+                        + Pamerkan Project
+                      </button>
+                    )
+                  }
+                  <a
+                    href="/showcase"
+                    class="font-mono text-xs uppercase tracking-wider text-zinc-600 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
+                  >
+                    Jelajahi Showcase Komunitas →
+                  </a>
+                </div>
               </div>
+
+              {
+                isOwner && (
+                  <RepoPicker
+                    client:only="react"
+                    username={member.username}
+                    avatarUrl={member.avatar_url}
+                    redirectTo={`/u/${encodeURIComponent(member.username)}`}
+                    existingRepoUrls={displayedProjects.map((p) => p.repo_url)}
+                  />
+                )
+              }
 
               {displayedProjects.length === 0 ? (
                 <div data-reveal style="--reveal-delay: 120ms" class="mt-6 rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
                   {isOwner
-                    ? 'Belum ada project yang dipilih. Klik "Atur Profil & Pilih Project" di atas untuk memilih repository GitHub-mu.'
-                    : 'Anggota ini belum memilih repository untuk ditampilkan di profil.'}
+                    ? 'Belum ada project di Showcase. Klik "+ Pamerkan Project" untuk memilih repository GitHub-mu dan menampilkannya di profil & Showcase komunitas.'
+                    : 'Anggota ini belum memamerkan project di Showcase.'}
                 </div>
               ) : (
                 <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -435,7 +447,14 @@ const profileSchema = member
                     const tags = project.tech_stack
                       ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                       : [];
-                    const rankedMatch = showcaseByRepo.get(project.repo_url);
+                    let liveHost = '';
+                    if (project.live_url) {
+                      try {
+                        liveHost = new URL(project.live_url).hostname;
+                      } catch {
+                        liveHost = 'Live Demo';
+                      }
+                    }
                     return (
                       <article
                         data-reveal
@@ -448,11 +467,9 @@ const profileSchema = member
                               {project.name}
                             </h3>
                             <div class="flex shrink-0 items-center gap-1.5">
-                              {rankedMatch && (
-                                <span class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                                  #{String(rankedMatch.rank).padStart(2, '0')} · ▲ {rankedMatch.upvotes}
-                                </span>
-                              )}
+                              <span class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                #{String(project.rank).padStart(2, '0')} · ▲ {project.upvotes}
+                              </span>
                               {idx === 0 && (
                                 <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
                                   Featured
@@ -476,18 +493,30 @@ const profileSchema = member
                             </div>
                           )}
                           <div class="flex flex-wrap items-center justify-between gap-2">
-                            <a
-                              href={project.repo_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                            >
-                              Open Repository ↗
-                            </a>
-                            {isOwner && rankedMatch && (
+                            <div class="flex flex-wrap items-center gap-2">
+                              {project.live_url && (
+                                <a
+                                  href={project.live_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  class="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                                >
+                                  {liveHost} ↗
+                                </a>
+                              )}
+                              <a
+                                href={project.repo_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                              >
+                                Open Repository ↗
+                              </a>
+                            </div>
+                            {isOwner && (
                               <button
                                 type="button"
-                                data-readme-slug={rankedMatch.slug}
+                                data-readme-slug={project.slug}
                                 class="badge-readme-jump rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
                               >
                                 Badge Rank ↓
@@ -542,6 +571,10 @@ const profileSchema = member
 
     attachCopyButton('copy-profile-url', 'Copy Profile Link');
     attachCopyButton('copy-invite-url', 'Copy Invite Link');
+
+    document.getElementById('toggle-profile-submit-project')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('repo-picker:toggle'));
+    });
 
     document.querySelectorAll('.badge-readme-jump').forEach((btn) => {
       btn.addEventListener('click', () => {

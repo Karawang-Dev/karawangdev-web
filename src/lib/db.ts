@@ -159,7 +159,6 @@ export interface UpdateMemberProfileInput {
   bio: string | null;
   skills: string | null;
   websiteUrl: string | null;
-  featuredReposJson: string | null;
 }
 
 export async function getMemberCount(db: D1Database): Promise<number> {
@@ -319,7 +318,7 @@ export async function updateMemberProfile(
   await db
     .prepare(
       `UPDATE members
-       SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?, featured_repos = ?, updated_at = datetime('now')
+       SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
     .bind(
@@ -329,7 +328,6 @@ export async function updateMemberProfile(
       input.bio,
       input.skills,
       input.websiteUrl,
-      input.featuredReposJson,
       memberId
     )
     .run();

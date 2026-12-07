@@ -5,7 +5,6 @@ import {
   formatMemberCode,
   formatMemberNumber,
   getMemberTier,
-  parseFeaturedRepos,
   parseSkills,
 } from './member';
 import { getShowcaseMomentum } from './showcase';
@@ -226,9 +225,7 @@ export async function handleBadgeRequest(
   } else if (variant === 'built') {
     svg = renderBuiltBadgeSvg(member, theme);
   } else {
-    const curated = parseFeaturedRepos(member.featured_repos);
-    const projectCount =
-      curated !== null ? curated.length : (await getProjectsByAuthor(db, member.username)).length;
+    const projectCount = (await getProjectsByAuthor(db, member.username)).length;
     svg = renderCardBadgeSvg(member, projectCount, theme);
   }
 

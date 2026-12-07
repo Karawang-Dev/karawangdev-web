@@ -9,6 +9,8 @@ import { fetchMemberGithubRepos, type GitHubRepoSummary as RepoItem } from '../l
 interface RepoPickerProps {
   username: string;
   avatarUrl?: string | null;
+  redirectTo?: string;
+  existingRepoUrls?: string[];
 }
 
 const LANG_COLORS: Record<string, string> = {
@@ -26,7 +28,12 @@ const LANG_COLORS: Record<string, string> = {
   Svelte: '#ff3e00',
 };
 
-export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
+export default function RepoPicker({
+  username,
+  avatarUrl,
+  redirectTo,
+  existingRepoUrls = [],
+}: RepoPickerProps) {
   const [open, setOpen] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [repos, setRepos] = useState<RepoItem[]>([]);
@@ -35,6 +42,7 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<RepoItem | null>(null);
   const [liveUrl, setLiveUrl] = useState('');
+  const showcasedSet = new Set(existingRepoUrls.map((url) => url.toLowerCase()));
 
   useEffect(() => {
     const onToggle = () => setOpen((prev) => !prev);
@@ -135,6 +143,7 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
             </div>
           ) : (
             filtered.map((repo) => {
+              const isAlreadyShowcased = showcasedSet.has(repo.repo_url.toLowerCase());
               const isSelected = selected?.repo_url === repo.repo_url;
               const techList = repo.tech_stack
                 ? repo.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
@@ -145,11 +154,14 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
                 <button
                   key={repo.repo_url}
                   type="button"
-                  onClick={() => setSelected(repo)}
+                  disabled={isAlreadyShowcased}
+                  onClick={() => !isAlreadyShowcased && setSelected(repo)}
                   className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
-                    isSelected
-                      ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
-                      : 'border-zinc-200 bg-zinc-50/80 hover:border-zinc-400 dark:border-zinc-800 dark:bg-[#0a0a0a] dark:hover:border-zinc-600'
+                    isAlreadyShowcased
+                      ? 'cursor-not-allowed border-zinc-200/80 bg-zinc-100/70 opacity-60 dark:border-zinc-800/70 dark:bg-zinc-900/40'
+                      : isSelected
+                        ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
+                        : 'border-zinc-200 bg-zinc-50/80 hover:border-zinc-400 dark:border-zinc-800 dark:bg-[#0a0a0a] dark:hover:border-zinc-600'
                   }`}
                 >
                   <div className="flex w-full items-start justify-between gap-2">
@@ -160,7 +172,9 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
                       </span>
                     </div>
                     <Badge variant={isSelected ? 'solid' : 'default'}>
-                      {isSelected ? (
+                      {isAlreadyShowcased ? (
+                        'Sudah di Showcase'
+                      ) : isSelected ? (
                         <span className="inline-flex items-center gap-1">
                           <Check className="h-3 w-3" /> Dipilih
                         </span>
@@ -206,6 +220,7 @@ export default function RepoPicker({ username, avatarUrl }: RepoPickerProps) {
           required
         />
         <input type="hidden" name="tech_stack" value={selected?.tech_stack || ''} />
+        {redirectTo && <input type="hidden" name="redirect_to" value={redirectTo} />}
 
         <div className="mt-5 flex flex-col gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800/80 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex-1">
