@@ -42,6 +42,15 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           Home
         </a>
         <a
+          href="/manifesto"
+          class:list={[
+            'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
+            activePath === '/manifesto' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-600 dark:text-zinc-400',
+          ]}
+        >
+          Manifesto
+        </a>
+        <a
           href="/showcase"
           class:list={[
             'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
@@ -191,6 +200,15 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           ]}
         >
           Home
+        </a>
+        <a
+          href="/manifesto"
+          class:list={[
+            'rounded-xl px-3 py-2.5 transition-colors',
+            activePath === '/manifesto' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5',
+          ]}
+        >
+          Manifesto
         </a>
         <a
           href="/showcase"

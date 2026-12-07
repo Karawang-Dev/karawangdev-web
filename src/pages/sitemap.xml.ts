@@ -23,6 +23,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const staticRoutes = [
     { path: '/', changefreq: 'daily', priority: '1.0', lastmod: today, image: `${SITE_ORIGIN}/og-cover.png` },
+    { path: '/manifesto', changefreq: 'monthly', priority: '0.8', lastmod: today, image: null },
     { path: '/showcase', changefreq: 'daily', priority: '0.9', lastmod: today, image: null },
     { path: '/leaderboard', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },
     { path: '/events', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },

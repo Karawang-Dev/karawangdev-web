@@ -42,6 +42,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
 ## Halaman Utama
 - [Home](${SITE_ORIGIN}/): Ringkasan komunitas, peta ekosistem developer Karawang, milestones, dan daftar partner.
+- [Manifesto KarawangDev](${SITE_ORIGIN}/manifesto): Latar belakang, data makro Karawang (2,58 juta warga, 12 kawasan industri), dan alasan KarawangDev hadir.
 - [Showcase Karya & Lab](${SITE_ORIGIN}/showcase): Direktori repo open-source resmi KarawangDev dan proyek karya anggota beserta peringkat upvote realtime.
 - [Leaderboard Developer](${SITE_ORIGIN}/leaderboard): Peringkat builder berdasarkan kontribusi showcase dan aktivitas komunitas.
 - [Events & Partner Agenda](${SITE_ORIGIN}/events): Jadwal meetup teknologi, agenda Community Partner, dan form pengajuan kolaborasi partner.
