@@ -6,6 +6,7 @@ import Milestones from '../components/Milestones.astro';
 import { getSessionUser } from '../lib/auth';
 import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
 import { getAchievedMilestones } from '../lib/milestones';
+import { SITE_ORIGIN } from '../lib/site';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
@@ -19,6 +20,15 @@ const [user, memberCount, officialProjects, memberProjects, events, achievedMile
   db ? getAchievedMilestones(db) : Promise.resolve([]),
 ]);
 const realEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 0).length;
+
+const milestonesSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'Milestones & Perjalanan Komunitas IT Karawang — KarawangDev',
+  url: `${SITE_ORIGIN}/milestones`,
+  description:
+    'Kronologi transparan ekosistem developer dan komunitas IT KarawangDev: inisiasi awal, masa hiatus, dan reboot terbuka.',
+};
 
 const principles = [
   {
@@ -40,8 +50,10 @@ const principles = [
 ---
 
 <BaseLayout
-  title="Milestones & Perjalanan Komunitas — KarawangDev"
-  description="Kronologi transparan perjalanan KarawangDev: dari inisiasi awal, masa hiatus setahun penuh, hingga reboot penuh komunitas developer di Karawang."
+  title="Milestones & Perjalanan Komunitas IT Karawang | KarawangDev"
+  description="Linimasa transparan perjalanan komunitas developer & IT Karawang: dari inisiasi awal, hiatus setahun penuh, hingga reboot ekosistem open-source KarawangDev."
+  breadcrumbs={[{ name: 'Milestones' }]}
+  structuredData={milestonesSchema}
 >
   <Navbar user={user} activePath="/milestones" />
 

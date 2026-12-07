@@ -16,7 +16,9 @@ const entries = db ? await getBuilderLeaderboard(db) : [];
 const leaderboardSchema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
-  name: 'Leaderboard Developer Aktif KarawangDev',
+  name: 'Leaderboard & Direktori Developer IT Karawang',
+  description:
+    'Peringkat dan direktori talenta IT Karawang, programmer, dan software engineer aktif berdasarkan kontribusi open-source di KarawangDev.',
   url: `${SITE_ORIGIN}/leaderboard`,
   mainEntity: {
     '@type': 'ItemList',
@@ -32,8 +34,9 @@ const leaderboardSchema = {
 ---
 
 <BaseLayout
-  title="Leaderboard Developer Aktif — KarawangDev"
-  description="Peringkat kontribusi developer lokal Karawang berdasarkan showcase open-source, upvote komunitas, dan kelengkapan profil Developer Pass."
+  title="Leaderboard & Direktori Developer IT Karawang | KarawangDev"
+  description="Peringkat dan direktori programmer serta software engineer aktif di Karawang berdasarkan showcase open-source, upvote, dan profil Developer Pass."
+  breadcrumbs={[{ name: 'Leaderboard' }]}
   structuredData={leaderboardSchema}
 >
   <Navbar user={user} activePath="/leaderboard" />
@@ -58,7 +61,7 @@ const leaderboardSchema = {
               </span>
             </h1>
             <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-              Apresiasi untuk developer Karawang paling aktif yang konsisten mengirim karya, melengkapi profil, dan mendukung project anggota lainnya.
+              Apresiasi dan direktori talenta IT Karawang, programmer, serta software engineer lokal yang konsisten mengirim karya dan mendukung project anggota.
             </p>
           </div>
 

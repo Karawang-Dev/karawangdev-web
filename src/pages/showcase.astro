@@ -20,7 +20,9 @@ const memberProjects = db ? await getRankedMemberProjects(db, voterKey) : [];
 const showcaseSchema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
-  name: 'Showcase Karya & Lab Open-Source KarawangDev',
+  name: 'Showcase Open-Source & Karya Developer Karawang',
+  description:
+    'Direktori proyek open-source, data terbuka, AI gateway, dan karya programmer serta praktisi IT Karawang.',
   url: `${SITE_ORIGIN}/showcase`,
   mainEntity: {
     '@type': 'ItemList',
@@ -28,16 +30,23 @@ const showcaseSchema = {
     itemListElement: [...officialProjects, ...memberProjects].slice(0, 20).map((p, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
-      name: p.name,
-      url: p.live_url || p.repo_url,
+      item: {
+        '@type': 'SoftwareSourceCode',
+        name: p.name,
+        description: p.description,
+        codeRepository: p.repo_url,
+        url: p.live_url || p.repo_url,
+        ...(p.tech_stack ? { programmingLanguage: p.tech_stack } : {}),
+      },
     })),
   },
 };
 ---
 
 <BaseLayout
-  title="Showcase Karya & Lab Open-Source — KarawangDev"
-  description="Eksplorasi proyek open-source resmi KarawangDev dan karya developer Karawang. Dukung repo favoritmu dengan upvote dan pantau peringkat realtime."
+  title="Showcase Open-Source & Developer Karawang | KarawangDev"
+  description="Direktori proyek open-source, AI, open data, dan karya programmer IT Karawang. Pamerkan repo GitHub lokal dan dukung karya favoritmu secara realtime."
+  breadcrumbs={[{ name: 'Showcase' }]}
   structuredData={showcaseSchema}
 >
   <Navbar user={user} activePath="/showcase" />
@@ -57,7 +66,7 @@ const showcaseSchema = {
             </span>
           </h1>
           <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-            Eksplorasi project resmi KarawangDev dan repository open-source karya developer lokal.
+            Eksplorasi project open-source resmi KarawangDev dan portofolio kode karya programmer serta praktisi IT Karawang.
           </p>
         </div>
 

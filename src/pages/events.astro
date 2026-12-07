@@ -59,12 +59,26 @@ const realEventSchemas = events
     },
     url: ev.registration_url || `${SITE_ORIGIN}/events/${ev.slug}`,
   }));
+const eventCollectionSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Agenda Event IT, Workshop & Meetup Developer Karawang',
+  url: `${SITE_ORIGIN}/events`,
+  description:
+    'Kalender event IT Karawang, meetup programmer, workshop coding, dan kolaborasi komunitas teknologi lokal bersama Community Partner KarawangDev.',
+  publisher: {
+    '@type': 'Organization',
+    name: 'KarawangDev',
+    url: SITE_ORIGIN,
+  },
+};
 ---
 
 <BaseLayout
-  title="Events & Agenda Meetup Partner — KarawangDev"
-  description="Jadwal meetup developer, live coding, dan kolaborasi event Community Partner di Karawang. Simpan agenda ke kalender atau ajukan kolaborasi acara."
-  structuredData={realEventSchemas}
+  title="Event IT, Workshop & Meetup Developer Karawang — KarawangDev"
+  description="Jadwal event IT Karawang, meetup programmer, workshop coding, dan kolaborasi Community Partner teknologi di Karawang. Daftar RSVP atau ajukan acara."
+  breadcrumbs={[{ name: 'Events' }]}
+  structuredData={[eventCollectionSchema, ...realEventSchemas]}
 >
   <Navbar user={user} activePath="/events" />
 
@@ -79,7 +93,7 @@ const realEventSchemas = events
         </span>
       </h1>
       <p data-reveal style="--reveal-delay: 190ms" class="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-        Jadwal diskusi teknis, live coding, dan kolaborasi event bersama Community Partner di Karawang.
+        Jadwal event IT Karawang, workshop coding, diskusi arsitektur, dan kolaborasi meetup bersama Community Partner teknologi di Karawang.
       </p>
 
       <EventsFeed client:load events={events} currentUser={user} loginNextPath="/events" />
