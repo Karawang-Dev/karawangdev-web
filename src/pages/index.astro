@@ -31,8 +31,8 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
 ---
 
 <BaseLayout
-  title="KarawangDev — Komunitas Developer & Open-Source Karawang"
-  description="Wadah kolaborasi developer di Karawang. Eksplorasi showcase open-source, leaderboard kontributor, profil member, dan agenda meetup lokal."
+  title="KarawangDev — Komunitas IT & Developer Karawang"
+  description="Komunitas IT Karawang & wadah kolaborasi developer lokal. Eksplorasi showcase open-source, leaderboard builder, Developer Pass, dan agenda meetup Karawang."
 >
   <Navbar user={user} activePath="/" />
 
@@ -72,7 +72,7 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
 
         <div class="mt-10 grid grid-cols-1 gap-8 md:grid-cols-12 md:items-end">
           <p class="max-w-md text-sm leading-relaxed text-zinc-700 dark:text-zinc-400 md:col-span-6 md:text-base">
-            Bukan sekadar komunitas. Ini laboratorium terbuka untuk engineer, hacker, dan kreator di Karawang yang membangun software nyata.
+            Bukan sekadar komunitas IT Karawang. Ini laboratorium terbuka untuk developer, engineer, dan kreator di Karawang yang membangun software nyata.
           </p>
 
           <div class="flex flex-wrap items-center gap-3 md:col-span-6 md:justify-end">
@@ -190,7 +190,7 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
               Leaderboard <span class="inline-block transition-transform duration-200 group-hover:translate-x-1.5">→</span>
             </h2>
             <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Lihat builder paling aktif di Karawang beserta skor kontribusi dan direktori member.
+              Lihat builder dan praktisi IT Karawang paling aktif beserta skor kontribusi dan direktori member.
             </p>
           </div>
           <p class="mt-6 font-mono text-xs text-zinc-500">{memberCount} developer aktif</p>

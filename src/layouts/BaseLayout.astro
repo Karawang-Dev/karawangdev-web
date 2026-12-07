@@ -18,10 +18,10 @@ interface Props {
 }
 
 const {
-  title = 'KarawangDev — Komunitas Developer Karawang',
-  description = 'Wajah utama komunitas developer di Karawang. Wadah kolaborasi, showcase open-source, leaderboard developer, dan meetup teknologi lokal.',
+  title = 'KarawangDev — Komunitas IT & Developer Karawang',
+  description = 'Pusat komunitas IT Karawang & wadah kolaborasi developer lokal. Showcase open-source, leaderboard developer, dan meetup teknologi Karawang.',
   image = '/og-cover.png',
-  imageAlt = 'KarawangDev — Komunitas Developer & Open-Source Karawang',
+  imageAlt = 'KarawangDev — Komunitas IT & Developer Karawang',
   type = 'website',
   noindex = false,
   breadcrumbs,
@@ -81,6 +81,7 @@ const globalSchemas: Record<string, unknown>[] = [
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'KarawangDev',
+    alternateName: ['KarawangDev', 'Komunitas IT Karawang', 'Karawang IT', 'Komunitas Developer Karawang'],
     url: canonicalOrigin,
     logo: {
       '@type': 'ImageObject',
@@ -88,7 +89,14 @@ const globalSchemas: Record<string, unknown>[] = [
       width: 512,
       height: 512,
     },
-    description: 'Komunitas developer dan ekosistem open-source lokal di Karawang, Indonesia.',
+    description: 'Pusat komunitas IT Karawang, wadah developer, dan ekosistem open-source lokal di Kabupaten Karawang, Indonesia.',
+    knowsAbout: [
+      'IT Karawang',
+      'Komunitas Developer Karawang',
+      'Software Engineering',
+      'Open Source',
+      'Open Data Karawang',
+    ],
     email: SITE_EMAIL,
     areaServed: 'Karawang, Jawa Barat, Indonesia',
     sameAs: [

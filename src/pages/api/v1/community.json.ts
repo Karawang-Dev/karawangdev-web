@@ -43,7 +43,7 @@ export const GET: APIRoute = async ({ locals }) => {
     generatedAt: new Date().toISOString(),
     organization: {
       name: 'KarawangDev',
-      tagline: 'Komunitas Developer & Open-Source Karawang',
+      tagline: 'Komunitas IT & Developer Open-Source Karawang',
       url: SITE_ORIGIN,
       email: SITE_EMAIL,
       region: 'Karawang, Jawa Barat, Indonesia',

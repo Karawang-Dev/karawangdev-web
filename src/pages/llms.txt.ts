@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const body = `# KarawangDev
 
-> Portal resmi komunitas developer, engineer, dan pegiat open-source di Karawang, Indonesia.
+> Portal resmi komunitas IT Karawang (Karawang IT), wadah developer, engineer, dan pegiat open-source di Kabupaten Karawang, Jawa Barat, Indonesia.
 
 - Website: ${SITE_ORIGIN}
 - Email: ${SITE_EMAIL}
@@ -54,6 +54,10 @@ export const GET: APIRoute = async ({ locals }) => {
 - [Community Ecosystem JSON API](${SITE_ORIGIN}/api/v1/community.json): Endpoint JSON publik read-only untuk mengambil data stats, showcase, leaderboard, partner, dan event.
 - [OpenAPI 3.1 Spec](${SITE_ORIGIN}/openapi.json): Spesifikasi skema API publik KarawangDev.
 - [Agent Card](${SITE_ORIGIN}/.well-known/agent-card.json): Manifest discovery kapabilitas portal untuk AI agent.
+
+## Ekosistem Subdomain
+- [Open Karawang](https://open.karawangdev.com/): Portal data terbuka & Civic REST API Kabupaten Karawang (30 kecamatan, 309 desa/kelurahan, GeoJSON, kawasan industri, BPS 2025).
+- [Kara AI](https://ai.karawangdev.com/): Free AI API Gateway (OpenAI-compatible) & Playground untuk member komunitas IT & developer KarawangDev.
 `;
 
   return new Response(body, {

@@ -68,11 +68,13 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const body = `# KarawangDev — Full Ecosystem Index (llms-full.txt)
 
-> Direktori lengkap komunitas developer lokal Karawang, Indonesia.
+> Direktori lengkap komunitas IT Karawang (Karawang IT), developer lokal, dan proyek open-source di Kabupaten Karawang, Indonesia.
 > Canonical URL: ${SITE_ORIGIN}
 > Structured JSON API: ${SITE_ORIGIN}/api/v1/community.json
 > OpenAPI Spec: ${SITE_ORIGIN}/openapi.json
 > Agent Card: ${SITE_ORIGIN}/.well-known/agent-card.json
+> Open Data Subdomain: https://open.karawangdev.com/
+> Free AI Gateway Subdomain: https://ai.karawangdev.com/
 
 ## Proyek Resmi Open Source KarawangDev
 ${officialLines}

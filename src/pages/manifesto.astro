@@ -86,24 +86,57 @@ const invitations = [
   },
 ];
 
-const manifestoSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'AboutPage',
-  name: 'Manifesto KarawangDev — Kenapa Komunitas Developer Karawang Harus Ada',
-  url: `${SITE_ORIGIN}/manifesto`,
-  description:
-    'Latar belakang, data makro Karawang, dan misi KarawangDev membangun ekosistem developer, open-source, dan produk teknologi di Kabupaten Karawang.',
-  mainEntity: {
-    '@type': 'Organization',
-    name: 'KarawangDev',
-    url: SITE_ORIGIN,
+const faqItems = [
+  {
+    q: 'Apa itu KarawangDev dan apa hubungannya dengan komunitas IT Karawang?',
+    a: 'KarawangDev adalah komunitas IT Karawang dan laboratorium open-source bagi software engineer, programmer, remote worker, pelajar SMK RPL/TKJ, dan mahasiswa IT di Kabupaten Karawang.',
   },
-};
+  {
+    q: 'Bagaimana cara bergabung dengan komunitas IT & developer di Karawang?',
+    a: 'Kamu bisa langsung login menggunakan akun GitHub di karawangdev.com untuk mendapatkan Developer Pass resmi (KRW-DEV), memamerkan repositori di halaman Showcase, dan ikut agenda meetup lokal.',
+  },
+  {
+    q: 'Apakah pelajar SMK IT, mahasiswa, dan pemula boleh bergabung?',
+    a: 'Sangat terbuka. Salah satu misi utama KarawangDev adalah menjembatani talenta muda dan kampus IT di Karawang agar proyek kuliah atau belajar bisa direview praktisi dan berkembang jadi karya nyata.',
+  },
+  {
+    q: 'Apa saja layanan dan open-source lab gratis yang tersedia di KarawangDev?',
+    a: 'Member bisa mengakses showcase proyek lokal, leaderboard kontributor, API key terpadu untuk Open Karawang (open.karawangdev.com) berisi 22 dataset & GeoJSON Karawang, serta Kara AI (ai.karawangdev.com) sebagai AI API Gateway gratis.',
+  },
+];
+
+const manifestoSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'Manifesto KarawangDev — Kenapa Komunitas IT & Developer Karawang Harus Ada',
+    url: `${SITE_ORIGIN}/manifesto`,
+    description:
+      'Latar belakang, data makro Karawang, dan misi KarawangDev membangun ekosistem IT Karawang, developer lokal, open-source, dan produk teknologi.',
+    mainEntity: {
+      '@type': 'Organization',
+      name: 'KarawangDev',
+      url: SITE_ORIGIN,
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  },
+];
 ---
 
 <BaseLayout
-  title="Manifesto — Kenapa KarawangDev Harus Ada"
-  description="Di balik berdirinya KarawangDev: memetakan paradoks raksasa industri Karawang dengan 2,58 juta warga, 12 kawasan industri, dan ribuan talenta IT lokal."
+  title="Manifesto Komunitas IT & Developer Karawang — KarawangDev"
+  description="Di balik berdirinya KarawangDev sebagai komunitas IT Karawang: memetakan 2,58 juta warga, 12 kawasan industri, dan ruang kolaborasi talenta IT lokal."
   structuredData={manifestoSchema}
 >
   <Navbar user={user} activePath="/manifesto" />
@@ -360,6 +393,33 @@ const manifestoSchema = {
           >
             Agenda &amp; Partner
           </a>
+        </div>
+      </section>
+
+      <!-- 05. FAQ Komunitas IT Karawang -->
+      <section class="mt-16">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          05 // FAQ EKOSISTEM IT KARAWANG
+        </p>
+        <h2 class="mt-1.5 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+          Pertanyaan yang Sering Ditanyakan
+        </h2>
+
+        <div class="mt-6 space-y-3">
+          {faqItems.map((item, idx) => (
+            <details
+              open={idx === 0}
+              class="group rounded-2xl border border-zinc-200 bg-white/95 p-5 shadow-sm transition-colors open:border-emerald-500/40 dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none dark:open:border-emerald-400/35"
+            >
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-zinc-900 dark:text-zinc-100">
+                <span class="text-sm sm:text-base">{item.q}</span>
+                <span class="font-mono text-xs text-emerald-600 transition-transform group-open:rotate-45 dark:text-emerald-400">+</span>
+              </summary>
+              <p class="mt-3 border-t border-zinc-100 pt-3 text-xs leading-relaxed text-zinc-600 dark:border-white/5 dark:text-zinc-400 sm:text-sm">
+                {item.a}
+              </p>
+            </details>
+          ))}
         </div>
       </section>
     </div>
