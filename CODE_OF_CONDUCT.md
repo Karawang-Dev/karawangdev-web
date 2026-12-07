@@ -38,7 +38,7 @@ This Code of Conduct applies within all community spaces (online repositories, D
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community maintainers via:
 
-* GitHub Organization Maintainers: [github.com/karawang-dev](https://github.com/karawang-dev)
+* GitHub Organization Maintainers: [github.com/karawangdev](https://github.com/karawangdev)
 * Community Social Channels: [karawangdev.com](https://karawangdev.com) · Instagram `@karawangdev`
 
 All complaints will be reviewed and investigated promptly and fairly. All community leaders are obligated to respect the privacy and security of the reporter of any incident.

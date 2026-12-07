@@ -25,7 +25,7 @@ export const GET: APIRoute = async () => {
       },
       license: {
         name: 'MIT',
-        url: 'https://github.com/Karawang-Dev/karawangdev-web/blob/main/LICENSE',
+        url: 'https://github.com/karawangdev/karawangdev-web/blob/main/LICENSE',
       },
     },
     servers: [

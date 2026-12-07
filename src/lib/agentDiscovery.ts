@@ -102,12 +102,12 @@ export function handleWellKnownRequest(pathname: string): Response | null {
 
   if (pathname === '/.well-known/security.txt') {
     const body = [
-      'Contact: https://github.com/Karawang-Dev/karawangdev-web/security/advisories/new',
+      'Contact: https://github.com/karawangdev/karawangdev-web/security/advisories/new',
       'Contact: https://karawangdev.com/tree',
       'Expires: 2027-12-31T23:59:59Z',
       'Preferred-Languages: id, en',
       'Canonical: https://karawangdev.com/.well-known/security.txt',
-      'Policy: https://github.com/Karawang-Dev/karawangdev-web/blob/main/CODE_OF_CONDUCT.md',
+      'Policy: https://github.com/karawangdev/karawangdev-web/blob/main/CODE_OF_CONDUCT.md',
     ].join('\n');
 
     return new Response(`${body}\n`, {

@@ -28,8 +28,8 @@ export const GET: APIRoute = async ({ locals }) => {
 
 - Website: ${SITE_ORIGIN}
 - Email: ${SITE_EMAIL}
-- GitHub Organization: https://github.com/karawang-dev
-- Source Repository: https://github.com/Karawang-Dev/karawangdev-web (MIT License)
+- GitHub Organization: https://github.com/karawangdev
+- Source Repository: https://github.com/karawangdev/karawangdev-web (MIT License)
 - Instagram: https://instagram.com/karawangdev
 - LinkedIn: https://www.linkedin.com/company/karawangdev
 

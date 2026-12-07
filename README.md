@@ -3,7 +3,7 @@
 Portal resmi komunitas developer dan open-source di Karawang — tempat kolaborasi, showcase proyek open-source lokal, leaderboard developer, dan agenda meetup teknologi.
 
 🌐 **Live:** [https://karawangdev.com](https://karawangdev.com)
-🏛️ **GitHub Organization:** [github.com/karawang-dev](https://github.com/karawang-dev)
+🏛️ **GitHub Organization:** [github.com/karawangdev](https://github.com/karawangdev)
 
 ---
 

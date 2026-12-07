@@ -48,8 +48,8 @@ export const GET: APIRoute = async ({ locals }) => {
       email: SITE_EMAIL,
       region: 'Karawang, Jawa Barat, Indonesia',
       socials: {
-        github: 'https://github.com/karawang-dev',
-        repository: 'https://github.com/Karawang-Dev/karawangdev-web',
+        github: 'https://github.com/karawangdev',
+        repository: 'https://github.com/karawangdev/karawangdev-web',
         instagram: 'https://instagram.com/karawangdev',
         linkedin: 'https://www.linkedin.com/company/karawangdev',
       },
