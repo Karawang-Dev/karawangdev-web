@@ -180,6 +180,24 @@ export async function upsertMemberWithStatus(
     .bind(input.githubId)
     .first<{ id: number }>();
 
+  // Update in place when the member already exists so SQLite AUTOINCREMENT does not burn IDs on re-logins.
+  if (existing) {
+    await db
+      .prepare(
+        `UPDATE members
+         SET username = ?,
+             name = COALESCE(NULLIF(name, ''), ?),
+             avatar_url = ?,
+             bio = COALESCE(NULLIF(bio, ''), ?),
+             updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(input.username, input.name, input.avatarUrl, input.bio, existing.id)
+      .run();
+
+    return { id: existing.id, isNew: false };
+  }
+
   await db
     .prepare(
       `INSERT INTO members (github_id, username, name, avatar_url, bio, updated_at)
@@ -194,12 +212,8 @@ export async function upsertMemberWithStatus(
     .bind(input.githubId, input.username, input.name, input.avatarUrl, input.bio)
     .run();
 
-  if (existing) {
-    return { id: existing.id, isNew: false };
-  }
-
   const row = await db
-    .prepare('SELECT id FROM members WHERE github_id = ?')
+    .prepare('SELECT id FROM members WHERE github_id = ? LIMIT 1')
     .bind(input.githubId)
     .first<{ id: number }>();
 
