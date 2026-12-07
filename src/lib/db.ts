@@ -81,6 +81,7 @@ export interface ProjectItem {
   slug: string;
   description: string;
   repo_url: string;
+  live_url: string | null;
   tech_stack: string | null;
   is_active: number;
   category: string;
@@ -119,6 +120,7 @@ export interface CreateMemberProjectInput {
   name: string;
   description: string;
   repoUrl: string;
+  liveUrl?: string | null;
   techStack: string | null;
   authorUsername: string;
   authorAvatar: string | null;
@@ -323,7 +325,7 @@ export async function getProjectsByAuthor(db: D1Database, username: string): Pro
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
          FROM projects
          WHERE is_active = 1 AND LOWER(author_username) = LOWER(?)
          ORDER BY id DESC`
@@ -698,7 +700,7 @@ export async function getActiveProjects(db: D1Database, category: 'official' | '
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
          FROM projects
          WHERE is_active = 1 AND category = ?
          ORDER BY id DESC`
@@ -720,14 +722,15 @@ export async function createMemberProject(db: D1Database, input: CreateMemberPro
 
   await db
     .prepare(
-      `INSERT INTO projects (name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar)
-       VALUES (?, ?, ?, ?, ?, 1, 'member', ?, ?)`
+      `INSERT INTO projects (name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'member', ?, ?)`
     )
     .bind(
       input.name,
       slug,
       input.description,
       input.repoUrl,
+      input.liveUrl ?? null,
       input.techStack,
       input.authorUsername,
       input.authorAvatar
@@ -743,7 +746,7 @@ export async function getRankedMemberProjects(
     const { results } = await db
       .prepare(
         `SELECT
-           p.id, p.name, p.slug, p.description, p.repo_url, p.tech_stack,
+           p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack,
            p.is_active, p.category, p.author_username, p.author_avatar,
            COUNT(u.id) as upvotes,
            MAX(CASE WHEN ? != '' AND u.voter_key = ? THEN 1 ELSE 0 END) as voted_flag
@@ -762,6 +765,7 @@ export async function getRankedMemberProjects(
       slug: row.slug,
       description: row.description,
       repo_url: row.repo_url,
+      live_url: row.live_url ?? null,
       tech_stack: row.tech_stack,
       is_active: row.is_active,
       category: row.category,
@@ -1046,7 +1050,7 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
     getEvents(db),
     db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
          FROM projects
          ORDER BY is_active DESC, id DESC`
       )

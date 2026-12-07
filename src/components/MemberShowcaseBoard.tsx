@@ -306,14 +306,26 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
                 )}
 
                 <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
-                  <a
-                    href={project.repo_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                  >
-                    Open Repo ↗
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {project.live_url && (
+                      <a
+                        href={project.live_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                      >
+                        Live ↗
+                      </a>
+                    )}
+                    <a
+                      href={project.repo_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                    >
+                      Open Repo ↗
+                    </a>
+                  </div>
 
                   <div className="relative">
                     <AnimatePresence>

@@ -29,7 +29,7 @@ const showcaseSchema = {
       '@type': 'ListItem',
       position: idx + 1,
       name: p.name,
-      url: p.repo_url,
+      url: p.live_url || p.repo_url,
     })),
   },
 };
@@ -107,11 +107,19 @@ const showcaseSchema = {
             BELUM ADA PROJECT RESMI YANG AKTIF.
           </div>
         ) : (
-          <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2">
             {officialProjects.map((project, idx) => {
               const tags = project.tech_stack
                 ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                 : [];
+              let liveHost = '';
+              if (project.live_url) {
+                try {
+                  liveHost = new URL(project.live_url).hostname;
+                } catch {
+                  liveHost = 'Live Site';
+                }
+              }
               return (
                 <article
                   data-reveal
@@ -140,14 +148,28 @@ const showcaseSchema = {
                         ))}
                       </div>
                     )}
-                    <a
-                      href={project.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
-                    >
-                      Open Repo ↗
-                    </a>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
+                      {project.live_url ? (
+                        <a
+                          href={project.live_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                        >
+                          {liveHost} ↗
+                        </a>
+                      ) : (
+                        <span />
+                      )}
+                      <a
+                        href={project.repo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-zinc-600 hover:text-emerald-600 hover:underline dark:text-zinc-400 dark:hover:text-emerald-400"
+                      >
+                        Open Repo ↗
+                      </a>
+                    </div>
                   </div>
                 </article>
               );

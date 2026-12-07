@@ -19,6 +19,7 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   const name = String(formData.get('name') ?? '').trim();
   const description = String(formData.get('description') ?? '').trim();
   const repoUrl = String(formData.get('repo_url') ?? '').trim();
+  const rawLiveUrl = String(formData.get('live_url') ?? '').trim();
   const techStack = String(formData.get('tech_stack') ?? '').trim();
 
   if (!name || !description || !repoUrl) {
@@ -29,11 +30,20 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
     return new Response('Repository URL must start with https://', { status: 400 });
   }
 
+  let liveUrl: string | null = null;
+  if (rawLiveUrl) {
+    if (!rawLiveUrl.startsWith('https://')) {
+      return new Response('Live Demo URL must start with https://', { status: 400 });
+    }
+    liveUrl = rawLiveUrl;
+  }
+
   try {
     await createMemberProject(env.DB, {
       name,
       description,
       repoUrl,
+      liveUrl,
       techStack: techStack || null,
       authorUsername: user.username,
       authorAvatar: user.avatarUrl,
