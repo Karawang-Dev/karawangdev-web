@@ -15,12 +15,21 @@ type RosterTile =
   | { kind: 'member'; id: number; username: string; name: string; avatarUrl: string; role: string }
   | { kind: 'invite'; nextId: number };
 
+const optimizeAvatarUrl = (url: string | null | undefined, username: string): string => {
+  const raw = url || `https://github.com/${username}.png`;
+  if (!raw.includes('avatars.githubusercontent.com') && !raw.includes('github.com/')) {
+    return raw;
+  }
+  if (/[?&](s|size)=/i.test(raw)) return raw;
+  return `${raw}${raw.includes('?') ? '&' : '?'}s=96`;
+};
+
 const baseTiles: RosterTile[] = members.slice(0, 18).map((m) => ({
   kind: 'member',
   id: m.id,
   username: m.username,
   name: m.name || m.username,
-  avatarUrl: m.avatar_url || `https://github.com/${m.username}.png`,
+  avatarUrl: optimizeAvatarUrl(m.avatar_url, m.username),
   role: m.role || m.zone || 'Karawang',
 }));
 

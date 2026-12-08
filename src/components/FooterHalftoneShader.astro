@@ -16,11 +16,35 @@
     const parent = canvas.parentElement;
     if (!parent) return;
 
-    const gl = canvas.getContext('webgl', {
+    let booted = false;
+    const bootObserver = new IntersectionObserver(
+      (entries) => {
+        if (booted || !entries.some((entry) => entry.isIntersecting)) return;
+        booted = true;
+        bootObserver.disconnect();
+        startFooterWebGL(canvas, parent);
+      },
+      { rootMargin: '400px' }
+    );
+    bootObserver.observe(parent);
+  };
+
+  const startFooterWebGL = (canvas: HTMLCanvasElement, parent: HTMLElement) => {
+    let isSoftwareGpu = false;
+    let gl = canvas.getContext('webgl', {
       alpha: true,
       antialias: false,
       powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: true,
     });
+    if (!gl) {
+      isSoftwareGpu = true;
+      gl = canvas.getContext('webgl', {
+        alpha: true,
+        antialias: false,
+        powerPreference: 'high-performance',
+      });
+    }
     if (!gl) return;
 
     const vsSource = `
@@ -222,22 +246,17 @@
       img.src = '/footer-landscape.webp';
     };
 
-    const probeCanvas = document.createElement('canvas');
-    const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
-    const isSoftwareGpu = !hwGl;
-    hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
-    const maxFooterDpr = isSoftwareGpu ? 0.65 : 1.0;
+    const maxFooterDpr = isSoftwareGpu ? 0.5 : 1.0;
 
     let dpr = Math.min(window.devicePixelRatio || 1, maxFooterDpr);
     let cachedParentTopDoc = 0;
     let cachedParentH = 600;
-    const resize = () => {
+    const applySize = (wCss: number, hCss: number, topDoc: number) => {
       dpr = Math.min(window.devicePixelRatio || 1, maxFooterDpr);
-      const rect = parent.getBoundingClientRect();
-      cachedParentTopDoc = rect.top + window.scrollY;
-      cachedParentH = Math.max(rect.height, 300);
-      const w = Math.max(1, Math.floor(rect.width * dpr));
-      const h = Math.max(1, Math.floor(rect.height * dpr));
+      cachedParentTopDoc = topDoc;
+      cachedParentH = Math.max(hCss, 300);
+      const w = Math.max(1, Math.floor(wCss * dpr));
+      const h = Math.max(1, Math.floor(hCss * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -245,12 +264,14 @@
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
-    const ro = new ResizeObserver(() => {
-      resize();
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const rect = entry?.contentRect;
+      const box = parent.getBoundingClientRect();
+      applySize(rect?.width || box.width, rect?.height || box.height, box.top + window.scrollY);
       if (texReady) drawFrame(performance.now());
     });
     ro.observe(parent);
-    resize();
 
     let targetMouseX = 0;
     let targetMouseY = 0;
@@ -272,7 +293,7 @@
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let staticMode = reduceMotion || isSoftwareGpu;
-    let isVisible = false;
+    let isVisible = true;
     let rafId = 0;
     let lastDraw = 0;
     let prevTickNow = 0;
@@ -366,9 +387,13 @@
           rafId = 0;
         }
       },
-      { rootMargin: '350px' }
+      { rootMargin: '400px' }
     );
     io.observe(parent);
+    loadFooterTexture();
+    if (!staticMode) {
+      rafId = requestAnimationFrame(tick);
+    }
   };
 
   if (document.readyState === 'loading') {

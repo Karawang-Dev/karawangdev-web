@@ -137,7 +137,7 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
 
     <!-- 3. Interactive Peta Karawang (Sawah, Kota & Industri) -->
     <KarawangMap
-      client:visible={{ rootMargin: '80px' }}
+      client:visible
       memberCount={memberCount}
       projectCount={officialProjects.length + memberProjects.length}
     />

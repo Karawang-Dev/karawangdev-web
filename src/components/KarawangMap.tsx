@@ -527,8 +527,8 @@ function sampleBakedPixel(baked: BakedHeightData, u: number, v: number): { h: nu
   };
 }
 
-function buildTerrainGeometry(baked: BakedHeightData) {
-  const G = MESH_RES;
+function buildTerrainGeometry(baked: BakedHeightData, meshRes = MESH_RES) {
+  const G = meshRes;
   const gridVerts = G * G;
   // Extra 4 edge skirts so the diorama looks like a solid 3D machined block
   const skirtVerts = G * 4 * 2;
@@ -814,7 +814,21 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    let isSoftwareGpu = false;
+    let gl = canvas.getContext('webgl', {
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: true,
+    });
+    if (!gl) {
+      isSoftwareGpu = true;
+      gl = canvas.getContext('webgl', {
+        antialias: false,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    }
     if (!gl) {
       setWebglError(true);
       return;
@@ -911,11 +925,15 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
     const metaBuf = gl.createBuffer();
     const idxBuf = gl.createBuffer();
 
+    let stageW = 900;
+    let stageH = 520;
     const resizeCanvas = () => {
       const rect = stage.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(1, Math.floor(rect.width * dpr));
-      const h = Math.max(1, Math.floor(rect.height * dpr));
+      stageW = Math.max(1, rect.width);
+      stageH = Math.max(1, rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, isSoftwareGpu ? 0.75 : 1.5);
+      const w = Math.max(1, Math.floor(stageW * dpr));
+      const h = Math.max(1, Math.floor(stageH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -940,7 +958,7 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       const imgData = ctx.getImageData(0, 0, img.width, img.height);
       bakedRef = { width: img.width, height: img.height, data: imgData.data };
 
-      const geom = buildTerrainGeometry(bakedRef);
+      const geom = buildTerrainGeometry(bakedRef, isSoftwareGpu ? 64 : 96);
       indexCount = geom.indices.length;
 
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
@@ -956,10 +974,6 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.BACK);
 
-      const probeCanvas = document.createElement('canvas');
-      const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
-      const isSoftwareGpu = !hwGl;
-      hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
       let inView = true;
       const startMs = performance.now();
       let prevTickMs = 0;
@@ -1089,8 +1103,8 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
 
         // Project 3D Terrain Pins & Territory Labels into exact screen pixels
         if (bakedRef) {
-          const cssW = stage.clientWidth;
-          const cssH = stage.clientHeight;
+          const cssW = stageW;
+          const cssH = stageH;
 
           const positionMarker = (id: string, lon: number, lat: number, extraY: number) => {
             const el = markerRefs.current[id];

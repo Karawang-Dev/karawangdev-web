@@ -7,16 +7,26 @@
 
 <script>
   const initTopoBackdrop = () => {
-  const probeCanvas = document.createElement('canvas');
-  const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
-  const heroIsSoftwareGpu = !hwGl;
-  hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
+  let heroIsSoftwareGpu = false;
 
   // 1. WebGL GLSL Interactive Topographic Contours Shader
   const canvas = document.getElementById('hero-topo-canvas') as HTMLCanvasElement | null;
   if (canvas) {
     const heroSection = canvas.parentElement;
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+    let gl = canvas.getContext('webgl', {
+      alpha: false,
+      antialias: false,
+      powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: true,
+    });
+    if (!gl) {
+      heroIsSoftwareGpu = true;
+      gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        powerPreference: 'high-performance',
+      });
+    }
     if (gl && heroSection) {
       const vsSource = `
         attribute vec2 a_pos;
@@ -172,7 +182,7 @@
         const heroTelemetry = document.getElementById('hero-telemetry') as HTMLElement | null;
 
         const isSoftwareGpu = heroIsSoftwareGpu;
-        const maxShaderDpr = isSoftwareGpu ? 0.65 : 1.0;
+        const maxShaderDpr = isSoftwareGpu ? 0.45 : 1.0;
 
         let dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
         let cachedHeroH = 800;
@@ -204,7 +214,7 @@
           targetActive = 0;
         });
 
-        const resize = (entryW?: number, entryH?: number) => {
+        const resize = (entryW?: number, entryH?: number): boolean => {
           dpr = Math.min(window.devicePixelRatio || 1, maxShaderDpr);
           if (entryW && entryH) {
             cachedHeroW = Math.max(1, entryW);
@@ -218,16 +228,19 @@
           }
           const w = Math.max(1, Math.floor(cachedHeroW * dpr));
           const h = Math.max(1, Math.floor(cachedHeroH * dpr));
-          if (canvas.width !== w || canvas.height !== h) {
+          const resized = canvas.width !== w || canvas.height !== h;
+          if (resized) {
             canvas.width = w;
             canvas.height = h;
           }
           gl.viewport(0, 0, canvas.width, canvas.height);
+          return resized;
         };
 
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let staticMode = reduceMotion || isSoftwareGpu;
         let isVisible = true;
+        let hasDrawnInitial = false;
         let rafId = 0;
         let lastDraw = 0;
         let prevTickNow = 0;
@@ -235,6 +248,7 @@
         const start = performance.now();
 
         const drawFrame = (now: number) => {
+          hasDrawnInitial = true;
           curMx += (targetMx - curMx) * 0.12;
           curMy += (targetMy - curMy) * 0.12;
           curActive += (targetActive - curActive) * 0.08;
@@ -263,8 +277,9 @@
 
         const ro = new ResizeObserver((entries) => {
           const r = entries[0]?.contentRect;
-          resize(r?.width, r?.height);
-          drawFrame(performance.now());
+          if (resize(r?.width, r?.height) || !hasDrawnInitial) {
+            drawFrame(performance.now());
+          }
         });
         ro.observe(heroSection);
         resize();
@@ -300,8 +315,11 @@
           (entries) => {
             isVisible = entries.some((entry) => entry.isIntersecting);
             if (isVisible && !document.hidden) {
-              if (staticMode) drawFrame(performance.now());
-              else if (!rafId) rafId = requestAnimationFrame(tick);
+              if (staticMode) {
+                if (!hasDrawnInitial) drawFrame(performance.now());
+              } else if (!rafId) {
+                rafId = requestAnimationFrame(tick);
+              }
             } else if (rafId) {
               cancelAnimationFrame(rafId);
               rafId = 0;
@@ -364,7 +382,7 @@
       }
 
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || heroIsSoftwareGpu;
-      let pDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      let pDpr = Math.min(window.devicePixelRatio || 1, heroIsSoftwareGpu ? 1.0 : 1.25);
       let cssW = pHero.clientWidth || 1200;
       let cssH = pHero.clientHeight || 800;
 
