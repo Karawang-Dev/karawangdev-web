@@ -10,8 +10,10 @@ import { getBuilderLeaderboard } from '../lib/db';
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
-const entries = db ? await getBuilderLeaderboard(db) : [];
+const [user, entries] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db ? getBuilderLeaderboard(db) : Promise.resolve([]),
+]);
 
 const leaderboardSchema = {
   '@context': 'https://schema.org',

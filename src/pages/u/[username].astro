@@ -29,20 +29,24 @@ import {
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const viewer = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const requestedUsername = (Astro.params.username ?? '').trim();
-const member = db && requestedUsername ? await getMemberByUsername(db, requestedUsername) : null;
+const [viewer, member] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db && requestedUsername ? getMemberByUsername(db, requestedUsername) : Promise.resolve(null),
+]);
 
 if (!member) {
   Astro.response.status = 404;
 }
 
-const allRankedProjects = member && db ? await getRankedMemberProjects(db, '') : [];
-const builderLeaderboard = member && db ? await getBuilderLeaderboard(db) : [];
-const referralStats =
+const [allRankedProjects, builderLeaderboard, referralStats] =
   member && db
-    ? await getMemberReferralStats(db, member.id)
-    : { referralCount: 0, completedReferralCount: 0, referralPoints: 0 };
+    ? await Promise.all([
+        getRankedMemberProjects(db, ''),
+        getBuilderLeaderboard(db),
+        getMemberReferralStats(db, member.id),
+      ])
+    : [[], [], { referralCount: 0, completedReferralCount: 0, referralPoints: 0 }];
 const builderEntry = member
   ? builderLeaderboard.find((b) => b.username.toLowerCase() === member.username.toLowerCase()) ?? null
   : null;
@@ -153,7 +157,7 @@ const profileSchema = member
           <>
             <!-- 1. Digital Developer Pass Card -->
             <section data-reveal style="--reveal-delay: 40ms" class="relative overflow-hidden rounded-3xl border border-zinc-200 bg-white/95 shadow-lg shadow-zinc-900/5 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none">
-              <BorderBeam client:only="react" size={180} duration={10} />
+              <BorderBeam client:idle size={180} duration={10} />
 
               <!-- Telemetry Header Bar -->
               <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-6 py-3.5 dark:border-white/10 dark:bg-white/[0.03] sm:px-8">

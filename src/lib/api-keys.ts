@@ -18,6 +18,12 @@ export const API_KEY_SCOPES = [
     description: 'Akses dataset publik & API statistik Karawang (open.karawangdev.com).',
   },
   {
+    id: 'kara-ai:chat',
+    label: 'Kara AI Gateway',
+    badge: 'kara-ai:chat',
+    description: 'Akses endpoint inference LLM gratis kompatibel OpenAI (ai.karawangdev.com).',
+  },
+  {
     id: 'community:read',
     label: 'Community API',
     badge: 'community:read',

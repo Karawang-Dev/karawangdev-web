@@ -339,7 +339,7 @@ export async function getProjectsByAuthor(db: D1Database, username: string): Pro
       .prepare(
         `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
          FROM projects
-         WHERE is_active = 1 AND LOWER(author_username) = LOWER(?)
+         WHERE is_active = 1 AND category = 'member' AND LOWER(author_username) = LOWER(?)
          ORDER BY id DESC`
       )
       .bind(username)

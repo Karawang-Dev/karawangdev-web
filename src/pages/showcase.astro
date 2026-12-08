@@ -14,8 +14,12 @@ const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const voterKey = resolveVoterKey(Astro.cookies, user, { createIfMissing: false });
-const officialProjects = db ? await getActiveProjects(db, 'official') : [];
-const memberProjects = db ? await getRankedMemberProjects(db, voterKey) : [];
+const [officialProjects, memberProjects] = db
+  ? await Promise.all([
+      getActiveProjects(db, 'official'),
+      getRankedMemberProjects(db, voterKey),
+    ])
+  : [[], []];
 
 const showcaseSchema = {
   '@context': 'https://schema.org',
@@ -52,7 +56,7 @@ const showcaseSchema = {
   <Navbar user={user} activePath="/showcase" />
 
   <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
-    <FlickeringGrid client:only="react" maxOpacity={0.14} className="opacity-60" />
+    <FlickeringGrid client:idle maxOpacity={0.14} className="opacity-60" />
 
     <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
       <div class="flex flex-col gap-5 border-b border-zinc-200 pb-8 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">

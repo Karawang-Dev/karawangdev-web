@@ -42,6 +42,16 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   }
 
   try {
+    const existingProject = await env.DB.prepare(
+      'SELECT id FROM projects WHERE LOWER(repo_url) = LOWER(?) AND is_active = 1 LIMIT 1'
+    )
+      .bind(repoUrl)
+      .first<{ id: number }>();
+
+    if (existingProject) {
+      return redirect(redirectTarget, 303);
+    }
+
     await createMemberProject(env.DB, {
       name,
       description,

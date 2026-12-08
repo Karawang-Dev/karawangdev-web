@@ -1,11 +1,3 @@
-export interface FeaturedRepo {
-  name: string;
-  description: string;
-  repo_url: string;
-  tech_stack: string;
-  stars?: number;
-}
-
 export interface MemberTier {
   key: 'genesis' | 'early' | 'builder';
   label: string;
@@ -125,25 +117,6 @@ export function parseSkills(raw: string | null | undefined): string[] {
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 8);
-}
-
-export function parseFeaturedRepos(raw: string | null | undefined): FeaturedRepo[] | null {
-  if (raw === null || raw === undefined) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return parsed
-      .filter((item): item is FeaturedRepo => Boolean(item && typeof item.name === 'string' && typeof item.repo_url === 'string'))
-      .map((item) => ({
-        name: item.name.trim().slice(0, 80),
-        description: String(item.description ?? '').trim().slice(0, 240),
-        repo_url: item.repo_url.trim(),
-        tech_stack: String(item.tech_stack ?? '').trim().slice(0, 120),
-        stars: typeof item.stars === 'number' ? item.stars : undefined,
-      }));
-  } catch {
-    return null;
-  }
 }
 
 export function formatJoinDate(raw: string | null | undefined): string {

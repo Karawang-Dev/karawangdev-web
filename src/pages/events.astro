@@ -12,8 +12,9 @@ const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
-const events = db ? await getEvents(db, user?.id) : [];
-const partners = db ? await getActivePartners(db) : [];
+const [events, partners] = db
+  ? await Promise.all([getEvents(db, user?.id), getActivePartners(db)])
+  : [[], []];
 
 const realEventSchemas = events
   .filter((ev) => Number(ev.is_demo) === 0)
