@@ -197,17 +197,17 @@ const allSchemas = [
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
     <link
       href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&f[]=sentient@400i&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.setAttribute('media','all')"
+      rel="preload"
+      as="style"
+      onload="this.setAttribute('rel','stylesheet');this.removeAttribute('onload')"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.setAttribute('media','all')"
+      rel="preload"
+      as="style"
+      onload="this.setAttribute('rel','stylesheet');this.removeAttribute('onload')"
     />
     <noscript>
       <link

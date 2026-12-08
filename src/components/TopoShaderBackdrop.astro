@@ -6,6 +6,7 @@
 <canvas id="hero-particles-canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 z-[5] h-full w-full"></canvas>
 
 <script>
+  const initTopoBackdrop = () => {
   const probeCanvas = document.createElement('canvas');
   const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
   const heroIsSoftwareGpu = !hwGl;
@@ -620,4 +621,11 @@
     scramble();
     el.addEventListener('mouseenter', scramble);
   });
+  };
+
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => setTimeout(initTopoBackdrop, 0));
+  } else {
+    initTopoBackdrop();
+  }
 </script>
