@@ -96,19 +96,19 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
 
       <!-- Bottom Live Telemetry Bar -->
       <div id="hero-telemetry" class="relative z-10 mx-auto mt-12 grid w-full max-w-6xl grid-cols-3 gap-4 border-t border-zinc-200 pt-6 font-mono will-change-transform dark:border-white/10">
-        <div data-reveal style="--reveal-delay: 420ms">
+        <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">Members</p>
-          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50" data-countup={memberCount}>{memberCount}</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50">{memberCount}</p>
         </div>
-        <div data-reveal style="--reveal-delay: 490ms">
+        <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">Shipped</p>
-          <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400" data-countup={officialProjects.length + memberProjects.length}>
+          <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {officialProjects.length + memberProjects.length}
           </p>
         </div>
-        <div data-reveal style="--reveal-delay: 560ms">
+        <div>
           <p class="text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">Meetups</p>
-          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50" data-countup={upcomingEvents.length}>{upcomingEvents.length}</p>
+          <p class="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50">{upcomingEvents.length}</p>
         </div>
       </div>
     </section>

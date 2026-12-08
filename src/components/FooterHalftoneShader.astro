@@ -46,6 +46,13 @@
       });
     }
     if (!gl) return;
+    if (!isSoftwareGpu) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      if (Boolean(navigator.webdriver) || /swiftshader|llvmpipe|softpipe|mesa offscreen|software|microsoft basic render/i.test(renderer)) {
+        isSoftwareGpu = true;
+      }
+    }
 
     const vsSource = `
       attribute vec2 a_pos;

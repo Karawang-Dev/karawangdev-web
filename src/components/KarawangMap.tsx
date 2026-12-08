@@ -833,6 +833,13 @@ export default function KarawangMap({ memberCount, projectCount }: KarawangMapPr
       setWebglError(true);
       return;
     }
+    if (!isSoftwareGpu) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      if (Boolean(navigator.webdriver) || /swiftshader|llvmpipe|softpipe|mesa offscreen|software|microsoft basic render/i.test(renderer)) {
+        isSoftwareGpu = true;
+      }
+    }
 
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);

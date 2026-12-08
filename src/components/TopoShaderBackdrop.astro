@@ -7,26 +7,85 @@
 
 <script>
   const initTopoBackdrop = () => {
-  let heroIsSoftwareGpu = false;
+  const probeCanvas = document.createElement('canvas');
+  const hwGl = probeCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+  let heroIsSoftwareGpu = !hwGl || Boolean(navigator.webdriver);
+  if (hwGl && !heroIsSoftwareGpu) {
+    const dbg = hwGl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg ? String(hwGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    if (/swiftshader|llvmpipe|softpipe|mesa offscreen|software|microsoft basic render/i.test(renderer)) {
+      heroIsSoftwareGpu = true;
+    }
+  }
+  hwGl?.getExtension('WEBGL_lose_context')?.loseContext();
 
-  // 1. WebGL GLSL Interactive Topographic Contours Shader
+  // 1. WebGL GLSL Interactive Topographic Contours Shader (2D contour fallback on software rasterizers)
   const canvas = document.getElementById('hero-topo-canvas') as HTMLCanvasElement | null;
   if (canvas) {
     const heroSection = canvas.parentElement;
-    let gl = canvas.getContext('webgl', {
+    if (heroIsSoftwareGpu && heroSection) {
+      const ctx2d = canvas.getContext('2d');
+      if (ctx2d) {
+        const drawStaticTopo = () => {
+          const rect = heroSection.getBoundingClientRect();
+          const w = Math.max(1, Math.floor(rect.width));
+          const h = Math.max(1, Math.floor(rect.height));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          const isDark = document.documentElement.classList.contains('dark');
+          ctx2d.fillStyle = isDark ? '#050507' : '#f5f6f4';
+          ctx2d.fillRect(0, 0, w, h);
+
+          // Subtle coordinate + ticks every 72px matching the shader HUD grid
+          ctx2d.strokeStyle = isDark ? 'rgba(36, 184, 132, 0.14)' : 'rgba(46, 92, 71, 0.14)';
+          ctx2d.lineWidth = 1;
+          ctx2d.beginPath();
+          for (let x = 36; x < w; x += 72) {
+            for (let y = 36; y < h; y += 72) {
+              ctx2d.moveTo(x - 3, y);
+              ctx2d.lineTo(x + 3, y);
+              ctx2d.moveTo(x, y - 3);
+              ctx2d.lineTo(x, y + 3);
+            }
+          }
+          ctx2d.stroke();
+
+          // Lightweight topographic contour curves matching Karawang topo silhouette
+          const curves = 7;
+          for (let c = 0; c < curves; c++) {
+            const isMajor = c % 2 === 0;
+            ctx2d.strokeStyle = isDark
+              ? isMajor ? 'rgba(16, 185, 129, 0.24)' : 'rgba(15, 107, 74, 0.22)'
+              : isMajor ? 'rgba(8, 87, 56, 0.22)' : 'rgba(18, 112, 76, 0.16)';
+            ctx2d.lineWidth = isMajor ? 1.25 : 0.9;
+            ctx2d.beginPath();
+            const baseY = h * (0.14 + c * 0.12);
+            for (let x = 0; x <= w; x += 32) {
+              const nx = x / Math.max(w, 1);
+              const wave =
+                Math.sin(nx * 5.2 + c * 0.95) * (h * 0.055) +
+                Math.cos(nx * 10.5 - c * 1.4) * (h * 0.025);
+              const y = baseY + wave;
+              if (x === 0) ctx2d.moveTo(x, y);
+              else ctx2d.lineTo(x, y);
+            }
+            ctx2d.stroke();
+          }
+        };
+        const ro2d = new ResizeObserver(drawStaticTopo);
+        ro2d.observe(heroSection);
+        const mo2d = new MutationObserver(drawStaticTopo);
+        mo2d.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        drawStaticTopo();
+      }
+    } else {
+    const gl = canvas.getContext('webgl', {
       alpha: false,
       antialias: false,
       powerPreference: 'high-performance',
-      failIfMajorPerformanceCaveat: true,
     });
-    if (!gl) {
-      heroIsSoftwareGpu = true;
-      gl = canvas.getContext('webgl', {
-        alpha: false,
-        antialias: false,
-        powerPreference: 'high-performance',
-      });
-    }
     if (gl && heroSection) {
       const vsSource = `
         attribute vec2 a_pos;
@@ -353,6 +412,7 @@
         }
       }
     }
+    }
   }
 
   // 2. Hero Elevation Telemetry Particles & Radar Sonar Pings
@@ -636,7 +696,9 @@
         iter += 1 / 2;
       }, 30);
     };
-    scramble();
+    if (!heroIsSoftwareGpu && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      scramble();
+    }
     el.addEventListener('mouseenter', scramble);
   });
   };
