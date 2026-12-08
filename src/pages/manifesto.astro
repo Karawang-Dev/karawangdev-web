@@ -5,7 +5,7 @@ import Footer from '../components/Footer.astro';
 import { getSessionUser } from '../lib/auth';
 import {
   getActivePartners,
-  getActiveProjects,
+  getAllActiveProjects,
   getEvents,
   getMemberCount,
 } from '../lib/db';
@@ -14,17 +14,17 @@ import { SITE_ORIGIN } from '../lib/site';
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const [user, memberCount, officialProjects, memberProjects, events, partners] = await Promise.all([
+const [user, memberCount, activeProjects, events, partners] = await Promise.all([
   getSessionUser(Astro.cookies, env?.SESSION_SECRET),
   db ? getMemberCount(db) : Promise.resolve(0),
-  db ? getActiveProjects(db, 'official') : Promise.resolve([]),
-  db ? getActiveProjects(db, 'member') : Promise.resolve([]),
+  db ? getAllActiveProjects(db) : Promise.resolve([]),
   db ? getEvents(db) : Promise.resolve([]),
   db ? getActivePartners(db) : Promise.resolve([]),
 ]);
 
+const officialProjects = activeProjects.filter((p) => p.category === 'official');
 const realEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 0).length;
-const totalProjectCount = officialProjects.length + memberProjects.length;
+const totalProjectCount = activeProjects.length;
 
 const karawangMacroStats = [
   {
@@ -425,5 +425,5 @@ const manifestoSchema = [
     </div>
   </main>
 
-  <Footer />
+  <Footer partners={partners} />
 </BaseLayout>

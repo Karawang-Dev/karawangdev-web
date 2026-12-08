@@ -1,10 +1,15 @@
 ---
 import FooterHalftoneShader from './FooterHalftoneShader.astro';
-import { getActivePartners } from '../lib/db';
+import { getActivePartners, type CommunityPartner } from '../lib/db';
 import { SITE_EMAIL } from '../lib/site';
 
+interface Props {
+  partners?: CommunityPartner[];
+}
+
+const { partners: passedPartners } = Astro.props;
 const db = Astro.locals.runtime?.env?.DB;
-const partners = db ? await getActivePartners(db) : [];
+const partners = passedPartners ?? (db ? await getActivePartners(db) : []);
 ---
 
 <footer class="relative overflow-hidden border-t border-zinc-200 bg-[#f0f2ef] pt-14 pb-8 text-zinc-600 transition-colors duration-300 dark:border-white/10 dark:bg-[#050507] dark:text-zinc-400">
@@ -20,6 +25,8 @@ const partners = db ? await getActivePartners(db) : [];
             class="h-7 w-auto object-contain transition-[filter] dark:invert"
             width="36"
             height="28"
+            loading="lazy"
+            decoding="async"
           />
           <span>KARAWANGDEV</span>
         </a>

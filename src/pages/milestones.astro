@@ -4,21 +4,22 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import Milestones from '../components/Milestones.astro';
 import { getSessionUser } from '../lib/auth';
-import { getActiveProjects, getEvents, getMemberCount } from '../lib/db';
+import { getAllActiveProjects, getEvents, getMemberCount } from '../lib/db';
 import { getAchievedMilestones } from '../lib/milestones';
 import { SITE_ORIGIN } from '../lib/site';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const [user, memberCount, officialProjects, memberProjects, events, achievedMilestones] = await Promise.all([
+const [user, memberCount, activeProjects, events, achievedMilestones] = await Promise.all([
   getSessionUser(Astro.cookies, env?.SESSION_SECRET),
   db ? getMemberCount(db) : Promise.resolve(0),
-  db ? getActiveProjects(db, 'official') : Promise.resolve([]),
-  db ? getActiveProjects(db, 'member') : Promise.resolve([]),
+  db ? getAllActiveProjects(db) : Promise.resolve([]),
   db ? getEvents(db) : Promise.resolve([]),
   db ? getAchievedMilestones(db) : Promise.resolve([]),
 ]);
+const officialProjects = activeProjects.filter((p) => p.category === 'official');
+const memberProjects = activeProjects.filter((p) => p.category === 'member');
 const realEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 0).length;
 
 const milestonesSchema = {

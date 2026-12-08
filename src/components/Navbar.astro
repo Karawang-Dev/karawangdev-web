@@ -26,6 +26,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           class="h-6 w-auto object-contain transition-[filter] dark:invert"
           width="32"
           height="24"
+          decoding="async"
         />
         <span>KARAWANGDEV</span>
       </a>

@@ -8,21 +8,22 @@ import MemberSpotlight from '../components/MemberSpotlight.astro';
 import CommunityPartners from '../components/CommunityPartners.astro';
 import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
 import { getReferralCookie, getSessionUser } from '../lib/auth';
-import { getActivePartners, getActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
+import { getActivePartners, getAllActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
 import { getAchievedMilestones } from '../lib/milestones';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const [user, builderMembers, events, officialProjects, memberProjects, partners, achievedMilestones] = await Promise.all([
+const [user, builderMembers, events, activeProjects, partners, achievedMilestones] = await Promise.all([
   getSessionUser(Astro.cookies, env?.SESSION_SECRET),
   db ? getBuilderLeaderboard(db) : Promise.resolve([]),
   db ? getEvents(db) : Promise.resolve([]),
-  db ? getActiveProjects(db, 'official') : Promise.resolve([]),
-  db ? getActiveProjects(db, 'member') : Promise.resolve([]),
+  db ? getAllActiveProjects(db) : Promise.resolve([]),
   db ? getActivePartners(db) : Promise.resolve([]),
   db ? getAchievedMilestones(db) : Promise.resolve([]),
 ]);
+const officialProjects = activeProjects.filter((p) => p.category === 'official');
+const memberProjects = activeProjects.filter((p) => p.category === 'member');
 const memberCount = builderMembers.length;
 const referredByUsername = !user ? getReferralCookie(Astro.cookies) : null;
 
@@ -228,5 +229,5 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
     <CommunityPartners partners={partners} />
   </main>
 
-  <Footer />
+  <Footer partners={partners} />
 </BaseLayout>

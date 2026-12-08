@@ -725,6 +725,22 @@ export async function getActiveProjects(db: D1Database, category: 'official' | '
   }
 }
 
+export async function getAllActiveProjects(db: D1Database): Promise<ProjectItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
+         FROM projects
+         WHERE is_active = 1
+         ORDER BY id DESC`
+      )
+      .all<ProjectItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function createMemberProject(db: D1Database, input: CreateMemberProjectInput): Promise<void> {
   const baseSlug = input.name
     .toLowerCase()
