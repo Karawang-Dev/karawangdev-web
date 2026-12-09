@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="./public/og-cover.png" alt="KarawangDev Web Banner" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://karawangdev.com"><img src="https://img.shields.io/badge/Live-karawangdev.com-10b981?style=flat-square" alt="Live Site" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Astro-5-ff5d01?style=flat-square&logo=astro&logoColor=white" alt="Astro 5" />
+  <img src="https://img.shields.io/badge/Cloudflare-Pages%20%2B%20D1-f38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare" />
+</p>
+
 # KarawangDev Web (`karawangdev.com`)
 
 Portal resmi komunitas developer dan open-source di Karawang — tempat kolaborasi, showcase proyek open-source lokal, leaderboard developer, dan agenda meetup teknologi.
