@@ -80,6 +80,7 @@ export const GET: APIRoute = async ({ locals }) => {
       techStack: p.tech_stack,
       topic: p.topic,
       topicLabel: getShowcaseTopicMeta(p.topic).label,
+      landingUrl: p.landing_slug ? `${SITE_ORIGIN}/p/${encodeURIComponent(p.landing_slug)}` : null,
       badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
     })),
     showcaseProjects: rankedProjects.map((p) => ({
@@ -93,6 +94,7 @@ export const GET: APIRoute = async ({ locals }) => {
       techStack: p.tech_stack,
       topic: p.topic,
       topicLabel: getShowcaseTopicMeta(p.topic).label,
+      landingUrl: p.landing_slug ? `${SITE_ORIGIN}/p/${encodeURIComponent(p.landing_slug)}` : null,
       authorUsername: p.author_username,
       upvotes: p.upvotes,
       badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,

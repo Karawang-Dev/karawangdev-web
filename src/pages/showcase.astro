@@ -190,18 +190,26 @@ const showcaseSchema = {
                       </div>
                     )}
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
-                      {project.live_url ? (
-                        <a
-                          href={project.live_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
-                        >
-                          {liveHost} ↗
-                        </a>
-                      ) : (
-                        <span />
-                      )}
+                      <div class="flex flex-wrap items-center gap-2">
+                        {project.landing_slug && (
+                          <a
+                            href={`/p/${encodeURIComponent(project.landing_slug)}`}
+                            class="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
+                          >
+                            Landing ↗
+                          </a>
+                        )}
+                        {project.live_url && (
+                          <a
+                            href={project.live_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                          >
+                            {liveHost} ↗
+                          </a>
+                        )}
+                      </div>
                       <a
                         href={project.repo_url}
                         target="_blank"

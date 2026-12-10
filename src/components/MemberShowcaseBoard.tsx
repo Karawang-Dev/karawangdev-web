@@ -608,6 +608,14 @@ export default function MemberShowcaseBoard({
 
                 <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
                   <div className="flex flex-wrap items-center gap-2.5">
+                    {project.landing_slug && (
+                      <a
+                        href={`/p/${encodeURIComponent(project.landing_slug)}`}
+                        className="inline-flex items-center rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                      >
+                        Landing ↗
+                      </a>
+                    )}
                     {project.live_url && (
                       <a
                         href={project.live_url}

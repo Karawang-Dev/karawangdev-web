@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { getPublishedProjectPageSlugs } from '../lib/db';
 import { SITE_ORIGIN } from '../lib/site';
 
 function escapeXml(value: string): string {
@@ -33,21 +34,25 @@ export const GET: APIRoute = async ({ locals }) => {
 
   let memberRows: { username: string; updated_at: string }[] = [];
   let eventRows: { slug: string; created_at: string }[] = [];
+  let landingRows: { slug: string; updated_at: string }[] = [];
   if (db) {
     try {
-      const [membersRes, eventsRes] = await Promise.all([
+      const [membersRes, eventsRes, projectPages] = await Promise.all([
         db
           .prepare('SELECT username, updated_at FROM members ORDER BY id ASC')
           .all<{ username: string; updated_at: string }>(),
         db
           .prepare('SELECT slug, created_at FROM events WHERE COALESCE(is_demo, 0) = 0 ORDER BY id DESC')
           .all<{ slug: string; created_at: string }>(),
+        getPublishedProjectPageSlugs(db),
       ]);
       memberRows = membersRes.results ?? [];
       eventRows = eventsRes.results ?? [];
+      landingRows = projectPages;
     } catch {
       memberRows = [];
       eventRows = [];
+      landingRows = [];
     }
   }
 
@@ -90,11 +95,24 @@ export const GET: APIRoute = async ({ locals }) => {
     })
     .join('\n');
 
+  const landingXml = landingRows
+    .map((lp) => {
+      const loc = escapeXml(`${SITE_ORIGIN}/p/${encodeURIComponent(lp.slug)}`);
+      return `  <url>
+    <loc>${loc}</loc>
+    <lastmod>${toIsoDate(lp.updated_at)}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>`;
+    })
+    .join('\n');
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${staticXml}
 ${eventXml}
+${landingXml}
 ${memberXml}
 </urlset>`;
 

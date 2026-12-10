@@ -5,6 +5,7 @@ import Footer from '../../components/Footer.astro';
 import ReadmeKit from '../../components/ReadmeKit';
 import RepoPicker from '../../components/RepoPicker';
 import ProfileStudio from '../../components/ProfileStudio';
+import ProjectLandingStudio from '../../components/ProjectLandingStudio';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
 import { SITE_ORIGIN } from '../../lib/site';
@@ -12,6 +13,7 @@ import {
   getBuilderLeaderboard,
   getMemberByUsername,
   getMemberReferralStats,
+  getProjectPagesByAuthor,
   getRankedMemberProjects,
 } from '../../lib/db';
 import {
@@ -67,6 +69,7 @@ const readmeShowcaseItems = showcaseProjects.map((p) => ({
 const displayedProjects = showcaseProjects;
 
 const isOwner = Boolean(member && viewer && viewer.username.toLowerCase() === member.username.toLowerCase());
+const ownedLandingPages = member && isOwner && db ? await getProjectPagesByAuthor(db, member.username) : [];
 const memberCode = member ? formatMemberCode(member.id) : '';
 const memberNumber = member ? formatMemberNumber(member.id) : '';
 const tier = member ? getMemberTier(member.id) : null;
@@ -510,7 +513,7 @@ const profileSchema = member
             )}
 
             <!-- 3. Showcase Projects Section -->
-            <section class="mt-14">
+            <section id="showcase-builds" class="mt-14 scroll-mt-24">
               <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p data-reveal class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
@@ -543,13 +546,21 @@ const profileSchema = member
 
               {
                 isOwner && (
-                  <RepoPicker
-                    client:only="react"
-                    username={member.username}
-                    avatarUrl={member.avatar_url}
-                    redirectTo={`/u/${encodeURIComponent(member.username)}`}
-                    existingRepoUrls={displayedProjects.map((p) => p.repo_url)}
-                  />
+                  <>
+                    <RepoPicker
+                      client:only="react"
+                      username={member.username}
+                      avatarUrl={member.avatar_url}
+                      redirectTo={`/u/${encodeURIComponent(member.username)}`}
+                      existingRepoUrls={displayedProjects.map((p) => p.repo_url)}
+                    />
+                    <ProjectLandingStudio
+                      client:only="react"
+                      origin={siteOrigin}
+                      projects={displayedProjects}
+                      initialPages={ownedLandingPages}
+                    />
+                  </>
                 )
               }
 
@@ -632,6 +643,14 @@ const profileSchema = member
                           </div>
                           <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
+                              {project.landing_slug && (
+                                <a
+                                  href={`/p/${encodeURIComponent(project.landing_slug)}`}
+                                  class="inline-flex items-center rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
+                                >
+                                  Landing ↗
+                                </a>
+                              )}
                               {project.live_url && (
                                 <a
                                   href={project.live_url}
@@ -652,13 +671,22 @@ const profileSchema = member
                               </a>
                             </div>
                             {isOwner && (
-                              <button
-                                type="button"
-                                data-readme-slug={project.slug}
-                                class="badge-readme-jump rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
-                              >
-                                Badge Rank ↓
-                              </button>
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  data-open-landing-studio={String(project.id)}
+                                  class="landing-studio-open rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+                                >
+                                  {project.landing_slug ? 'Edit Landing' : 'Klaim /p/'}
+                                </button>
+                                <button
+                                  type="button"
+                                  data-readme-slug={project.slug}
+                                  class="badge-readme-jump rounded-full border border-zinc-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-400 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+                                >
+                                  Badge Rank ↓
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -712,6 +740,15 @@ const profileSchema = member
 
     document.getElementById('toggle-profile-submit-project')?.addEventListener('click', () => {
       window.dispatchEvent(new CustomEvent('repo-picker:toggle'));
+    });
+
+    document.querySelectorAll('.landing-studio-open').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const projectId = Number((btn as HTMLElement).dataset.openLandingStudio);
+        if (projectId) {
+          window.dispatchEvent(new CustomEvent('kd-landing:open', { detail: { projectId } }));
+        }
+      });
     });
 
     document.querySelectorAll('.badge-readme-jump').forEach((btn) => {

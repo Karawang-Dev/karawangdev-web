@@ -28,6 +28,7 @@ function getEdgeCacheTtl(pathname: string): number {
   if (
     CACHEABLE_HTML_EXACT.has(pathname) ||
     pathname.startsWith('/u/') ||
+    pathname.startsWith('/p/') ||
     pathname.startsWith('/events/')
   ) {
     return 45;

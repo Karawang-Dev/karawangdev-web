@@ -92,8 +92,55 @@ export interface ProjectItem {
   is_active: number;
   category: string;
   topic: ShowcaseTopicId;
+  landing_slug?: string | null;
   author_username: string | null;
   author_avatar: string | null;
+}
+
+export interface ProjectPageRecord {
+  id: number;
+  project_id: number;
+  slug: string;
+  preset: string;
+  accent: string;
+  tagline: string | null;
+  install_cmd: string | null;
+  cta_label: string | null;
+  cta_url: string | null;
+  hero_image_url: string | null;
+  terminal_preview: string | null;
+  highlights_json: string | null;
+  show_readme: number;
+  readme_markdown: string | null;
+  latest_version: string | null;
+  release_url: string | null;
+  is_published: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectLandingView {
+  page: ProjectPageRecord;
+  project: RankedProjectItem;
+}
+
+export interface UpsertProjectPageInput {
+  projectId: number;
+  slug: string;
+  preset: string;
+  accent: string;
+  tagline: string | null;
+  installCmd: string | null;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  heroImageUrl: string | null;
+  terminalPreview: string | null;
+  highlightsJson: string | null;
+  showReadme: number;
+  readmeMarkdown: string | null;
+  latestVersion: string | null;
+  releaseUrl: string | null;
+  isPublished: number;
 }
 
 export interface RankedProjectItem extends ProjectItem {
@@ -734,10 +781,13 @@ export async function getActiveProjects(db: D1Database, category: 'official' | '
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
-         FROM projects
-         WHERE is_active = 1 AND category = ?
-         ORDER BY id DESC`
+        `SELECT p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack, p.is_active,
+                p.category, COALESCE(p.topic, 'other') AS topic, pp.slug AS landing_slug,
+                p.author_username, p.author_avatar
+         FROM projects p
+         LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
+         WHERE p.is_active = 1 AND p.category = ?
+         ORDER BY p.id DESC`
       )
       .bind(category)
       .all<ProjectItem>();
@@ -751,10 +801,13 @@ export async function getAllActiveProjects(db: D1Database): Promise<ProjectItem[
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
-         FROM projects
-         WHERE is_active = 1
-         ORDER BY id DESC`
+        `SELECT p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack, p.is_active,
+                p.category, COALESCE(p.topic, 'other') AS topic, pp.slug AS landing_slug,
+                p.author_username, p.author_avatar
+         FROM projects p
+         LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
+         WHERE p.is_active = 1
+         ORDER BY p.id DESC`
       )
       .all<ProjectItem>();
     return (results ?? []).map((row) => ({ ...row, topic: normalizeShowcaseTopic(row.topic) }));
@@ -831,11 +884,13 @@ export async function getRankedMemberProjects(
       .prepare(
         `SELECT
            p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack,
-           p.is_active, p.category, COALESCE(p.topic, 'other') AS topic, p.author_username, p.author_avatar,
+           p.is_active, p.category, COALESCE(p.topic, 'other') AS topic, pp.slug AS landing_slug,
+           p.author_username, p.author_avatar,
            COUNT(u.id) as upvotes,
            MAX(CASE WHEN ? != '' AND u.voter_key = ? THEN 1 ELSE 0 END) as voted_flag
          FROM projects p
          LEFT JOIN project_upvotes u ON u.project_id = p.id
+         LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
          WHERE p.is_active = 1 AND p.category = 'member'
          GROUP BY p.id
          ORDER BY upvotes DESC, p.id DESC`
@@ -854,6 +909,7 @@ export async function getRankedMemberProjects(
       is_active: row.is_active,
       category: row.category,
       topic: normalizeShowcaseTopic(row.topic),
+      landing_slug: row.landing_slug ?? null,
       author_username: row.author_username,
       author_avatar: row.author_avatar,
       upvotes: Number(row.upvotes ?? 0),
@@ -863,6 +919,199 @@ export async function getRankedMemberProjects(
   } catch {
     return [];
   }
+}
+
+export async function getProjectPagesByAuthor(
+  db: D1Database,
+  username: string
+): Promise<ProjectPageRecord[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT pp.*
+         FROM project_pages pp
+         JOIN projects p ON p.id = pp.project_id
+         WHERE p.is_active = 1 AND LOWER(p.author_username) = LOWER(?)`
+      )
+      .bind(username)
+      .all<ProjectPageRecord>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getProjectPageBySlug(
+  db: D1Database,
+  slug: string,
+  voterKey: string = ''
+): Promise<ProjectLandingView | null> {
+  try {
+    const page = await db
+      .prepare(
+        `SELECT pp.*
+         FROM project_pages pp
+         JOIN projects p ON p.id = pp.project_id
+         WHERE LOWER(pp.slug) = LOWER(?) AND pp.is_published = 1 AND p.is_active = 1
+         LIMIT 1`
+      )
+      .bind(slug)
+      .first<ProjectPageRecord>();
+
+    if (!page) return null;
+
+    const ranked = await getRankedMemberProjects(db, voterKey);
+    let project = ranked.find((item) => item.id === page.project_id) ?? null;
+
+    if (!project) {
+      const rawProj = await db
+        .prepare(
+          `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active,
+                  category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
+           FROM projects WHERE id = ? AND is_active = 1 LIMIT 1`
+        )
+        .bind(page.project_id)
+        .first<ProjectItem>();
+      if (!rawProj) return null;
+      project = {
+        ...rawProj,
+        topic: normalizeShowcaseTopic(rawProj.topic),
+        landing_slug: page.slug,
+        upvotes: 0,
+        has_voted: false,
+        rank: 0,
+      };
+    }
+
+    return { page, project };
+  } catch {
+    return null;
+  }
+}
+
+export async function getPublishedProjectPageSlugs(
+  db: D1Database
+): Promise<Array<{ slug: string; updated_at: string }>> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT pp.slug, pp.updated_at
+         FROM project_pages pp
+         JOIN projects p ON p.id = pp.project_id
+         WHERE pp.is_published = 1 AND p.is_active = 1
+         ORDER BY pp.id DESC`
+      )
+      .all<{ slug: string; updated_at: string }>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function upsertProjectPage(
+  db: D1Database,
+  authorUsername: string,
+  input: UpsertProjectPageInput
+): Promise<{ ok: true; page: ProjectPageRecord } | { ok: false; error: string }> {
+  const owned = await db
+    .prepare(
+      `SELECT id FROM projects
+       WHERE id = ? AND is_active = 1 AND LOWER(author_username) = LOWER(?)
+       LIMIT 1`
+    )
+    .bind(input.projectId, authorUsername)
+    .first<{ id: number }>();
+
+  if (!owned) {
+    return { ok: false, error: 'Project tidak ditemukan atau bukan milik Anda.' };
+  }
+
+  const conflict = await db
+    .prepare(
+      `SELECT project_id FROM project_pages
+       WHERE LOWER(slug) = LOWER(?) AND project_id != ?
+       LIMIT 1`
+    )
+    .bind(input.slug, input.projectId)
+    .first<{ project_id: number }>();
+
+  if (conflict) {
+    return { ok: false, error: `Slug /p/${input.slug} sudah diklaim oleh project lain.` };
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO project_pages (
+         project_id, slug, preset, accent, tagline, install_cmd, cta_label, cta_url,
+         hero_image_url, terminal_preview, highlights_json, show_readme, readme_markdown,
+         latest_version, release_url, is_published, updated_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(project_id) DO UPDATE SET
+         slug = excluded.slug,
+         preset = excluded.preset,
+         accent = excluded.accent,
+         tagline = excluded.tagline,
+         install_cmd = excluded.install_cmd,
+         cta_label = excluded.cta_label,
+         cta_url = excluded.cta_url,
+         hero_image_url = excluded.hero_image_url,
+         terminal_preview = excluded.terminal_preview,
+         highlights_json = excluded.highlights_json,
+         show_readme = excluded.show_readme,
+         readme_markdown = excluded.readme_markdown,
+         latest_version = excluded.latest_version,
+         release_url = excluded.release_url,
+         is_published = excluded.is_published,
+         updated_at = datetime('now')`
+    )
+    .bind(
+      input.projectId,
+      input.slug,
+      input.preset,
+      input.accent,
+      input.tagline,
+      input.installCmd,
+      input.ctaLabel,
+      input.ctaUrl,
+      input.heroImageUrl,
+      input.terminalPreview,
+      input.highlightsJson,
+      input.showReadme,
+      input.readmeMarkdown,
+      input.latestVersion,
+      input.releaseUrl,
+      input.isPublished
+    )
+    .run();
+
+  const saved = await db
+    .prepare('SELECT * FROM project_pages WHERE project_id = ? LIMIT 1')
+    .bind(input.projectId)
+    .first<ProjectPageRecord>();
+
+  if (!saved) {
+    return { ok: false, error: 'Gagal membaca landing page yang baru disimpan.' };
+  }
+  return { ok: true, page: saved };
+}
+
+export async function deleteProjectPage(
+  db: D1Database,
+  projectId: number,
+  authorUsername: string
+): Promise<boolean> {
+  const owned = await db
+    .prepare(
+      `SELECT id FROM projects
+       WHERE id = ? AND is_active = 1 AND LOWER(author_username) = LOWER(?)
+       LIMIT 1`
+    )
+    .bind(projectId, authorUsername)
+    .first<{ id: number }>();
+  if (!owned) return false;
+  await db.prepare('DELETE FROM project_pages WHERE project_id = ?').bind(projectId).run();
+  return true;
 }
 
 export async function toggleProjectUpvote(
@@ -1443,6 +1692,7 @@ export async function updateAdminProject(
 }
 
 export async function deleteAdminProject(db: D1Database, projectId: number): Promise<void> {
+  await db.prepare('DELETE FROM project_pages WHERE project_id = ?').bind(projectId).run().catch(() => {});
   await db.prepare('DELETE FROM project_upvotes WHERE project_id = ?').bind(projectId).run();
   await db.prepare('DELETE FROM projects WHERE id = ?').bind(projectId).run();
 }
