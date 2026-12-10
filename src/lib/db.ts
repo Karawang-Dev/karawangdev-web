@@ -857,20 +857,32 @@ export async function updateMemberProjectTopic(
   authorUsername: string,
   topic: ShowcaseTopicId
 ): Promise<boolean> {
+  return updateMemberProjectSettings(db, projectId, authorUsername, { topic });
+}
+
+export async function updateMemberProjectSettings(
+  db: D1Database,
+  projectId: number,
+  authorUsername: string,
+  patch: { topic?: ShowcaseTopicId; liveUrl?: string | null }
+): Promise<boolean> {
   const existing = await db
     .prepare(
-      `SELECT id FROM projects
+      `SELECT id, topic, live_url FROM projects
        WHERE id = ? AND is_active = 1 AND category = 'member' AND LOWER(author_username) = LOWER(?)
        LIMIT 1`
     )
     .bind(projectId, authorUsername)
-    .first<{ id: number }>();
+    .first<{ id: number; topic: string | null; live_url: string | null }>();
 
   if (!existing) return false;
 
+  const nextTopic = patch.topic ? normalizeShowcaseTopic(patch.topic) : normalizeShowcaseTopic(existing.topic);
+  const nextLiveUrl = patch.liveUrl !== undefined ? patch.liveUrl : existing.live_url;
+
   await db
-    .prepare('UPDATE projects SET topic = ? WHERE id = ?')
-    .bind(normalizeShowcaseTopic(topic), projectId)
+    .prepare('UPDATE projects SET topic = ?, live_url = ? WHERE id = ?')
+    .bind(nextTopic, nextLiveUrl, projectId)
     .run();
   return true;
 }

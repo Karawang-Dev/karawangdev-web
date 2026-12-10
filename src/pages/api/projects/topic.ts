@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../../lib/auth';
-import { updateMemberProjectTopic } from '../../../lib/db';
+import { updateMemberProjectSettings } from '../../../lib/db';
+import { cleanPortfolioUrl } from '../../../lib/member';
 import { isValidShowcaseTopic, normalizeShowcaseTopic } from '../../../lib/showcase';
 
 const JSON_HEADERS = {
@@ -25,9 +26,9 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     });
   }
 
-  let body: { projectId?: unknown; topic?: unknown };
+  let body: { projectId?: unknown; topic?: unknown; liveUrl?: unknown };
   try {
-    body = (await request.json()) as { projectId?: unknown; topic?: unknown };
+    body = (await request.json()) as { projectId?: unknown; topic?: unknown; liveUrl?: unknown };
   } catch {
     return new Response(JSON.stringify({ error: 'Payload tidak valid.' }), {
       status: 400,
@@ -43,15 +44,36 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     });
   }
 
-  if (!isValidShowcaseTopic(body.topic)) {
-    return new Response(JSON.stringify({ error: 'Kategori tidak valid.' }), {
+  const patch: { topic?: ReturnType<typeof normalizeShowcaseTopic>; liveUrl?: string | null } = {};
+  if (body.topic !== undefined) {
+    if (!isValidShowcaseTopic(body.topic)) {
+      return new Response(JSON.stringify({ error: 'Kategori tidak valid.' }), {
+        status: 400,
+        headers: JSON_HEADERS,
+      });
+    }
+    patch.topic = normalizeShowcaseTopic(body.topic);
+  }
+
+  if (body.liveUrl !== undefined) {
+    const check = cleanPortfolioUrl(body.liveUrl);
+    if (!check.ok) {
+      return new Response(JSON.stringify({ error: check.error }), {
+        status: 400,
+        headers: JSON_HEADERS,
+      });
+    }
+    patch.liveUrl = check.value;
+  }
+
+  if (patch.topic === undefined && patch.liveUrl === undefined) {
+    return new Response(JSON.stringify({ error: 'Tidak ada perubahan untuk disimpan.' }), {
       status: 400,
       headers: JSON_HEADERS,
     });
   }
 
-  const topic = normalizeShowcaseTopic(body.topic);
-  const updated = await updateMemberProjectTopic(env.DB, projectId, user.username, topic);
+  const updated = await updateMemberProjectSettings(env.DB, projectId, user.username, patch);
   if (!updated) {
     return new Response(JSON.stringify({ error: 'Project tidak ditemukan atau bukan milik Anda.' }), {
       status: 404,
@@ -59,7 +81,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     });
   }
 
-  return new Response(JSON.stringify({ ok: true, projectId, topic }), {
+  return new Response(JSON.stringify({ ok: true, projectId, ...patch }), {
     status: 200,
     headers: JSON_HEADERS,
   });

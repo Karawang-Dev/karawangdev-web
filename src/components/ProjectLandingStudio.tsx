@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   ExternalLink,
   Globe,
   Loader2,
@@ -46,7 +47,7 @@ export default function ProjectLandingStudio({
   const [pagesByProject, setPagesByProject] = useState<Map<number, ProjectPageRecord>>(
     () => new Map(initialPages.map((p) => [p.project_id, p]))
   );
-  const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<number | null>(initialProjectId);
 
   const [slug, setSlug] = useState('');
   const [preset, setPreset] = useState<ProjectPagePreset>('cli');
@@ -129,12 +130,6 @@ export default function ProjectLandingStudio({
       if (!proj) return;
       setActiveProjectId(proj.id);
       hydrateEditorForProject(proj, pagesByProject.get(proj.id) ?? null);
-      requestAnimationFrame(() => {
-        document.getElementById('project-landing-studio')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
-      });
     };
 
     window.addEventListener('kd-landing:open', onOpen);
@@ -177,7 +172,7 @@ export default function ProjectLandingStudio({
       if (s.readmeMarkdown) setReadmeMarkdown(s.readmeMarkdown);
       setFeedback({
         type: 'ok',
-        text: 'Data README, release terbaru, & saran install berhasil ditarik dari GitHub!',
+        text: 'README, versi rilis, & saran install berhasil ditarik dari GitHub! Tinggal klik Klaim/Simpan.',
       });
     } catch (err) {
       setFeedback({
@@ -235,7 +230,7 @@ export default function ProjectLandingStudio({
       setSlug(json.page.slug);
       setFeedback({
         type: 'ok',
-        text: `Landing page tersimpan & aktif di /p/${json.page.slug}!`,
+        text: `Aktif! Landing page bisa dibuka di /p/${json.page.slug}`,
       });
     } catch (err) {
       setFeedback({
@@ -289,22 +284,30 @@ export default function ProjectLandingStudio({
       id="project-landing-studio"
       className={
         embedded
-          ? 'border-emerald-500/30 p-6 shadow-sm dark:border-emerald-400/25'
+          ? 'border-zinc-200 p-6 shadow-sm dark:border-white/10'
           : 'mt-8 scroll-mt-24 border-emerald-500/40 p-6 shadow-lg dark:border-emerald-400/35'
       }
     >
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={handleSave} className="space-y-5">
         {/* Header */}
         <div className="flex flex-col gap-3 border-b border-zinc-200 pb-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-              HOSTED LANDING PAGE STUDIO
-            </p>
-            <h3 className="mt-1 font-mono text-base font-bold text-zinc-950 dark:text-zinc-50">
-              {activeProject.name}
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Klaim URL <code className="text-emerald-600 dark:text-emerald-400">{liveLandingUrl}</code>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+                LANDING PAGE KARAWANGDEV
+              </span>
+              {existingPage ? (
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                  Aktif
+                </span>
+              ) : (
+                <span className="rounded-full bg-zinc-200 px-2 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-white/10 dark:text-zinc-400">
+                  Belum diklaim
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              Alamat halaman: <code className="font-mono text-emerald-600 dark:text-emerald-400">{liveLandingUrl}</code>
             </p>
           </div>
 
@@ -320,7 +323,7 @@ export default function ProjectLandingStudio({
               ) : (
                 <Sparkles className="h-3.5 w-3.5" />
               )}
-              Auto-Isi dari GitHub
+              Tarik Info dari GitHub
             </button>
 
             {existingPage && (
@@ -347,12 +350,12 @@ export default function ProjectLandingStudio({
           </div>
         </div>
 
-        {/* Slug & Accent & Preset */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {/* Step 1 & 2: Slug + Accent + Preset */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
               <Globe className="h-3 w-3 text-emerald-500" />
-              Klaim Slug URL (/p/slug)
+              1. URL Slug
             </label>
             <div className="flex items-center gap-2">
               <span className="rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-2 font-mono text-xs text-zinc-500 dark:border-white/10 dark:bg-zinc-900">
@@ -370,7 +373,7 @@ export default function ProjectLandingStudio({
 
           <div>
             <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Warna Aksen
+              2. Warna Aksen
             </label>
             <div className="flex flex-wrap gap-2 pt-1">
               {PROJECT_PAGE_ACCENTS.map((item) => {
@@ -396,7 +399,7 @@ export default function ProjectLandingStudio({
 
           <div className="md:col-span-2">
             <label className="mb-2 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Preset Layout
+              3. Gaya Tampilan
             </label>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {PROJECT_PAGE_PRESETS.map((item) => {
@@ -406,7 +409,7 @@ export default function ProjectLandingStudio({
                     key={item.id}
                     type="button"
                     onClick={() => setPreset(item.id)}
-                    className={`rounded-xl border p-3.5 text-left transition-all ${
+                    className={`rounded-xl border p-3 text-left transition-all ${
                       active
                         ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30'
                         : 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-400 dark:border-white/10 dark:bg-zinc-900/50'
@@ -426,11 +429,11 @@ export default function ProjectLandingStudio({
           </div>
         </div>
 
-        {/* Hero Copy & CTA */}
+        {/* Core Copy */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
+          <div>
             <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Tagline / Deskripsi Hero
+              4. Tagline Singkat
             </label>
             <Input
               value={tagline}
@@ -451,160 +454,170 @@ export default function ProjectLandingStudio({
               placeholder="brew install naenmad/tap/run-cli"
             />
           </div>
-
-          <div>
-            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Versi Release Terbaru (opsional)
-            </label>
-            <Input
-              value={latestVersion}
-              onChange={(e) => setLatestVersion(e.target.value)}
-              maxLength={32}
-              placeholder="v0.4.2"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Label Tombol CTA (opsional)
-            </label>
-            <Input
-              value={ctaLabel}
-              onChange={(e) => setCtaLabel(e.target.value)}
-              maxLength={48}
-              placeholder="Download Release"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              URL Tombol CTA (opsional)
-            </label>
-            <Input
-              value={ctaUrl}
-              onChange={(e) => setCtaUrl(e.target.value)}
-              maxLength={200}
-              placeholder="https://github.com/.../releases"
-            />
-          </div>
-
-          {preset === 'app' && (
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                Screenshot / Hero Image URL (opsional)
-              </label>
-              <Input
-                value={heroImageUrl}
-                onChange={(e) => setHeroImageUrl(e.target.value)}
-                maxLength={200}
-                placeholder="https://raw.githubusercontent.com/.../preview.png"
-              />
-            </div>
-          )}
-
-          {preset === 'cli' && (
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                Terminal Preview Snippet
-              </label>
-              <textarea
-                rows={4}
-                value={terminalPreview}
-                onChange={(e) => setTerminalPreview(e.target.value)}
-                maxLength={1200}
-                placeholder="$ run-cli --help"
-                className="w-full rounded-lg border border-zinc-300 bg-zinc-950 px-3 py-2 font-mono text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none dark:border-zinc-800"
-              />
-            </div>
-          )}
         </div>
 
-        {/* Highlights */}
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <label className="font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Highlight Fitur (maks. 4 kartu)
-            </label>
-            {highlights.length < 4 && (
-              <button
-                type="button"
-                onClick={() => setHighlights((prev) => [...prev, { title: '', description: '' }])}
-                className="inline-flex items-center gap-1 rounded-full border border-zinc-300 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 hover:border-emerald-500/50 dark:border-white/15 dark:text-zinc-300"
-              >
-                <Plus className="h-3 w-3" /> Tambah Fitur
-              </button>
+        {/* Progressive Disclosure: Advanced Fields */}
+        <details className="group rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4 dark:border-white/10 dark:bg-zinc-900/40">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            <span>Detail Lanjutan (Tombol CTA, Terminal/Screenshot, Fitur &amp; README)</span>
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+
+          <div className="mt-4 space-y-4 border-t border-zinc-200 pt-4 dark:border-white/10">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Versi Rilis
+                </label>
+                <Input
+                  value={latestVersion}
+                  onChange={(e) => setLatestVersion(e.target.value)}
+                  maxLength={32}
+                  placeholder="v0.4.2"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Label Tombol CTA
+                </label>
+                <Input
+                  value={ctaLabel}
+                  onChange={(e) => setCtaLabel(e.target.value)}
+                  maxLength={48}
+                  placeholder="Download Release"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  URL Tombol CTA
+                </label>
+                <Input
+                  value={ctaUrl}
+                  onChange={(e) => setCtaUrl(e.target.value)}
+                  maxLength={200}
+                  placeholder="https://github.com/.../releases"
+                />
+              </div>
+            </div>
+
+            {preset === 'app' && (
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Screenshot / Hero Image URL
+                </label>
+                <Input
+                  value={heroImageUrl}
+                  onChange={(e) => setHeroImageUrl(e.target.value)}
+                  maxLength={200}
+                  placeholder="https://raw.githubusercontent.com/.../preview.png"
+                />
+              </div>
             )}
-          </div>
-          {highlights.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {highlights.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 dark:border-white/10 dark:bg-zinc-900/50"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Input
-                      value={item.title}
-                      onChange={(e) =>
-                        setHighlights((prev) =>
-                          prev.map((h, i) => (i === idx ? { ...h, title: e.target.value } : h))
-                        )
-                      }
-                      maxLength={80}
-                      placeholder={`Judul fitur #${idx + 1}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setHighlights((prev) => prev.filter((_, i) => i !== idx))}
-                      className="rounded p-1 text-zinc-400 hover:text-rose-500"
-                      aria-label="Hapus fitur"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <Input
-                    value={item.description}
-                    onChange={(e) =>
-                      setHighlights((prev) =>
-                        prev.map((h, i) => (i === idx ? { ...h, description: e.target.value } : h))
-                      )
-                    }
-                    maxLength={220}
-                    placeholder="Penjelasan singkat fitur..."
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* README Section */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Dokumentasi / README Markdown
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                checked={showReadme}
-                onChange={(e) => setShowReadme(e.target.checked)}
-                className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
-              />
-              <span>Tampilkan README di halaman landing</span>
-            </label>
+            {preset === 'cli' && (
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Terminal Preview Snippet
+                </label>
+                <textarea
+                  rows={3}
+                  value={terminalPreview}
+                  onChange={(e) => setTerminalPreview(e.target.value)}
+                  maxLength={1200}
+                  placeholder="$ run-cli --help"
+                  className="w-full rounded-lg border border-zinc-300 bg-zinc-950 px-3 py-2 font-mono text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none dark:border-zinc-800"
+                />
+              </div>
+            )}
+
+            {/* Highlights */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label className="font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Highlight Fitur (maks. 4)
+                </label>
+                {highlights.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setHighlights((prev) => [...prev, { title: '', description: '' }])}
+                    className="inline-flex items-center gap-1 rounded-full border border-zinc-300 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 hover:border-emerald-500/50 dark:border-white/15 dark:text-zinc-300"
+                  >
+                    <Plus className="h-3 w-3" /> Tambah
+                  </button>
+                )}
+              </div>
+              {highlights.length > 0 && (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {highlights.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-zinc-950"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Input
+                          value={item.title}
+                          onChange={(e) =>
+                            setHighlights((prev) =>
+                              prev.map((h, i) => (i === idx ? { ...h, title: e.target.value } : h))
+                            )
+                          }
+                          maxLength={80}
+                          placeholder={`Judul fitur #${idx + 1}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setHighlights((prev) => prev.filter((_, i) => i !== idx))}
+                          className="rounded p-1 text-zinc-400 hover:text-rose-500"
+                          aria-label="Hapus fitur"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <Input
+                        value={item.description}
+                        onChange={(e) =>
+                          setHighlights((prev) =>
+                            prev.map((h, i) => (i === idx ? { ...h, description: e.target.value } : h))
+                          )
+                        }
+                        maxLength={220}
+                        placeholder="Penjelasan singkat fitur..."
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* README Markdown */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Dokumentasi / README Markdown
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={showReadme}
+                    onChange={(e) => setShowReadme(e.target.checked)}
+                    className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>Tampilkan README di `/p/{cleanSlugPreview}`</span>
+                </label>
+              </div>
+              {showReadme && (
+                <textarea
+                  rows={6}
+                  value={readmeMarkdown}
+                  onChange={(e) => setReadmeMarkdown(e.target.value)}
+                  maxLength={24000}
+                  placeholder="Klik 'Tarik Info dari GitHub' di atas untuk otomatis mengisi README.md..."
+                  className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+              )}
+            </div>
           </div>
-          {showReadme && (
-            <textarea
-              rows={8}
-              value={readmeMarkdown}
-              onChange={(e) => setReadmeMarkdown(e.target.value)}
-              maxLength={24000}
-              placeholder="Klik 'Auto-Isi dari GitHub' di atas untuk menarik README.md otomatis, atau tulis Markdown di sini..."
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 font-mono text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-100"
-            />
-          )}
-        </div>
+        </details>
 
         {feedback && (
           <div
@@ -627,7 +640,7 @@ export default function ProjectLandingStudio({
               className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 px-3.5 py-2 font-mono text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
             >
               {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-              Hapus Landing Page
+              Hapus /p/{existingPage.slug}
             </button>
           ) : (
             <span />
@@ -639,9 +652,9 @@ export default function ProjectLandingStudio({
                 Tutup
               </Button>
             )}
-            <Button type="submit" disabled={saving} className="gap-2">
+            <Button type="submit" disabled={saving} className="gap-2 rounded-full px-6">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {existingPage ? 'Simpan Perubahan' : 'Klaim & Publikasikan'}
+              {existingPage ? 'Simpan Landing Page' : 'Klaim & Publikasikan'}
             </Button>
           </div>
         </div>
