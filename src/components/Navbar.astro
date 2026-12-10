@@ -1,5 +1,6 @@
 ---
 import { isMemberAdmin } from '../lib/db';
+import SecretTerminal from './SecretTerminal';
 
 interface Props {
   user: {
@@ -89,8 +90,17 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
         </a>
       </nav>
 
-      <!-- Theme Toggle + Desktop Auth + Mobile Hamburger -->
+      <!-- Theme Toggle + Secret Terminal + Desktop Auth + Mobile Hamburger -->
       <div class="flex shrink-0 items-center gap-2">
+        <button
+          id="secret-terminal-toggle"
+          type="button"
+          aria-label="Buka Terminal Rahasia (Ctrl+K)"
+          title="Terminal Rahasia (Ctrl+K)"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 font-mono text-[11px] font-bold text-zinc-700 transition-all duration-200 hover:scale-105 hover:border-emerald-500/60 hover:text-emerald-600 active:scale-95 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-400"
+        >
+          &gt;_
+        </button>
         <button
           id="theme-toggle"
           type="button"
@@ -301,7 +311,16 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
   </div>
 </header>
 
+<SecretTerminal client:idle username={user?.username ?? null} userId={user?.id ?? null} />
+
 <script>
+  const triggerSecretTerminal = () => {
+    (window as Window & { __kdOpenTerminal?: boolean }).__kdOpenTerminal = true;
+    window.dispatchEvent(new CustomEvent('kd-terminal:open'));
+  };
+
+  document.getElementById('secret-terminal-toggle')?.addEventListener('click', triggerSecretTerminal);
+
   const themeBtn = document.getElementById('theme-toggle');
   themeBtn?.addEventListener('click', () => {
     const isDarkNow = document.documentElement.classList.toggle('dark');

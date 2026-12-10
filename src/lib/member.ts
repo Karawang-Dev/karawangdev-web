@@ -182,3 +182,281 @@ export function computeBuilderScore(input: BuilderScoreInput): BuilderScoreBreak
     referralPoints,
   };
 }
+
+export const BUILDER_VIBE_PRESETS = [
+  'Lagi Push ke Prod',
+  'Butuh Kopi',
+  'Mode Ngulik',
+  'Open Collab',
+  'Anti Macet Pantura',
+  'Ship It Friday',
+] as const;
+
+export interface CodingShiftStatus {
+  code: string;
+  label: string;
+  hourWib: number;
+}
+
+/**
+ * Computes the current Karawang industrial-inspired coding shift in WIB (UTC+7).
+ */
+export function getKarawangCodingShift(now: Date = new Date()): CodingShiftStatus {
+  const wibHour = (now.getUTCHours() + 7) % 24;
+  if (wibHour >= 6 && wibHour < 15) {
+    return { code: 'SHIFT 1 // PAGI PRODUKTIF', label: 'Shift 1 · Pagi Produktif', hourWib: wibHour };
+  }
+  if (wibHour >= 15 && wibHour < 22) {
+    return { code: 'SHIFT 2 // LEMBUR KOPI', label: 'Shift 2 · Lembur Kopi', hourWib: wibHour };
+  }
+  return { code: 'SHIFT 3 // KALONG DEPLOY', label: 'Shift 3 · Kalong Deploy', hourWib: wibHour };
+}
+
+export interface DeveloperArchetype {
+  code: string;
+  title: string;
+  tagline: string;
+  badgeClass: string;
+}
+
+/**
+ * Generates a deterministic developer archetype title from project topics, tech stacks, skills, and role.
+ */
+export function getDeveloperArchetype(input: {
+  topics?: string[];
+  techStacks?: Array<string | null | undefined>;
+  skills?: string[];
+  role?: string | null;
+}): DeveloperArchetype {
+  const topics = (input.topics ?? []).map((t) => t.toLowerCase()).filter(Boolean);
+  const counts = new Map<string, number>();
+  for (const t of topics) {
+    counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  const distinctTopics = new Set(topics.filter((t) => t !== 'other'));
+  const combinedText = [
+    ...(input.techStacks ?? []),
+    ...(input.skills ?? []),
+    input.role ?? '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (distinctTopics.size >= 3) {
+    return {
+      code: 'ARCH // POLYGLOT',
+      title: 'Fullstack Palugada',
+      tagline: 'Dari firmware sampai UI, semua ditabrak asal jalan di prod.',
+      badgeClass:
+        'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:text-amber-300',
+    };
+  }
+
+  if ((counts.get('iot') ?? 0) >= 1) {
+    return {
+      code: 'ARCH // HARDWARE',
+      title: 'Pawang Kabel & Modbus',
+      tagline: 'Menjinakkan ESP32, sensor, dan protokol industri.',
+      badgeClass:
+        'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:text-amber-300',
+    };
+  }
+
+  if ((counts.get('game') ?? 0) >= 1 || /\bgodot|unity|game\b/.test(combinedText)) {
+    return {
+      code: 'ARCH // INTERACTIVE',
+      title: 'Arsitek Dunia Pixel',
+      tagline: 'Merakit mekanik game, shader, dan dunia interaktif.',
+      badgeClass:
+        'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:border-rose-400/40 dark:text-rose-300',
+    };
+  }
+
+  if ((counts.get('ai') ?? 0) >= 1 && ((counts.get('cli') ?? 0) >= 1 || /\bagent|llm|ai\b/.test(combinedText))) {
+    return {
+      code: 'ARCH // AI OPS',
+      title: 'Peternak AI Agent',
+      tagline: 'Mengorkestrasi LLM lokal, subagent, dan otomasi cerdas.',
+      badgeClass:
+        'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:border-violet-400/40 dark:text-violet-300',
+    };
+  }
+
+  if ((counts.get('apps') ?? 0) >= 1 || /\bswift|flutter|dart|kotlin|macos\b/.test(combinedText)) {
+    return {
+      code: 'ARCH // NATIVE',
+      title: 'Pengabdi Native 60 FPS',
+      tagline: 'Meracik aplikasi desktop & mobile yang mulus tanpa lag.',
+      badgeClass:
+        'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/40 dark:text-indigo-300',
+    };
+  }
+
+  if ((counts.get('cli') ?? 0) >= 1 || /\bcli|terminal|rust|devops\b/.test(combinedText)) {
+    return {
+      code: 'ARCH // DEVTOOLS',
+      title: 'Penyihir Terminal',
+      tagline: 'Hidup di tmux, skrip cepat, dan perkakas developer.',
+      badgeClass:
+        'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:text-emerald-300',
+    };
+  }
+
+  if ((counts.get('web') ?? 0) >= 1 || /\bweb|react|astro|go|api|backend|frontend\b/.test(combinedText)) {
+    return {
+      code: 'ARCH // WEB CRAFT',
+      title: 'Arsitek Web & API',
+      tagline: 'Merangkai endpoint kencang dan antarmuka modern.',
+      badgeClass:
+        'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:border-sky-400/40 dark:text-sky-300',
+    };
+  }
+
+  return {
+    code: 'ARCH // OPEN SOURCE',
+    title: 'Builder Karawang',
+    tagline: 'Siap eksplorasi stack baru dan merilis karya open-source.',
+    badgeClass:
+      'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300',
+  };
+}
+
+export type UrlValidationResult =
+  | { ok: true; value: string | null }
+  | { ok: false; error: string };
+
+const PRIVATE_HOST_PATTERN =
+  /^(localhost|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|\[?::1\]?)$/i;
+
+function parseSafePublicUrl(rawInput: string): URL | null {
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(rawInput) ? rawInput : `https://${rawInput}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host || !host.includes('.') || host.endsWith('.local') || PRIVATE_HOST_PATTERN.test(host)) {
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * Validates and normalizes a member portfolio/website URL without performing network fetches.
+ */
+export function cleanPortfolioUrl(raw: unknown): UrlValidationResult {
+  if (typeof raw !== 'string') return { ok: true, value: null };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
+    return { ok: false, error: 'URL portfolio harus menggunakan https:// atau http://' };
+  }
+  const parsed = parseSafePublicUrl(trimmed);
+  if (!parsed) {
+    return {
+      ok: false,
+      error: 'Format URL portfolio tidak valid (contoh: https://domainkamu.dev).',
+    };
+  }
+  const finalUrl = parsed.toString();
+  if (finalUrl.length > 200) {
+    return { ok: false, error: 'URL portfolio maksimal 200 karakter.' };
+  }
+  return { ok: true, value: finalUrl };
+}
+
+/**
+ * Validates and normalizes a LinkedIn profile/company URL or handle (`in/username`).
+ */
+export function cleanLinkedInUrl(raw: unknown): UrlValidationResult {
+  if (typeof raw !== 'string') return { ok: true, value: null };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+
+  if (!trimmed.includes('.') && !/^[a-z]+:\/\//i.test(trimmed)) {
+    const cleanPath = trimmed.replace(/^\/+|\/+$/g, '');
+    const slug = cleanPath.startsWith('in/') || cleanPath.startsWith('company/')
+      ? cleanPath
+      : `in/${cleanPath.replace(/^@/, '')}`;
+    if (!/^(in|company)\/[a-zA-Z0-9-_%]{2,80}$/.test(slug)) {
+      return {
+        ok: false,
+        error: 'Username atau URL LinkedIn tidak valid (contoh: https://linkedin.com/in/nama).',
+      };
+    }
+    return { ok: true, value: `https://www.linkedin.com/${slug}` };
+  }
+
+  const parsed = parseSafePublicUrl(trimmed);
+  if (!parsed) {
+    return { ok: false, error: 'URL LinkedIn tidak valid.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'linkedin.com' && !host.endsWith('.linkedin.com')) {
+    return { ok: false, error: 'URL LinkedIn harus berasal dari domain linkedin.com.' };
+  }
+  return { ok: true, value: parsed.toString().slice(0, 200) };
+}
+
+/**
+ * Validates and normalizes X/Twitter or Instagram handles (`@user`) or full profile URLs.
+ */
+export function cleanSocialHandleUrl(
+  raw: unknown,
+  platform: 'x' | 'instagram'
+): UrlValidationResult {
+  if (typeof raw !== 'string') return { ok: true, value: null };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+
+  const label = platform === 'x' ? 'X / Twitter' : 'Instagram';
+  const baseHost = platform === 'x' ? 'x.com' : 'instagram.com';
+
+  if (!trimmed.includes('/') && !trimmed.includes('://')) {
+    const handle = trimmed.replace(/^@+/, '');
+    const valid =
+      platform === 'x'
+        ? /^[a-zA-Z0-9_]{1,30}$/.test(handle)
+        : /^[a-zA-Z0-9._]{1,40}$/.test(handle);
+    if (!valid) {
+      return { ok: false, error: `Username ${label} tidak valid (contoh: @username).` };
+    }
+    return { ok: true, value: `https://${baseHost}/${handle}` };
+  }
+
+  const parsed = parseSafePublicUrl(trimmed);
+  if (!parsed) {
+    return { ok: false, error: `URL ${label} tidak valid.` };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const allowed =
+    platform === 'x'
+      ? host === 'x.com' || host === 'twitter.com'
+      : host === 'instagram.com';
+  if (!allowed) {
+    return { ok: false, error: `URL ${label} harus menggunakan domain ${baseHost}.` };
+  }
+  return { ok: true, value: parsed.toString().slice(0, 200) };
+}
+
+export function formatUrlHostname(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Portfolio';
+  }
+}
+
+export function extractSocialHandleLabel(rawUrl: string, fallback: string): string {
+  try {
+    const seg = new URL(rawUrl).pathname.split('/').filter(Boolean)[0];
+    return seg ? `@${seg.replace(/^@/, '')}` : fallback;
+  } catch {
+    return fallback;
+  }
+}

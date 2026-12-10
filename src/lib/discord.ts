@@ -1,4 +1,5 @@
 import { SITE_ORIGIN as SITE_URL } from './site';
+import { getShowcaseTopicMeta } from './showcase';
 import {
   getBuilderLeaderboard,
   getEvents,
@@ -126,16 +127,18 @@ export async function notifyDiscordNewProject(
     description: string;
     repoUrl: string;
     techStack: string | null;
+    topic?: string | null;
     authorUsername: string;
     authorAvatar: string | null;
   }
 ): Promise<void> {
+  const topicMeta = getShowcaseTopicMeta(input.topic);
   await postDiscordWebhook(env.DISCORD_WEBHOOK_SHOWCASE, {
     content: `🚀 Project baru masuk ke Showcase KarawangDev oleh **@${input.authorUsername}**!`,
     embeds: [
       {
         title: input.name,
-        url: `${SITE_URL}/showcase`,
+        url: `${SITE_URL}/showcase?cat=${encodeURIComponent(topicMeta.id)}`,
         description: input.description.slice(0, 350),
         color: COLOR_EMERALD,
         thumbnail: input.authorAvatar ? { url: input.authorAvatar } : undefined,
@@ -146,13 +149,18 @@ export async function notifyDiscordNewProject(
             inline: true,
           },
           {
+            name: 'Kategori',
+            value: topicMeta.label,
+            inline: true,
+          },
+          {
             name: 'Tech Stack',
             value: input.techStack || 'Open Source',
             inline: true,
           },
           {
             name: 'Repository',
-            value: `[Lihat di GitHub ↗](${input.repoUrl}) · [Beri Upvote ↗](${SITE_URL}/showcase)`,
+            value: `[Lihat di GitHub ↗](${input.repoUrl}) · [Beri Upvote ↗](${SITE_URL}/showcase?cat=${encodeURIComponent(topicMeta.id)})`,
             inline: false,
           },
         ],

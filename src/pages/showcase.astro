@@ -8,9 +8,20 @@ import { FlickeringGrid } from '../components/magicui/flickering-grid';
 import { getSessionUser, resolveVoterKey } from '../lib/auth';
 import { SITE_ORIGIN } from '../lib/site';
 import { getActiveProjects, getRankedMemberProjects } from '../lib/db';
+import {
+  getShowcaseTopicMeta,
+  isValidShowcaseTopic,
+  normalizeShowcaseTopic,
+  type ShowcaseTopicId,
+} from '../lib/showcase';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
+
+const rawCat = Astro.url.searchParams.get('cat');
+const initialTopic: ShowcaseTopicId | 'all' = isValidShowcaseTopic(rawCat)
+  ? normalizeShowcaseTopic(rawCat)
+  : 'all';
 
 const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
 const voterKey = resolveVoterKey(Astro.cookies, user, { createIfMissing: false });
@@ -136,6 +147,7 @@ const showcaseSchema = {
               const tags = project.tech_stack
                 ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
                 : [];
+              const topicMeta = getShowcaseTopicMeta(project.topic);
               let liveHost = '';
               if (project.live_url) {
                 try {
@@ -155,9 +167,14 @@ const showcaseSchema = {
                       <h3 class="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
                         {project.name}
                       </h3>
-                      <span class="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                        Official
-                      </span>
+                      <div class="flex shrink-0 items-center gap-1.5">
+                        <span class={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${topicMeta.badgeClass}`}>
+                          {topicMeta.label}
+                        </span>
+                        <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                          Official
+                        </span>
+                      </div>
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{project.description}</p>
                   </div>
@@ -227,7 +244,7 @@ const showcaseSchema = {
           </div>
         </div>
 
-        <MemberShowcaseBoard client:load initialProjects={memberProjects} />
+        <MemberShowcaseBoard client:load initialProjects={memberProjects} initialTopic={initialTopic} />
       </section>
     </div>
   </main>

@@ -3,6 +3,7 @@ import { getSessionUser } from '../../../lib/auth';
 import { createMemberProject } from '../../../lib/db';
 import { notifyDiscordNewProject, scheduleDiscordTask } from '../../../lib/discord';
 import { checkAndSyncMilestones } from '../../../lib/milestones';
+import { inferShowcaseTopic, isValidShowcaseTopic, normalizeShowcaseTopic } from '../../../lib/showcase';
 
 export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => {
   const env = locals.runtime?.env;
@@ -24,6 +25,10 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   const redirectTarget =
     rawRedirectTo.startsWith('/') && !rawRedirectTo.startsWith('//') ? rawRedirectTo : '/showcase';
   const techStack = String(formData.get('tech_stack') ?? '').trim();
+  const rawTopic = String(formData.get('topic') ?? '').trim().toLowerCase();
+  const topic = isValidShowcaseTopic(rawTopic)
+    ? normalizeShowcaseTopic(rawTopic)
+    : inferShowcaseTopic({ name, description, techStack });
 
   if (!name || !description || !repoUrl) {
     return new Response('Name, description, and repository URL are required.', { status: 400 });
@@ -52,12 +57,13 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
       return redirect(redirectTarget, 303);
     }
 
-    await createMemberProject(env.DB, {
+    const savedTopic = await createMemberProject(env.DB, {
       name,
       description,
       repoUrl,
       liveUrl,
       techStack: techStack || null,
+      topic,
       authorUsername: user.username,
       authorAvatar: user.avatarUrl,
     });
@@ -69,6 +75,7 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
         description,
         repoUrl,
         techStack: techStack || null,
+        topic: savedTopic,
         authorUsername: user.username,
         authorAvatar: user.avatarUrl,
       })

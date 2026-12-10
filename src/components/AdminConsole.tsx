@@ -23,6 +23,7 @@ import type {
   CommunityPartner,
   EventItem,
 } from '../lib/db';
+import { getShowcaseTopicMeta, SHOWCASE_TOPICS } from '../lib/showcase';
 import EventVenueMap from './EventVenueMap';
 
 type TabKey = 'applications' | 'partners' | 'events' | 'projects' | 'members';
@@ -1303,6 +1304,11 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     <span className="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-500 dark:border-white/10">
                       {proj.category}
                     </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${getShowcaseTopicMeta(proj.topic).badgeClass}`}
+                    >
+                      {getShowcaseTopicMeta(proj.topic).label}
+                    </span>
                     {proj.author_username && (
                       <span className="font-mono text-[11px] text-zinc-500">@{proj.author_username}</span>
                     )}
@@ -1319,6 +1325,28 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <select
+                    aria-label={`Ubah kategori ${proj.name}`}
+                    disabled={busyKey !== null}
+                    value={proj.topic || 'other'}
+                    onChange={(e) => {
+                      const nextTopic = e.target.value;
+                      const label = getShowcaseTopicMeta(nextTopic).label;
+                      void callAdminApi(
+                        '/api/admin/projects',
+                        { action: 'update', id: proj.id, topic: nextTopic },
+                        `proj-topic-${proj.id}`,
+                        `Kategori topik ${proj.name} diubah ke ${label}.`
+                      );
+                    }}
+                    className="rounded-full border border-zinc-300 bg-white px-3 py-1 font-mono text-[11px] text-zinc-700 hover:border-emerald-500/50 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    {SHOWCASE_TOPICS.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     disabled={busyKey !== null}

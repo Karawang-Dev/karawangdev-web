@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ExternalLink, GitBranch, Loader2, Search, Star } from 'lucide-react';
+import { Check, ExternalLink, GitBranch, Loader2, Search, Sparkles, Star } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { fetchMemberGithubRepos, type GitHubRepoSummary as RepoItem } from '../lib/github';
+import { inferShowcaseTopic, SHOWCASE_TOPICS, type ShowcaseTopicId } from '../lib/showcase';
 
 interface RepoPickerProps {
   username: string;
@@ -41,8 +42,21 @@ export default function RepoPicker({
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<RepoItem | null>(null);
+  const [topic, setTopic] = useState<ShowcaseTopicId>('other');
+  const [suggestedTopic, setSuggestedTopic] = useState<ShowcaseTopicId | null>(null);
   const [liveUrl, setLiveUrl] = useState('');
   const showcasedSet = new Set(existingRepoUrls.map((url) => url.toLowerCase()));
+
+  const handleSelectRepo = (repo: RepoItem) => {
+    setSelected(repo);
+    const inferred = inferShowcaseTopic({
+      name: repo.name,
+      description: repo.description,
+      techStack: repo.tech_stack,
+    });
+    setSuggestedTopic(inferred);
+    setTopic(inferred);
+  };
 
   useEffect(() => {
     const onToggle = () => setOpen((prev) => !prev);
@@ -155,7 +169,7 @@ export default function RepoPicker({
                   key={repo.repo_url}
                   type="button"
                   disabled={isAlreadyShowcased}
-                  onClick={() => !isAlreadyShowcased && setSelected(repo)}
+                  onClick={() => !isAlreadyShowcased && handleSelectRepo(repo)}
                   className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
                     isAlreadyShowcased
                       ? 'cursor-not-allowed border-zinc-200/80 bg-zinc-100/70 opacity-60 dark:border-zinc-800/70 dark:bg-zinc-900/40'
@@ -220,9 +234,52 @@ export default function RepoPicker({
           required
         />
         <input type="hidden" name="tech_stack" value={selected?.tech_stack || ''} />
+        <input type="hidden" name="topic" value={topic} />
         {redirectTo && <input type="hidden" name="redirect_to" value={redirectTo} />}
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800/80 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-5 border-t border-zinc-200 pt-5 dark:border-zinc-800/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              Kategori Project{' '}
+              {selected && suggestedTopic && (
+                <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <Sparkles className="h-2.5 w-2.5" /> Auto-suggest
+                </span>
+              )}
+            </label>
+            {selected && (
+              <span className="font-mono text-[10px] text-zinc-500">
+                Klik untuk menyesuaikan jika perlu
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {SHOWCASE_TOPICS.map((item) => {
+              const active = topic === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={!selected}
+                  onClick={() => setTopic(item.id)}
+                  title={item.description}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
+                    active
+                      ? 'border-emerald-500 bg-emerald-500 text-zinc-950 shadow-sm dark:border-emerald-400 dark:bg-emerald-400'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-emerald-400/50'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {selected && suggestedTopic === item.id && !active && (
+                    <span className="text-[9px] uppercase opacity-70">(auto)</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex-1">
             <label htmlFor="project-live-url" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
               Live Demo URL <span className="text-zinc-400 dark:text-zinc-600">(opsional)</span>

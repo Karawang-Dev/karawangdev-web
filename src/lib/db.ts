@@ -1,4 +1,10 @@
 import { computeBuilderScore } from './member';
+import {
+  inferShowcaseTopic,
+  isValidShowcaseTopic,
+  normalizeShowcaseTopic,
+  type ShowcaseTopicId,
+} from './showcase';
 
 export interface EventAttendeePreview {
   username: string;
@@ -85,6 +91,7 @@ export interface ProjectItem {
   tech_stack: string | null;
   is_active: number;
   category: string;
+  topic: ShowcaseTopicId;
   author_username: string | null;
   author_avatar: string | null;
 }
@@ -122,6 +129,7 @@ export interface CreateMemberProjectInput {
   repoUrl: string;
   liveUrl?: string | null;
   techStack: string | null;
+  topic?: string | null;
   authorUsername: string;
   authorAvatar: string | null;
 }
@@ -146,6 +154,10 @@ export interface MemberProfile {
   role: string | null;
   skills: string | null;
   website_url: string | null;
+  linkedin_url: string | null;
+  x_url: string | null;
+  instagram_url: string | null;
+  vibe: string | null;
   featured_repos: string | null;
   referred_by_id: number | null;
   invited_by_username: string | null;
@@ -159,6 +171,10 @@ export interface UpdateMemberProfileInput {
   bio: string | null;
   skills: string | null;
   websiteUrl: string | null;
+  linkedinUrl?: string | null;
+  xUrl?: string | null;
+  instagramUrl?: string | null;
+  vibe?: string | null;
 }
 
 export async function getMemberCount(db: D1Database): Promise<number> {
@@ -229,7 +245,8 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
     return await db
       .prepare(
         `SELECT m.id, m.github_id, m.username, m.name, m.avatar_url, m.bio, m.zone, m.affiliation,
-                m.role, m.skills, m.website_url, m.featured_repos, m.referred_by_id,
+                m.role, m.skills, m.website_url, m.linkedin_url, m.x_url, m.instagram_url,
+                m.vibe, m.featured_repos, m.referred_by_id,
                 ref.username AS invited_by_username, m.created_at
          FROM members m
          LEFT JOIN members ref ON ref.id = m.referred_by_id
@@ -318,7 +335,8 @@ export async function updateMemberProfile(
   await db
     .prepare(
       `UPDATE members
-       SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?, updated_at = datetime('now')
+       SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?,
+           linkedin_url = ?, x_url = ?, instagram_url = ?, vibe = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
     .bind(
@@ -328,6 +346,10 @@ export async function updateMemberProfile(
       input.bio,
       input.skills,
       input.websiteUrl,
+      input.linkedinUrl ?? null,
+      input.xUrl ?? null,
+      input.instagramUrl ?? null,
+      input.vibe ?? null,
       memberId
     )
     .run();
@@ -337,14 +359,14 @@ export async function getProjectsByAuthor(db: D1Database, username: string): Pro
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
          FROM projects
          WHERE is_active = 1 AND category = 'member' AND LOWER(author_username) = LOWER(?)
          ORDER BY id DESC`
       )
       .bind(username)
       .all<ProjectItem>();
-    return results ?? [];
+    return (results ?? []).map((row) => ({ ...row, topic: normalizeShowcaseTopic(row.topic) }));
   } catch {
     return [];
   }
@@ -712,14 +734,14 @@ export async function getActiveProjects(db: D1Database, category: 'official' | '
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
          FROM projects
          WHERE is_active = 1 AND category = ?
          ORDER BY id DESC`
       )
       .bind(category)
       .all<ProjectItem>();
-    return results ?? [];
+    return (results ?? []).map((row) => ({ ...row, topic: normalizeShowcaseTopic(row.topic) }));
   } catch {
     return [];
   }
@@ -729,29 +751,36 @@ export async function getAllActiveProjects(db: D1Database): Promise<ProjectItem[
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
          FROM projects
          WHERE is_active = 1
          ORDER BY id DESC`
       )
       .all<ProjectItem>();
-    return results ?? [];
+    return (results ?? []).map((row) => ({ ...row, topic: normalizeShowcaseTopic(row.topic) }));
   } catch {
     return [];
   }
 }
 
-export async function createMemberProject(db: D1Database, input: CreateMemberProjectInput): Promise<void> {
+export async function createMemberProject(db: D1Database, input: CreateMemberProjectInput): Promise<ShowcaseTopicId> {
   const baseSlug = input.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const slug = `${baseSlug || 'project'}-${Date.now().toString(36)}`;
+  const resolvedTopic = isValidShowcaseTopic(input.topic)
+    ? normalizeShowcaseTopic(input.topic)
+    : inferShowcaseTopic({
+        name: input.name,
+        description: input.description,
+        techStack: input.techStack,
+      });
 
   await db
     .prepare(
-      `INSERT INTO projects (name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar)
-       VALUES (?, ?, ?, ?, ?, ?, 1, 'member', ?, ?)`
+      `INSERT INTO projects (name, slug, description, repo_url, live_url, tech_stack, is_active, category, topic, author_username, author_avatar)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'member', ?, ?, ?)`
     )
     .bind(
       input.name,
@@ -760,10 +789,37 @@ export async function createMemberProject(db: D1Database, input: CreateMemberPro
       input.repoUrl,
       input.liveUrl ?? null,
       input.techStack,
+      resolvedTopic,
       input.authorUsername,
       input.authorAvatar
     )
     .run();
+
+  return resolvedTopic;
+}
+
+export async function updateMemberProjectTopic(
+  db: D1Database,
+  projectId: number,
+  authorUsername: string,
+  topic: ShowcaseTopicId
+): Promise<boolean> {
+  const existing = await db
+    .prepare(
+      `SELECT id FROM projects
+       WHERE id = ? AND is_active = 1 AND category = 'member' AND LOWER(author_username) = LOWER(?)
+       LIMIT 1`
+    )
+    .bind(projectId, authorUsername)
+    .first<{ id: number }>();
+
+  if (!existing) return false;
+
+  await db
+    .prepare('UPDATE projects SET topic = ? WHERE id = ?')
+    .bind(normalizeShowcaseTopic(topic), projectId)
+    .run();
+  return true;
 }
 
 export async function getRankedMemberProjects(
@@ -775,7 +831,7 @@ export async function getRankedMemberProjects(
       .prepare(
         `SELECT
            p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack,
-           p.is_active, p.category, p.author_username, p.author_avatar,
+           p.is_active, p.category, COALESCE(p.topic, 'other') AS topic, p.author_username, p.author_avatar,
            COUNT(u.id) as upvotes,
            MAX(CASE WHEN ? != '' AND u.voter_key = ? THEN 1 ELSE 0 END) as voted_flag
          FROM projects p
@@ -797,6 +853,7 @@ export async function getRankedMemberProjects(
       tech_stack: row.tech_stack,
       is_active: row.is_active,
       category: row.category,
+      topic: normalizeShowcaseTopic(row.topic),
       author_username: row.author_username,
       author_avatar: row.author_avatar,
       upvotes: Number(row.upvotes ?? 0),
@@ -1078,11 +1135,14 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
     getEvents(db),
     db
       .prepare(
-        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, author_username, author_avatar
+        `SELECT id, name, slug, description, repo_url, live_url, tech_stack, is_active, category, COALESCE(topic, 'other') AS topic, author_username, author_avatar
          FROM projects
          ORDER BY is_active DESC, id DESC`
       )
       .all<ProjectItem>()
+      .then((res) => ({
+        results: (res.results ?? []).map((row) => ({ ...row, topic: normalizeShowcaseTopic(row.topic) })),
+      }))
       .catch(() => ({ results: [] as ProjectItem[] })),
     db
       .prepare(
@@ -1360,7 +1420,7 @@ export async function updateAdminEventRsvp(
 export async function updateAdminProject(
   db: D1Database,
   projectId: number,
-  patch: { is_active?: number; category?: 'official' | 'member' }
+  patch: { is_active?: number; category?: 'official' | 'member'; topic?: ShowcaseTopicId }
 ): Promise<void> {
   if (typeof patch.is_active === 'number') {
     await db
@@ -1372,6 +1432,12 @@ export async function updateAdminProject(
     await db
       .prepare('UPDATE projects SET category = ? WHERE id = ?')
       .bind(patch.category, projectId)
+      .run();
+  }
+  if (patch.topic && isValidShowcaseTopic(patch.topic)) {
+    await db
+      .prepare('UPDATE projects SET topic = ? WHERE id = ?')
+      .bind(normalizeShowcaseTopic(patch.topic), projectId)
       .run();
   }
 }

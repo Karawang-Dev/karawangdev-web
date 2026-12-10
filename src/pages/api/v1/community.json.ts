@@ -8,6 +8,7 @@ import {
   getRankedMemberProjects,
 } from '../../../lib/db';
 import { formatMemberCode } from '../../../lib/member';
+import { getShowcaseTopicMeta } from '../../../lib/showcase';
 import { SITE_EMAIL, SITE_ORIGIN } from '../../../lib/site';
 
 const CORS_HEADERS = {
@@ -77,6 +78,8 @@ export const GET: APIRoute = async ({ locals }) => {
       repoUrl: p.repo_url,
       liveUrl: p.live_url,
       techStack: p.tech_stack,
+      topic: p.topic,
+      topicLabel: getShowcaseTopicMeta(p.topic).label,
       badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
     })),
     showcaseProjects: rankedProjects.map((p) => ({
@@ -88,6 +91,8 @@ export const GET: APIRoute = async ({ locals }) => {
       repoUrl: p.repo_url,
       liveUrl: p.live_url,
       techStack: p.tech_stack,
+      topic: p.topic,
+      topicLabel: getShowcaseTopicMeta(p.topic).label,
       authorUsername: p.author_username,
       upvotes: p.upvotes,
       badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,

@@ -1,11 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowBigUp, Crown, Flame, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowBigUp, Crown, Dices, Flame, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
 import type { RankedProjectItem } from '../lib/db';
-import { getShowcaseMomentum, type ShowcaseMomentum } from '../lib/showcase';
+import {
+  getShowcaseMomentum,
+  getShowcaseTopicMeta,
+  isValidShowcaseTopic,
+  normalizeShowcaseTopic,
+  SHOWCASE_TOPICS,
+  type ShowcaseMomentum,
+  type ShowcaseTopicId,
+} from '../lib/showcase';
 
 interface MemberShowcaseBoardProps {
   initialProjects: RankedProjectItem[];
+  initialTopic?: ShowcaseTopicId | 'all';
 }
 
 type SortMode = 'rank' | 'newest';
@@ -19,25 +28,71 @@ const TIER_CLASSES: Record<ShowcaseMomentum['tier'], string> = {
   fresh: 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-400',
 };
 
+const KONAMI_SEQUENCE = [
+  'arrowup',
+  'arrowup',
+  'arrowdown',
+  'arrowdown',
+  'arrowleft',
+  'arrowright',
+  'arrowleft',
+  'arrowright',
+  'b',
+  'a',
+];
+
+const CONFETTI_PARTICLES = Array.from({ length: 16 }, (_, idx) => {
+  const angle = (idx / 16) * Math.PI * 2;
+  return {
+    id: idx,
+    dx: Math.round(Math.cos(angle) * (65 + (idx % 3) * 35)),
+    dy: Math.round(Math.sin(angle) * (50 + (idx % 4) * 28) - 25),
+    rotate: (idx % 2 === 0 ? 1 : -1) * (120 + idx * 18),
+    color: idx % 3 === 0 ? '#10b981' : idx % 3 === 1 ? '#f59e0b' : '#38bdf8',
+  };
+});
+
 function computeRanked(items: RankedProjectItem[]): RankedProjectItem[] {
   const sorted = [...items].sort((a, b) => b.upvotes - a.upvotes || b.id - a.id);
   return sorted.map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
-export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseBoardProps) {
+export default function MemberShowcaseBoard({
+  initialProjects,
+  initialTopic = 'all',
+}: MemberShowcaseBoardProps) {
   const [projects, setProjects] = useState<RankedProjectItem[]>(() => computeRanked(initialProjects));
+  const [activeTopic, setActiveTopic] = useState<ShowcaseTopicId | 'all'>(initialTopic);
   const [sortMode, setSortMode] = useState<SortMode>('rank');
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [burstId, setBurstId] = useState<number | null>(null);
   const [rankMoves, setRankMoves] = useState<Record<number, number>>({});
+  const [gachaSpinning, setGachaSpinning] = useState(false);
+  const [gachaHighlightId, setGachaHighlightId] = useState<number | null>(null);
+  const [telemetryToast, setTelemetryToast] = useState<string | null>(null);
+  const [confettiKey, setConfettiKey] = useState<number>(0);
 
   const prevRanksRef = useRef<Map<number, number>>(
     new Map(initialProjects.map((p) => [p.id, p.rank]))
   );
   const isVotingRef = useRef(false);
+  const cardRefs = useRef<Map<number, HTMLElement>>(new Map());
+  const toastTimerRef = useRef<number | null>(null);
+  const gachaTimerRef = useRef<number | null>(null);
 
-  const applyLeaderboardUpdate = (nextList: RankedProjectItem[]) => {
+  const showToast = (msg: string, withConfetti = false) => {
+    setTelemetryToast(msg);
+    if (withConfetti) {
+      setConfettiKey((k) => k + 1);
+    }
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setTelemetryToast(null);
+    }, 3400);
+  };
+
+  const applyLeaderboardUpdate = (nextList: RankedProjectItem[], votedProjectId?: number) => {
     const ranked = computeRanked(nextList);
     const moves: Record<number, number> = {};
     const nextRankMap = new Map<number, number>();
@@ -52,6 +107,24 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
 
     prevRanksRef.current = nextRankMap;
     setProjects(ranked);
+
+    if (votedProjectId !== undefined) {
+      const votedItem = ranked.find((item) => item.id === votedProjectId);
+      if (votedItem && votedItem.has_voted) {
+        const delta = moves[votedItem.id] ?? 0;
+        const author = votedItem.author_username ? `@${votedItem.author_username}` : 'builder';
+        if (votedItem.rank === 1 && votedItem.upvotes > 0 && delta > 0) {
+          showToast(`👑 TAKHTA BARU! ${votedItem.name} (${author}) naik ke #01!`, true);
+        } else if (delta > 0) {
+          showToast(
+            `🚀 +1 dopamin untuk ${author} · ${votedItem.name} naik ke #${String(votedItem.rank).padStart(2, '0')}`,
+            true
+          );
+        } else {
+          showToast(`⚡ +1 dopamin terkirim ke ${author} (${votedItem.name})`);
+        }
+      }
+    }
 
     if (Object.keys(moves).length > 0) {
       setRankMoves(moves);
@@ -77,6 +150,52 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
       setSyncing(false);
     }
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlCat = params.get('cat');
+    if (urlCat && isValidShowcaseTopic(urlCat)) {
+      setActiveTopic(normalizeShowcaseTopic(urlCat));
+    }
+  }, []);
+
+  const selectTopic = (next: ShowcaseTopicId | 'all') => {
+    setActiveTopic(next);
+    const url = new URL(window.location.href);
+    if (next === 'all') {
+      url.searchParams.delete('cat');
+    } else {
+      url.searchParams.set('cat', next);
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  useEffect(() => {
+    let konamiIdx = 0;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === KONAMI_SEQUENCE[konamiIdx]) {
+        konamiIdx += 1;
+        if (konamiIdx === KONAMI_SEQUENCE.length) {
+          konamiIdx = 0;
+          showToast('🔥 PANTURA OVERDRIVE AKTIF — semua builder Karawang +100 semangat!', true);
+        }
+      } else {
+        konamiIdx = key === KONAMI_SEQUENCE[0] ? 1 : 0;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (gachaTimerRef.current) window.clearTimeout(gachaTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -115,7 +234,7 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
 
     isVotingRef.current = true;
     setPendingId(project.id);
-    applyLeaderboardUpdate(optimistic);
+    applyLeaderboardUpdate(optimistic, nextVoted ? project.id : undefined);
 
     try {
       const res = await fetch('/api/projects/upvote', {
@@ -137,12 +256,73 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
     }
   };
 
+  const topicCounts = useMemo(() => {
+    const counts = new Map<ShowcaseTopicId, number>();
+    for (const item of projects) {
+      const key = normalizeShowcaseTopic(item.topic);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [projects]);
+
+  const visibleTopics = useMemo(
+    () =>
+      SHOWCASE_TOPICS.filter(
+        (topic) => (topicCounts.get(topic.id) ?? 0) > 0 || activeTopic === topic.id
+      ),
+    [topicCounts, activeTopic]
+  );
+
+  const filteredByTopic = useMemo(
+    () =>
+      activeTopic === 'all'
+        ? projects
+        : projects.filter((project) => normalizeShowcaseTopic(project.topic) === activeTopic),
+    [projects, activeTopic]
+  );
+
   const displayed =
     sortMode === 'rank'
-      ? projects
-      : [...projects].sort((a, b) => b.id - a.id);
+      ? filteredByTopic
+      : [...filteredByTopic].sort((a, b) => b.id - a.id);
 
   const totalVotes = projects.reduce((sum, item) => sum + item.upvotes, 0);
+
+  const handleGachaRepo = () => {
+    if (gachaSpinning || displayed.length === 0) return;
+    setGachaSpinning(true);
+    if (gachaTimerRef.current) window.clearTimeout(gachaTimerRef.current);
+
+    let step = 0;
+    const totalSteps = Math.min(8, Math.max(4, displayed.length));
+    const pool =
+      displayed.length > 1 && gachaHighlightId !== null
+        ? displayed.filter((item) => item.id !== gachaHighlightId)
+        : displayed;
+    const winner = pool[Math.floor(Math.random() * pool.length)];
+
+    const tick = () => {
+      if (step < totalSteps) {
+        const preview = displayed[step % displayed.length];
+        setGachaHighlightId(preview.id);
+        step += 1;
+        gachaTimerRef.current = window.setTimeout(tick, 65);
+        return;
+      }
+
+      setGachaHighlightId(winner.id);
+      setGachaSpinning(false);
+      cardRefs.current.get(winner.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(
+        `🎲 Gacha mendarat di ${winner.name} (#${String(winner.rank).padStart(2, '0')} · ${getShowcaseTopicMeta(winner.topic).label})`
+      );
+      gachaTimerRef.current = window.setTimeout(() => {
+        setGachaHighlightId(null);
+      }, 4000);
+    };
+
+    tick();
+  };
 
   if (projects.length === 0) {
     return (
@@ -153,7 +333,43 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
   }
 
   return (
-    <div className="mt-6">
+    <div className="relative mt-6">
+      {/* Floating Telemetry Toast + Confetti */}
+      <AnimatePresence>
+        {telemetryToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            className="pointer-events-none fixed bottom-6 left-1/2 z-[85] -translate-x-1/2 px-4"
+          >
+            <div className="relative rounded-full border border-emerald-500/45 bg-zinc-950/95 px-4 py-2 font-mono text-[11px] font-semibold text-emerald-300 shadow-xl backdrop-blur-md">
+              {confettiKey > 0 && (
+                <div key={confettiKey} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  {CONFETTI_PARTICLES.map((particle) => (
+                    <motion.span
+                      key={particle.id}
+                      initial={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
+                      animate={{
+                        opacity: 0,
+                        x: particle.dx,
+                        y: particle.dy,
+                        scale: 0.5,
+                        rotate: particle.rotate,
+                      }}
+                      transition={{ duration: 0.75, ease: 'easeOut' }}
+                      className="absolute h-2 w-2 rounded-sm"
+                      style={{ backgroundColor: particle.color }}
+                    />
+                  ))}
+                </div>
+              )}
+              <span>{telemetryToast}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Realtime Telemetry Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/75 dark:shadow-none">
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
@@ -176,6 +392,16 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
           >
             <RefreshCw className={`h-2.5 w-2.5 ${syncing ? 'animate-spin text-emerald-500' : ''}`} />
             Sync
+          </button>
+          <button
+            type="button"
+            onClick={handleGachaRepo}
+            disabled={gachaSpinning || displayed.length === 0}
+            title="Acak 1 repo dari kategori aktif"
+            className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:opacity-50 dark:text-amber-300"
+          >
+            <Dices className={`h-2.5 w-2.5 ${gachaSpinning ? 'animate-spin' : ''}`} />
+            {gachaSpinning ? 'Mengacak...' : 'Gacha Repo'}
           </button>
         </div>
 
@@ -205,27 +431,96 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
         </div>
       </div>
 
+      {/* Category Filter Pills */}
+      {visibleTopics.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Filter kategori showcase"
+          className="mt-4 flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTopic === 'all'}
+            onClick={() => selectTopic('all')}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-bold transition-colors ${
+              activeTopic === 'all'
+                ? 'border-zinc-950 bg-zinc-950 text-emerald-400 dark:border-emerald-400 dark:bg-emerald-400 dark:text-zinc-950'
+                : 'border-zinc-200 bg-white/80 text-zinc-700 hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-950/70 dark:text-zinc-300 dark:hover:border-emerald-400/50'
+            }`}
+          >
+            <span>Semua</span>
+            <span className="opacity-70">({projects.length})</span>
+          </button>
+
+          {visibleTopics.map((topic) => {
+            const count = topicCounts.get(topic.id) ?? 0;
+            const isActive = activeTopic === topic.id;
+            return (
+              <button
+                key={topic.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectTopic(isActive ? 'all' : topic.id)}
+                title={topic.description}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
+                  isActive
+                    ? 'border-zinc-950 bg-zinc-950 text-emerald-400 dark:border-emerald-400 dark:bg-emerald-400 dark:text-zinc-950'
+                    : 'border-zinc-200 bg-white/80 text-zinc-700 hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-950/70 dark:text-zinc-300 dark:hover:border-emerald-400/50'
+                }`}
+              >
+                <span>{topic.label}</span>
+                <span className="opacity-70">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Animated Leaderboard Grid */}
+      {displayed.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-zinc-300 p-10 text-center dark:border-white/10">
+          <p className="font-mono text-xs text-zinc-500">
+            BELUM ADA PROJECT DI KATEGORI {getShowcaseTopicMeta(activeTopic).label.toUpperCase()}.
+          </p>
+          <button
+            type="button"
+            onClick={() => selectTopic('all')}
+            className="mt-4 inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 font-mono text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+          >
+            Tampilkan Semua Project
+          </button>
+        </div>
+      ) : (
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {displayed.map((project) => {
           const tags = project.tech_stack
             ? project.tech_stack.split(',').map((t) => t.trim()).filter(Boolean)
             : [];
+          const topicMeta = getShowcaseTopicMeta(project.topic);
           const momentum = getShowcaseMomentum(project.rank, project.upvotes);
           const momentumClass = TIER_CLASSES[momentum.tier];
           const rankDelta = rankMoves[project.id] ?? 0;
           const isTop1 = project.rank === 1 && project.upvotes > 0;
+          const isGachaWinner = gachaHighlightId === project.id;
           const rankLabel = `#${String(project.rank).padStart(2, '0')}`;
 
           return (
             <motion.article
               key={project.id}
+              ref={(el) => {
+                if (el) cardRefs.current.set(project.id, el);
+                else cardRefs.current.delete(project.id);
+              }}
               layout
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className={`group relative flex flex-col justify-between rounded-2xl border p-6 transition-colors duration-200 ${
-                isTop1
-                  ? 'border-amber-500/50 bg-gradient-to-b from-amber-500/[0.06] to-white shadow-md shadow-amber-500/5 dark:border-amber-400/40 dark:from-amber-400/[0.07] dark:to-zinc-950/95'
-                  : 'border-zinc-200 bg-white/95 shadow-sm hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50'
+              className={`group relative flex flex-col justify-between rounded-2xl border p-6 transition-all duration-200 ${
+                isGachaWinner
+                  ? 'border-amber-500 bg-amber-500/[0.07] ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/10 dark:border-amber-400 dark:bg-amber-400/[0.08]'
+                  : isTop1
+                    ? 'border-amber-500/50 bg-gradient-to-b from-amber-500/[0.06] to-white shadow-md shadow-amber-500/5 dark:border-amber-400/40 dark:from-amber-400/[0.07] dark:to-zinc-950/95'
+                    : 'border-zinc-200 bg-white/95 shadow-sm hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none dark:hover:border-emerald-400/50'
               }`}
             >
               <div>
@@ -292,18 +587,24 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
               </div>
 
               <div className="mt-6">
-                {tags.length > 0 && (
-                  <div className="mb-4 flex flex-wrap gap-1.5">
-                    {tags.slice(0, 4).map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => selectTopic(activeTopic === topicMeta.id ? 'all' : topicMeta.id)}
+                    title={`Filter kategori ${topicMeta.label}`}
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold transition-opacity hover:opacity-85 ${topicMeta.badgeClass}`}
+                  >
+                    {topicMeta.label}
+                  </button>
+                  {tags.slice(0, 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -368,6 +669,7 @@ export default function MemberShowcaseBoard({ initialProjects }: MemberShowcaseB
           );
         })}
       </div>
+      )}
     </div>
   );
 }

@@ -5,12 +5,14 @@ import {
   getAdminDashboardData,
   updateAdminProject,
 } from '../../../lib/db';
+import { isValidShowcaseTopic, normalizeShowcaseTopic, type ShowcaseTopicId } from '../../../lib/showcase';
 
 interface ProjectAdminPayload {
   action?: unknown;
   id?: unknown;
   is_active?: unknown;
   category?: unknown;
+  topic?: unknown;
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
@@ -35,12 +37,15 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     if (action === 'delete') {
       await deleteAdminProject(guard.db, id);
     } else {
-      const patch: { is_active?: number; category?: 'official' | 'member' } = {};
+      const patch: { is_active?: number; category?: 'official' | 'member'; topic?: ShowcaseTopicId } = {};
       if (typeof body.is_active === 'boolean' || typeof body.is_active === 'number') {
         patch.is_active = body.is_active ? 1 : 0;
       }
       if (body.category === 'official' || body.category === 'member') {
         patch.category = body.category;
+      }
+      if (isValidShowcaseTopic(body.topic)) {
+        patch.topic = normalizeShowcaseTopic(body.topic);
       }
       await updateAdminProject(guard.db, id, patch);
     }

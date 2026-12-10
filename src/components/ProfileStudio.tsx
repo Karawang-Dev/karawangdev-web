@@ -12,6 +12,8 @@ import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 import {
+  BUILDER_VIBE_PRESETS,
+  getKarawangCodingShift,
   getMemberAffiliation,
   KARAWANG_ZONES,
   MEMBER_AFFILIATIONS,
@@ -26,6 +28,10 @@ interface ProfileStudioProps {
   initialBio: string;
   initialSkills: string;
   initialWebsiteUrl: string;
+  initialLinkedInUrl?: string;
+  initialXUrl?: string;
+  initialInstagramUrl?: string;
+  initialVibe?: string;
 }
 
 export default function ProfileStudio({
@@ -36,6 +42,10 @@ export default function ProfileStudio({
   initialBio,
   initialSkills,
   initialWebsiteUrl,
+  initialLinkedInUrl = '',
+  initialXUrl = '',
+  initialInstagramUrl = '',
+  initialVibe = '',
 }: ProfileStudioProps) {
   const [open, setOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -52,6 +62,11 @@ export default function ProfileStudio({
   const [bio, setBio] = useState(initialBio);
   const [skills, setSkills] = useState(initialSkills);
   const [websiteUrl, setWebsiteUrl] = useState(initialWebsiteUrl);
+  const [linkedinUrl, setLinkedinUrl] = useState(initialLinkedInUrl);
+  const [xUrl, setXUrl] = useState(initialXUrl);
+  const [instagramUrl, setInstagramUrl] = useState(initialInstagramUrl);
+  const [vibe, setVibe] = useState(initialVibe);
+  const autoShift = getKarawangCodingShift();
 
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -87,6 +102,10 @@ export default function ProfileStudio({
           bio,
           skills,
           website_url: websiteUrl,
+          linkedin_url: linkedinUrl,
+          x_url: xUrl,
+          instagram_url: instagramUrl,
+          vibe,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -230,11 +249,92 @@ export default function ProfileStudio({
                   Website / Portfolio URL (opsional)
                 </label>
                 <Input
-                  type="url"
+                  type="text"
                   value={websiteUrl}
                   onChange={(e) => setWebsiteUrl(e.target.value)}
                   maxLength={200}
-                  placeholder="https://domainkamu.dev"
+                  placeholder="https://domainkamu.dev atau domainkamu.dev"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  LinkedIn (opsional)
+                </label>
+                <Input
+                  type="text"
+                  value={linkedinUrl}
+                  onChange={(e) => setLinkedinUrl(e.target.value)}
+                  maxLength={200}
+                  placeholder="https://linkedin.com/in/username atau in/username"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  X / Twitter (opsional)
+                </label>
+                <Input
+                  type="text"
+                  value={xUrl}
+                  onChange={(e) => setXUrl(e.target.value)}
+                  maxLength={200}
+                  placeholder="@username atau https://x.com/username"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Instagram (opsional)
+                </label>
+                <Input
+                  type="text"
+                  value={instagramUrl}
+                  onChange={(e) => setInstagramUrl(e.target.value)}
+                  maxLength={200}
+                  placeholder="@username atau https://instagram.com/username"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  Status / Vibe Builder (opsional · kosongkan untuk Auto {autoShift.label})
+                </label>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setVibe('')}
+                    className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
+                      !vibe.trim()
+                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border-zinc-200 text-zinc-600 hover:border-emerald-500/50 dark:border-white/10 dark:text-zinc-400'
+                    }`}
+                  >
+                    Auto ({autoShift.label})
+                  </button>
+                  {BUILDER_VIBE_PRESETS.map((preset) => {
+                    const active = vibe.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setVibe(active ? '' : preset)}
+                        className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
+                          active
+                            ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'border-zinc-200 text-zinc-600 hover:border-amber-500/50 dark:border-white/10 dark:text-zinc-400'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Input
+                  value={vibe}
+                  onChange={(e) => setVibe(e.target.value)}
+                  maxLength={40}
+                  placeholder="Atau ketik status singkat kamu sendiri..."
                 />
               </div>
 

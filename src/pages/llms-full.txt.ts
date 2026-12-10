@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { SITE_ORIGIN } from '../lib/site';
+import { getShowcaseTopicMeta } from '../lib/showcase';
 import {
   getActivePartners,
   getActiveProjects,
@@ -22,7 +23,9 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const officialLines =
     officialProjects.length > 0
-      ? officialProjects.map((p) => `- **${p.name}**: ${p.description} (${p.repo_url})`).join('\n')
+      ? officialProjects
+          .map((p) => `- **${p.name}** [${getShowcaseTopicMeta(p.topic).label}]: ${p.description} (${p.repo_url})`)
+          .join('\n')
       : '- Belum ada proyek resmi tercatat.';
 
   const showcaseLines =
@@ -30,7 +33,7 @@ export const GET: APIRoute = async ({ locals }) => {
       ? memberProjects
           .map(
             (p) =>
-              `- **${p.name}** oleh @${p.author_username || 'member'}: ${p.description} (${p.repo_url})`
+              `- **${p.name}** [${getShowcaseTopicMeta(p.topic).label}] oleh @${p.author_username || 'member'}: ${p.description} (${p.repo_url})`
           )
           .join('\n')
       : '- Belum ada showcase member.';
