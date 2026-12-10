@@ -30,12 +30,18 @@ interface ProjectLandingStudioProps {
   origin: string;
   projects: RankedProjectItem[];
   initialPages: ProjectPageRecord[];
+  initialProjectId?: number | null;
+  embedded?: boolean;
+  onPageChange?: (projectId: number, page: ProjectPageRecord | null) => void;
 }
 
 export default function ProjectLandingStudio({
   origin,
   projects,
   initialPages,
+  initialProjectId = null,
+  embedded = false,
+  onPageChange,
 }: ProjectLandingStudioProps) {
   const [pagesByProject, setPagesByProject] = useState<Map<number, ProjectPageRecord>>(
     () => new Map(initialPages.map((p) => [p.project_id, p]))
@@ -107,6 +113,14 @@ export default function ProjectLandingStudio({
     setLatestVersion('');
     setReleaseUrl('');
   };
+
+  useEffect(() => {
+    if (!initialProjectId) return;
+    const proj = projects.find((p) => p.id === initialProjectId);
+    if (!proj) return;
+    setActiveProjectId(proj.id);
+    hydrateEditorForProject(proj, pagesByProject.get(proj.id) ?? null);
+  }, [initialProjectId]);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -217,6 +231,7 @@ export default function ProjectLandingStudio({
         next.set(activeProject.id, json.page!);
         return next;
       });
+      onPageChange?.(activeProject.id, json.page);
       setSlug(json.page.slug);
       setFeedback({
         type: 'ok',
@@ -251,8 +266,9 @@ export default function ProjectLandingStudio({
         next.delete(activeProject.id);
         return next;
       });
+      onPageChange?.(activeProject.id, null);
       setFeedback({ type: 'ok', text: `Landing page /p/${existingPage.slug} dihapus.` });
-      setActiveProjectId(null);
+      if (!embedded) setActiveProjectId(null);
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -271,7 +287,11 @@ export default function ProjectLandingStudio({
   return (
     <Card
       id="project-landing-studio"
-      className="mt-8 scroll-mt-24 border-emerald-500/40 p-6 shadow-lg dark:border-emerald-400/35"
+      className={
+        embedded
+          ? 'border-emerald-500/30 p-6 shadow-sm dark:border-emerald-400/25'
+          : 'mt-8 scroll-mt-24 border-emerald-500/40 p-6 shadow-lg dark:border-emerald-400/35'
+      }
     >
       <form onSubmit={handleSave} className="space-y-6">
         {/* Header */}
@@ -314,14 +334,16 @@ export default function ProjectLandingStudio({
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => setActiveProjectId(null)}
-              aria-label="Tutup studio landing page"
-              className="rounded-full border border-zinc-300 p-1.5 text-zinc-600 hover:text-zinc-950 dark:border-white/15 dark:text-zinc-400 dark:hover:text-zinc-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={() => setActiveProjectId(null)}
+                aria-label="Tutup studio landing page"
+                className="rounded-full border border-zinc-300 p-1.5 text-zinc-600 hover:text-zinc-950 dark:border-white/15 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -612,9 +634,11 @@ export default function ProjectLandingStudio({
           )}
 
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" onClick={() => setActiveProjectId(null)}>
-              Tutup
-            </Button>
+            {!embedded && (
+              <Button type="button" variant="outline" onClick={() => setActiveProjectId(null)}>
+                Tutup
+              </Button>
+            )}
             <Button type="submit" disabled={saving} className="gap-2">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {existingPage ? 'Simpan Perubahan' : 'Klaim & Publikasikan'}

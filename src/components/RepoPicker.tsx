@@ -12,6 +12,7 @@ interface RepoPickerProps {
   avatarUrl?: string | null;
   redirectTo?: string;
   existingRepoUrls?: string[];
+  modal?: boolean;
 }
 
 const LANG_COLORS: Record<string, string> = {
@@ -34,6 +35,7 @@ export default function RepoPicker({
   avatarUrl,
   redirectTo,
   existingRepoUrls = [],
+  modal = false,
 }: RepoPickerProps) {
   const [open, setOpen] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -101,10 +103,25 @@ export default function RepoPicker({
       )
     : repos;
 
+  useEffect(() => {
+    if (!modal || !open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modal, open]);
+
   if (!open) return null;
 
-  return (
-    <Card className="mt-8 border-emerald-500/35 p-6 shadow-lg dark:border-emerald-400/30">
+  const cardNode = (
+    <Card
+      className={
+        modal
+          ? 'w-full max-w-3xl border-emerald-500/40 bg-white p-6 shadow-2xl dark:border-emerald-400/35 dark:bg-zinc-950'
+          : 'mt-8 border-emerald-500/35 p-6 shadow-lg dark:border-emerald-400/30'
+      }
+    >
       <form action="/api/projects" method="POST">
         <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -304,4 +321,22 @@ export default function RepoPicker({
       </form>
     </Card>
   );
+
+  if (modal) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pamerkan Project Anda"
+        className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-black/65 px-4 py-12 backdrop-blur-sm sm:py-16"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
+      >
+        {cardNode}
+      </div>
+    );
+  }
+
+  return cardNode;
 }

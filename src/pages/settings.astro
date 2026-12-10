@@ -1,0 +1,104 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import RepoPicker from '../components/RepoPicker';
+import SettingsConsole, { type SettingsTabKey } from '../components/SettingsConsole';
+import { getSessionUser } from '../lib/auth';
+import {
+  getMemberByUsername,
+  getMemberReferralStats,
+  getProjectPagesByAuthor,
+  getRankedMemberProjects,
+} from '../lib/db';
+import { formatMemberCode } from '../lib/member';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+if (!user) {
+  return Astro.redirect('/api/auth/login', 302);
+}
+
+const member = db ? await getMemberByUsername(db, user.username) : null;
+if (!member) {
+  return Astro.redirect(`/u/${encodeURIComponent(user.username)}`, 302);
+}
+
+const [allRankedProjects, ownedLandingPages, referralStats] = db
+  ? await Promise.all([
+      getRankedMemberProjects(db, ''),
+      getProjectPagesByAuthor(db, member.username),
+      getMemberReferralStats(db, member.id),
+    ])
+  : [[], [], { referralCount: 0, completedReferralCount: 0, referralPoints: 0 }];
+
+const ownedProjects = allRankedProjects.filter(
+  (p) => p.author_username?.toLowerCase() === member.username.toLowerCase()
+);
+
+const rawTab = Astro.url.searchParams.get('tab');
+const initialTab: SettingsTabKey =
+  rawTab === 'projects' || rawTab === 'api-keys' || rawTab === 'community' ? rawTab : 'profile';
+const rawProjectId = Number(Astro.url.searchParams.get('projectId'));
+const initialProjectId = Number.isInteger(rawProjectId) && rawProjectId > 0 ? rawProjectId : null;
+const memberCode = formatMemberCode(member.id);
+const siteOrigin = Astro.url.origin;
+---
+
+<BaseLayout
+  title={`Settings (@${member.username}) — KarawangDev`}
+  description="Kelola profil developer, landing page /p/, API keys, dan referral komunitas KarawangDev."
+  noindex={true}
+>
+  <Navbar user={user} activePath="/profile" />
+
+  <main class="relative min-h-screen bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div class="mx-auto max-w-6xl px-4 sm:px-8">
+      <div class="flex flex-col gap-3 border-b border-zinc-200 pb-6 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+            ACCOUNT SETTINGS // {memberCode}
+          </p>
+          <h1 class="mt-1.5 text-3xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">
+            Pengaturan Akun &amp; Karya
+          </h1>
+          <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Semua pengaturan profil, kategori project, landing page `/p/`, API key, dan invite link dalam satu tempat.
+          </p>
+        </div>
+
+        <a
+          href={`/u/${encodeURIComponent(member.username)}`}
+          class="inline-flex shrink-0 items-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2 font-mono text-xs font-bold text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:text-emerald-300"
+        >
+          ← Kembali ke Profil
+        </a>
+      </div>
+
+      <RepoPicker
+        client:only="react"
+        modal={true}
+        username={member.username}
+        avatarUrl={member.avatar_url}
+        redirectTo="/settings?tab=projects"
+        existingRepoUrls={ownedProjects.map((p) => p.repo_url)}
+      />
+
+      <SettingsConsole
+        client:only="react"
+        origin={siteOrigin}
+        member={member}
+        memberCode={memberCode}
+        projects={ownedProjects}
+        initialPages={ownedLandingPages}
+        referralStats={referralStats}
+        initialTab={initialTab}
+        initialProjectId={initialProjectId}
+      />
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>
