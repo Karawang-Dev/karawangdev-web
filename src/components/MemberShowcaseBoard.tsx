@@ -567,8 +567,8 @@ export default function MemberShowcaseBoard({
                 </div>
 
                 {/* Repo Name + Author Link */}
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-mono text-base font-bold text-zinc-950 group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400 transition-colors">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="truncate font-mono text-base font-bold text-zinc-950 transition-colors group-hover:text-emerald-600 dark:text-zinc-50 dark:group-hover:text-emerald-400">
                     {project.name}
                   </h3>
                   {project.author_username && (
@@ -581,37 +581,38 @@ export default function MemberShowcaseBoard({
                   )}
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  {project.description}
-                </p>
-              </div>
-
-              <div className="mt-6">
-                <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                {/* Single-line Category + Top Stack */}
+                <div className="mt-2.5 flex items-center gap-1.5 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => selectTopic(activeTopic === topicMeta.id ? 'all' : topicMeta.id)}
                     title={`Filter kategori ${topicMeta.label}`}
-                    className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold transition-opacity hover:opacity-85 ${topicMeta.badgeClass}`}
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-opacity hover:opacity-85 ${topicMeta.badgeClass}`}
                   >
                     {topicMeta.label}
                   </button>
-                  {tags.slice(0, 3).map((tag) => (
+                  {tags.slice(0, 2).map((tag) => (
                     <span
                       key={tag}
-                      className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:bg-white/5 dark:text-zinc-300"
+                      className="truncate whitespace-nowrap rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-white/5 dark:text-zinc-400"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-white/5">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                <p className="mt-3 line-clamp-3 min-h-[3.9rem] text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {project.description}
+                </p>
+              </div>
+
+              <div className="mt-5 border-t border-zinc-100 pt-3.5 dark:border-white/5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     {project.landing_slug && (
                       <a
                         href={`/p/${encodeURIComponent(project.landing_slug)}`}
-                        className="inline-flex items-center rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                        className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
                       >
                         Landing ↗
                       </a>
@@ -621,7 +622,7 @@ export default function MemberShowcaseBoard({
                         href={project.live_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                        className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-zinc-300 bg-zinc-100/80 px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-700 transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/15 dark:bg-white/5 dark:text-zinc-300 dark:hover:text-emerald-300"
                       >
                         Live ↗
                       </a>
@@ -630,9 +631,9 @@ export default function MemberShowcaseBoard({
                       href={project.repo_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                      className="inline-flex shrink-0 items-center whitespace-nowrap px-1 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
                     >
-                      Open Repo ↗
+                      Repo ↗
                     </a>
                   </div>
 
