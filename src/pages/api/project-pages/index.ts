@@ -88,7 +88,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
   }
 
   const rawReadme =
-    typeof body.readmeMarkdown === 'string' ? body.readmeMarkdown.trim().slice(0, 24000) : null;
+    typeof body.readmeMarkdown === 'string' ? body.readmeMarkdown.trim().slice(0, 60000) : null;
 
   const result = await upsertProjectPage(env.DB, user.username, {
     projectId,

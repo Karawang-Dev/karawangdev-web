@@ -536,11 +536,105 @@ const softwareSchema =
   </footer>
 
   <script>
+    const mermaidWraps = Array.from(document.querySelectorAll<HTMLElement>('.kd-mermaid-wrap'));
+    let renderAllMermaid: (() => Promise<void>) | null = null;
+
+    if (mermaidWraps.length > 0) {
+      mermaidWraps.forEach((wrap) => {
+        const toggleBtn = wrap.querySelector<HTMLButtonElement>('[data-toggle-mermaid-src]');
+        const copyBtn = wrap.querySelector<HTMLButtonElement>('[data-copy-mermaid]');
+        const preEl = wrap.querySelector<HTMLElement>('.kd-mermaid-source');
+        const codeEl = preEl?.querySelector('code');
+
+        toggleBtn?.addEventListener('click', () => {
+          if (!preEl || !toggleBtn) return;
+          const isHidden = preEl.classList.toggle('hidden');
+          toggleBtn.textContent = isHidden ? 'Kode' : 'Tutup';
+        });
+
+        copyBtn?.addEventListener('click', async () => {
+          const src = codeEl?.textContent || '';
+          if (!src || !copyBtn) return;
+          try {
+            await navigator.clipboard.writeText(src);
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => {
+              copyBtn.textContent = 'Copy';
+            }, 1500);
+          } catch {}
+        });
+      });
+
+      const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+      let mermaidLibPromise: Promise<{
+        initialize: (cfg: Record<string, unknown>) => void;
+        render: (id: string, src: string) => Promise<{ svg: string }>;
+      }> | null = null;
+
+      const getMermaid = () => {
+        if (!mermaidLibPromise) {
+          mermaidLibPromise = import(/* @vite-ignore */ MERMAID_CDN).then((m) => m.default);
+        }
+        return mermaidLibPromise;
+      };
+
+      let renderCounter = 0;
+      renderAllMermaid = async () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        try {
+          const mermaid = await getMermaid();
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: isDark ? 'dark' : 'default',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          });
+
+          for (const wrap of mermaidWraps) {
+            const stage = wrap.querySelector<HTMLElement>('.kd-mermaid-stage');
+            const preEl = wrap.querySelector<HTMLElement>('.kd-mermaid-source');
+            const src = preEl?.querySelector('code')?.textContent?.trim() || '';
+            if (!stage || !src) continue;
+            renderCounter += 1;
+            try {
+              const { svg } = await mermaid.render(`kd-mermaid-${renderCounter}`, src);
+              stage.innerHTML = svg;
+              const svgEl = stage.querySelector('svg');
+              if (svgEl) {
+                svgEl.style.maxWidth = '100%';
+                svgEl.style.height = 'auto';
+                svgEl.classList.add('mx-auto');
+              }
+            } catch {
+              stage.innerHTML =
+                '<p class="py-2 text-center font-mono text-xs text-amber-500">Diagram tidak dapat dirender otomatis; menampilkan sumber Mermaid.</p>';
+              preEl?.classList.remove('hidden');
+            }
+          }
+        } catch {
+          mermaidWraps.forEach((wrap) => {
+            const stage = wrap.querySelector<HTMLElement>('.kd-mermaid-stage');
+            const preEl = wrap.querySelector<HTMLElement>('.kd-mermaid-source');
+            if (stage) {
+              stage.innerHTML =
+                '<p class="py-2 text-center font-mono text-xs text-zinc-500">Gagal memuat renderer Mermaid; menampilkan sumber diagram.</p>';
+            }
+            preEl?.classList.remove('hidden');
+          });
+        }
+      };
+
+      void renderAllMermaid();
+    }
+
     document.getElementById('landing-theme-toggle')?.addEventListener('click', () => {
       const isDark = document.documentElement.classList.toggle('dark');
       try {
         localStorage.setItem('theme', isDark ? 'dark' : 'light');
       } catch {}
+      if (renderAllMermaid) {
+        void renderAllMermaid();
+      }
     });
 
     const copyInstallBtn = document.getElementById('copy-install-cmd') as HTMLButtonElement | null;

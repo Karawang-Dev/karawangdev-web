@@ -610,7 +610,7 @@ export default function ProjectLandingStudio({
                   rows={6}
                   value={readmeMarkdown}
                   onChange={(e) => setReadmeMarkdown(e.target.value)}
-                  maxLength={24000}
+                  maxLength={60000}
                   placeholder="Klik 'Tarik Info dari GitHub' di atas untuk otomatis mengisi README.md..."
                   className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                 />

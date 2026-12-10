@@ -203,6 +203,34 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function extractHtmlAttr(attrs: string, attrName: string): string | null {
+  const regex = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+  const match = attrs.match(regex);
+  if (!match) return null;
+  return (match[1] ?? match[2] ?? match[3] ?? '').trim();
+}
+
+function isBadgeImageUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('img.shields.io') ||
+    lower.includes('badgen.net') ||
+    lower.includes('badge.fury.io') ||
+    lower.includes('/badge/')
+  );
+}
+
+function slugifyHeading(rawHeading: string): string {
+  return rawHeading
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_~]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/ /g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function sanitizeHref(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
@@ -228,6 +256,37 @@ function renderInlineMarkdown(rawLine: string): string {
     return `\u0000CODE${idx}\u0000`;
   });
 
+  // Normalize safe inline HTML tags (<a href><img src></a>, <img>, <a>, <strong>, <em>, <br>) outside backticks
+  working = working
+    .replace(/<a\b([^>]*)>\s*<img\b([^>]*)>\s*<\/a>/gi, (_m, aAttrs, imgAttrs) => {
+      const href = extractHtmlAttr(aAttrs, 'href') || '';
+      const src = extractHtmlAttr(imgAttrs, 'src') || '';
+      const alt = extractHtmlAttr(imgAttrs, 'alt') || '';
+      return href && src ? `[![${alt}](${src})](${href})` : alt;
+    })
+    .replace(/<img\b([^>]*)>/gi, (_m, imgAttrs) => {
+      const src = extractHtmlAttr(imgAttrs, 'src') || '';
+      const alt = extractHtmlAttr(imgAttrs, 'alt') || '';
+      return src ? `![${alt}](${src})` : alt;
+    })
+    .replace(/<a\b([^>]*)>([^<]+)<\/a>/gi, (_m, aAttrs, label) => {
+      const href = extractHtmlAttr(aAttrs, 'href') || '';
+      return href ? `[${label.trim()}](${href})` : label.trim();
+    })
+    .replace(/<(?:strong|b)\b[^>]*>([^<]+)<\/(?:strong|b)>/gi, '**$1**')
+    .replace(/<(?:em|i)\b[^>]*>([^<]+)<\/(?:em|i)>/gi, '*$1*')
+    .replace(/<kbd\b[^>]*>([^<]+)<\/kbd>/gi, '`$1`')
+    .replace(/<br\s*\/?>/gi, ' ');
+
+  // Re-capture any newly created inline `code` (e.g. from <kbd>)
+  working = working.replace(/`([^`\n]+)`/g, (_m, code) => {
+    const idx = codeTokens.length;
+    codeTokens.push(
+      `<code class="rounded bg-zinc-200/75 px-1.5 py-0.5 font-mono text-[0.85em] text-zinc-900 dark:bg-white/10 dark:text-emerald-300">${escapeHtml(code)}</code>`
+    );
+    return `\u0000CODE${idx}\u0000`;
+  });
+
   const linkTokens: string[] = [];
   // Linked badge image: [![alt](img)](href)
   working = working.replace(/\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)/g, (_m, alt, imgSrc, href) => {
@@ -235,8 +294,14 @@ function renderInlineMarkdown(rawLine: string): string {
     const safeHref = sanitizeHref(href);
     if (!safeImg || !safeHref) return escapeHtml(alt || '');
     const idx = linkTokens.length;
+    const isBadge = isBadgeImageUrl(safeImg);
+    const imgClass = isBadge
+      ? 'my-0.5 inline-block max-h-7 rounded align-middle'
+      : 'my-3 block max-w-full rounded-xl border border-zinc-200 shadow-sm dark:border-white/10';
+    const isExternal = !safeHref.startsWith('#');
+    const rel = isExternal ? ' target="_blank" rel="noopener noreferrer ugc"' : '';
     linkTokens.push(
-      `<a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer ugc" class="inline-block align-middle"><img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" loading="lazy" class="my-0.5 inline-block max-h-7 rounded" /></a>`
+      `<a href="${escapeHtml(safeHref)}"${rel} class="inline-block align-middle"><img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" loading="lazy" class="${imgClass}" /></a>`
     );
     return `\u0000LINK${idx}\u0000`;
   });
@@ -246,8 +311,12 @@ function renderInlineMarkdown(rawLine: string): string {
     const safeImg = sanitizeHref(imgSrc);
     if (!safeImg) return escapeHtml(alt || '');
     const idx = linkTokens.length;
+    const isBadge = isBadgeImageUrl(safeImg);
+    const imgClass = isBadge
+      ? 'my-0.5 inline-block max-h-7 rounded align-middle'
+      : 'my-4 block max-w-full rounded-xl border border-zinc-200 shadow-sm dark:border-white/10';
     linkTokens.push(
-      `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" loading="lazy" class="my-3 max-w-full rounded-xl border border-zinc-200 dark:border-white/10" />`
+      `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(alt)}" loading="lazy" class="${imgClass}" />`
     );
     return `\u0000LINK${idx}\u0000`;
   });
@@ -279,19 +348,21 @@ function renderInlineMarkdown(rawLine: string): string {
 
 /**
  * Renders sanitized Markdown (raw HTML stripped/escaped, only http/https links & images allowed).
+ * Mermaid fenced blocks render into `.kd-mermaid-wrap` cards for client-side diagram rendering.
  */
 export function renderSafeMarkdown(markdown: string): string {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
+  const usedHeadingIds = new Map<string, number>();
   let i = 0;
 
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code block
+    // Fenced code block (or mermaid diagram)
     const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
     if (fenceMatch) {
-      const lang = fenceMatch[1] || 'text';
+      const lang = (fenceMatch[1] || 'text').trim();
       const codeLines: string[] = [];
       i += 1;
       while (i < lines.length && !/^```\s*$/.test(lines[i])) {
@@ -300,6 +371,26 @@ export function renderSafeMarkdown(markdown: string): string {
       }
       i += 1;
       const rawCode = codeLines.join('\n');
+
+      if (lang.toLowerCase() === 'mermaid') {
+        out.push(
+          `<div class="kd-mermaid-wrap my-6 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50/80 dark:border-white/10 dark:bg-zinc-900/70">` +
+            `<div class="flex items-center justify-between border-b border-zinc-200/80 bg-zinc-100/80 px-3.5 py-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400">` +
+            `<span>diagram // mermaid</span>` +
+            `<div class="flex items-center gap-1.5">` +
+            `<button type="button" data-toggle-mermaid-src class="rounded border border-zinc-300 px-2 py-0.5 text-[10px] text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300">Kode</button>` +
+            `<button type="button" data-copy-mermaid class="rounded border border-zinc-300 px-2 py-0.5 text-[10px] text-zinc-600 transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:text-zinc-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300">Copy</button>` +
+            `</div>` +
+            `</div>` +
+            `<div class="kd-mermaid-stage overflow-x-auto p-4 sm:p-6">` +
+            `<div class="kd-mermaid-status py-6 text-center font-mono text-xs text-zinc-400">Merender diagram Mermaid...</div>` +
+            `</div>` +
+            `<pre class="kd-mermaid-source hidden overflow-x-auto border-t border-zinc-200/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200 dark:border-white/10"><code>${escapeHtml(rawCode)}</code></pre>` +
+            `</div>`
+        );
+        continue;
+      }
+
       out.push(
         `<div class="kd-code-wrap group relative my-4 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 text-zinc-100 dark:border-white/10">` +
           `<div class="flex items-center justify-between border-b border-white/10 bg-zinc-900/90 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">` +
@@ -326,16 +417,25 @@ export function renderSafeMarkdown(markdown: string): string {
     const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
-      const content = renderInlineMarkdown(headingMatch[2].trim());
+      const rawHeading = headingMatch[2].trim();
+      const content = renderInlineMarkdown(rawHeading);
+      const baseSlug = slugifyHeading(rawHeading);
+      let idAttr = '';
+      if (baseSlug) {
+        const seen = usedHeadingIds.get(baseSlug) ?? 0;
+        usedHeadingIds.set(baseSlug, seen + 1);
+        const uniqueSlug = seen === 0 ? baseSlug : `${baseSlug}-${seen}`;
+        idAttr = ` id="${escapeHtml(uniqueSlug)}"`;
+      }
       const cls =
         level === 1
-          ? 'mt-7 mb-3 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50'
+          ? 'mt-7 mb-3 scroll-mt-24 text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50'
           : level === 2
-            ? 'mt-7 mb-2.5 border-b border-zinc-200 pb-1.5 text-lg font-bold tracking-tight text-zinc-950 dark:border-white/10 dark:text-zinc-50'
+            ? 'mt-7 mb-2.5 scroll-mt-24 border-b border-zinc-200 pb-1.5 text-lg font-bold tracking-tight text-zinc-950 dark:border-white/10 dark:text-zinc-50'
             : level === 3
-              ? 'mt-5 mb-2 text-base font-bold text-zinc-900 dark:text-zinc-100'
-              : 'mt-4 mb-1.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300';
-      out.push(`<h${level} class="${cls}">${content}</h${level}>`);
+              ? 'mt-5 mb-2 scroll-mt-24 text-base font-bold text-zinc-900 dark:text-zinc-100'
+              : 'mt-4 mb-1.5 scroll-mt-24 font-mono text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300';
+      out.push(`<h${level}${idAttr} class="${cls}">${content}</h${level}>`);
       i += 1;
       continue;
     }
@@ -462,12 +562,156 @@ export function parseGitHubOwnerRepo(repoUrl: string): { owner: string; repo: st
   }
 }
 
+function resolveGithubAssetUrl(
+  rawUrl: string,
+  owner: string,
+  repo: string,
+  branch: string,
+  kind: 'image' | 'link'
+): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('#') ||
+    /^(?:https?:\/\/|mailto:|data:)/i.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  const cleanRel = trimmed.replace(/^\.\//, '').replace(/^\/+/, '');
+  if (!cleanRel) return trimmed;
+  if (kind === 'image') {
+    return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${cleanRel}`;
+  }
+  return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/blob/${encodeURIComponent(branch)}/${cleanRel}`;
+}
+
+function decodeBasicHtmlEntities(text: string): string {
+  return text
+    .replace(/&bull;/gi, '•')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&hellip;/gi, '…')
+    .replace(/&rarr;/gi, '→')
+    .replace(/&larr;/gi, '←')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, '&');
+}
+
 function rewriteRelativeMarkdownUrls(md: string, owner: string, repo: string, branch: string): string {
   const rawBase = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}`;
-  return md.replace(/(!?\[[^\]]*\]\()(?:\.\/)?(?!https?:\/\/|#|mailto:)([^)\s]+)(\))/gi, (_m, p1, rel, p3) => {
-    const cleanRel = rel.replace(/^\/+/, '');
-    return `${p1}${rawBase}/${cleanRel}${p3}`;
+  const blobBase = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/blob/${encodeURIComponent(branch)}`;
+
+  // Rewrite image URLs first (including ![alt](rel)), then non-image relative file links [label](rel)
+  let updated = md.replace(
+    /(!\[[^\]]*\]\()(?:\.\/)?(?!https?:\/\/|#|mailto:|data:)([^)\s]+)(\))/gi,
+    (_m, p1, rel, p3) => {
+      const cleanRel = rel.replace(/^\/+/, '');
+      return `${p1}${rawBase}/${cleanRel}${p3}`;
+    }
+  );
+  updated = updated.replace(
+    /(?<!!)(\[[^\]]+\]\()(?:\.\/)?(?!https?:\/\/|#|mailto:|data:)([^)\s]+)(\))/gi,
+    (_m, p1, rel, p3) => {
+      const cleanRel = rel.replace(/^\/+/, '');
+      return `${p1}${blobBase}/${cleanRel}${p3}`;
+    }
+  );
+  return updated;
+}
+
+/**
+ * Converts common GitHub README HTML wrappers (<p align="center">, <img>, <a><img></a>, <h1..4>,
+ * <picture>, inline formatting) into clean Markdown BEFORE stripping remaining HTML tags, while
+ * keeping fenced code blocks (such as Mermaid or shell scripts) completely untouched.
+ */
+function normalizeGithubReadmeToMarkdown(
+  rawMd: string,
+  owner: string,
+  repo: string,
+  branch: string
+): string {
+  const protectedBlocks: string[] = [];
+  let working = rawMd.replace(/\r\n?/g, '\n');
+
+  // Protect fenced code blocks (```...``` / ~~~...~~~) and inline `code`
+  working = working.replace(/(^|\n)(```|~~~)[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)/g, (match) => {
+    const idx = protectedBlocks.length;
+    protectedBlocks.push(match);
+    return `\n\u0000PBLOCK${idx}\u0000`;
   });
+  working = working.replace(/`[^`\n]+`/g, (match) => {
+    const idx = protectedBlocks.length;
+    protectedBlocks.push(match);
+    return `\u0000PBLOCK${idx}\u0000`;
+  });
+
+  // Remove HTML comments & <picture>/<source> wrappers while keeping inner <img>
+  working = working
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\/?picture\b[^>]*>/gi, '')
+    .replace(/<source\b[^>]*>/gi, '');
+
+  // Convert linked images: <a href="..."><img src="..." alt="..." /></a>
+  working = working.replace(/<a\b([^>]*)>\s*<img\b([^>]*)>\s*<\/a>/gi, (_m, aAttrs, imgAttrs) => {
+    const rawHref = extractHtmlAttr(aAttrs, 'href') || '';
+    const rawSrc = extractHtmlAttr(imgAttrs, 'src') || '';
+    const alt = (extractHtmlAttr(imgAttrs, 'alt') || '').replace(/[\[\]]/g, '');
+    if (!rawSrc) return alt;
+    const src = resolveGithubAssetUrl(rawSrc, owner, repo, branch, 'image');
+    if (!rawHref) return `![${alt}](${src})`;
+    const href = resolveGithubAssetUrl(rawHref, owner, repo, branch, 'link');
+    return `[![${alt}](${src})](${href})`;
+  });
+
+  // Convert standalone <img src="..." alt="..." />
+  working = working.replace(/<img\b([^>]*)>/gi, (_m, imgAttrs) => {
+    const rawSrc = extractHtmlAttr(imgAttrs, 'src') || '';
+    const alt = (extractHtmlAttr(imgAttrs, 'alt') || '').replace(/[\[\]]/g, '');
+    if (!rawSrc) return alt;
+    const src = resolveGithubAssetUrl(rawSrc, owner, repo, branch, 'image');
+    return `![${alt}](${src})`;
+  });
+
+  // Convert HTML inline formatting & anchors
+  working = working
+    .replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, '**$1**')
+    .replace(/<(?:em|i)\b[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, '*$1*')
+    .replace(/<(?:code|kbd)\b[^>]*>([\s\S]*?)<\/(?:code|kbd)>/gi, '`$1`')
+    .replace(/<(?:del|s)\b[^>]*>([\s\S]*?)<\/(?:del|s)>/gi, '~~$1~~')
+    .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_m, aAttrs, innerHtml) => {
+      const rawHref = extractHtmlAttr(aAttrs, 'href') || '';
+      const label = innerHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      if (!rawHref) return label;
+      const href = resolveGithubAssetUrl(rawHref, owner, repo, branch, 'link');
+      return `[${label || href}](${href})`;
+    })
+    .replace(/<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, lvl, innerHtml) => {
+      const text = innerHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      return text ? `\n\n${'#'.repeat(Number(lvl))} ${text}\n\n` : '';
+    })
+    .replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_m, innerHtml) => {
+      const text = innerHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      return text ? `\n- ${text}` : '';
+    })
+    .replace(/<hr\s*\/?>/gi, '\n\n---\n\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:p|div|section|header|footer|center|blockquote|ul|ol|details|summary)\b[^>]*>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '');
+
+  working = decodeBasicHtmlEntities(working);
+  working = rewriteRelativeMarkdownUrls(working, owner, repo, branch);
+  working = working
+    .split('\n')
+    .map((line) => line.replace(/^[ \t]+/, (indent) => (indent.length <= 2 ? '' : indent)))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  // Restore protected code blocks verbatim
+  working = working.replace(/\u0000PBLOCK(\d+)\u0000/g, (_m, idx) => protectedBlocks[Number(idx)] ?? '');
+  return working;
 }
 
 function extractInstallCommand(md: string): string {
@@ -587,12 +831,12 @@ export async function fetchGithubLandingSeed(
     );
     if (readmeRes.ok) {
       const rawMd = await readmeRes.text();
-      // Strip raw HTML blocks such as <p align="center"> wrappers gently while preserving text
-      const cleanedMd = rawMd.replace(/<[^>]+>/g, '').trim();
-      readmeMarkdown = rewriteRelativeMarkdownUrls(cleanedMd, parsed.owner, parsed.repo, defaultBranch).slice(
-        0,
-        24000
-      );
+      readmeMarkdown = normalizeGithubReadmeToMarkdown(
+        rawMd,
+        parsed.owner,
+        parsed.repo,
+        defaultBranch
+      ).slice(0, 60000);
     }
   } catch {
     readmeMarkdown = '';
