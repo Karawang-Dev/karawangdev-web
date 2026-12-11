@@ -15,7 +15,6 @@ import {
   parseSkills,
   type AchievementIconKey,
   type AchievementTier,
-  type MemberAchievement,
   type MemberBadgeCatalog,
   type MemberRoleBadge,
 } from './member';
@@ -311,93 +310,130 @@ function renderMedalIconPath(icon: AchievementIconKey): string {
   }
 }
 
+function renderRoleIconPath(id: string): string {
+  switch (id) {
+    case 'founder':
+      return '<path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18z"/><path d="M4 21h16"/>';
+    case 'core_team':
+      return '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><path d="M9.5 12l2 2 3.5-4"/>';
+    case 'speaker':
+      return '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>';
+    case 'maintainer':
+      return '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2M12 13.5v2"/>';
+    case 'genesis':
+      return '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>';
+    default:
+      return '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.3l-4.8 2.6.9-5.4L4.2 7.7l5.4-.8L12 2z"/>';
+  }
+}
+
 export function renderAchievementsBadgeSvg(
   member: MemberProfile,
   catalog: MemberBadgeCatalog,
   theme: BadgeTheme = 'dark',
-  limit: number = 8
+  limit: number = 10
 ): string {
   const p = getPalette(theme);
   const code = formatMemberCode(member.id);
   const handle = `@${clampText(member.username, 20)}`;
-  const roles = catalog.roleBadges.slice(0, 5);
-  const items = catalog.unlockedAchievements.slice(0, Math.max(1, Math.min(8, limit)));
 
-  const w = 496;
-  const headerH = 42;
-  const roleRowH = roles.length > 0 ? 34 : 0;
-  const padX = 18;
-  const gap = 10;
-  const cols = 4;
-  const cardW = Math.floor((w - padX * 2 - gap * (cols - 1)) / cols); // 107px
-  const cardH = 98;
-  const rows = items.length > 0 ? Math.ceil(items.length / cols) : 1;
-  const gridH = items.length > 0 ? rows * cardH + (rows - 1) * gap + 24 : 84;
-  const footerH = 28;
-  const h = headerH + roleRowH + gridH + footerH;
+  const combinedMedals: Array<{
+    key: string;
+    title: string;
+    subtitle: string;
+    ringFill: string;
+    stroke: string;
+    iconColor: string;
+    pipText: string;
+    pipBg: string;
+    pipFg: string;
+    path: string;
+  }> = [];
 
-  let rolePillsSvg = '';
-  if (roles.length > 0) {
-    let cursorX = padX;
-    const roleY = headerH + 8;
-    for (const role of roles) {
-      const rc = getRoleColors(role.tone, theme);
-      const pillW = Math.max(64, Math.round(role.shortLabel.length * 6.5 + 18));
-      if (cursorX + pillW > w - padX) break;
-      rolePillsSvg += `<rect x="${cursorX}" y="${roleY}" width="${pillW}" height="20" rx="10" fill="${rc.bg}" stroke="${rc.stroke}" stroke-width="0.9"/>
-      <text x="${cursorX + pillW / 2}" y="${roleY + 13.5}" text-anchor="middle" fill="${rc.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5" font-weight="700" letter-spacing="0.5">${escapeXml(role.shortLabel)}</text>`;
-      cursorX += pillW + 6;
-    }
+  for (const role of catalog.roleBadges) {
+    const rc = getRoleColors(role.tone, theme);
+    combinedMedals.push({
+      key: `role-${role.id}`,
+      title: role.label,
+      subtitle: role.shortLabel,
+      ringFill: rc.bg,
+      stroke: rc.stroke,
+      iconColor: rc.text,
+      pipText: '',
+      pipBg: rc.stroke,
+      pipFg: '#09090b',
+      path: renderRoleIconPath(role.id),
+    });
   }
 
-  let cardsSvg = '';
-  const gridStartY = headerH + roleRowH + 12;
+  for (const item of catalog.unlockedAchievements) {
+    const tp = getTierPalette(item.tier, theme);
+    const stars = item.tier === 'gold' ? '★★★' : item.tier === 'silver' ? '★★' : '★';
+    combinedMedals.push({
+      key: `ach-${item.id}`,
+      title: `${item.title} (${item.tierLabel})`,
+      subtitle: item.title,
+      ringFill: tp.ringFill,
+      stroke: tp.stroke,
+      iconColor: tp.iconColor,
+      pipText: stars,
+      pipBg: tp.stroke,
+      pipFg: theme === 'light' ? '#ffffff' : '#09090b',
+      path: renderMedalIconPath(item.icon),
+    });
+  }
 
-  if (items.length === 0) {
-    cardsSvg = `<rect x="${padX}" y="${gridStartY}" width="${w - padX * 2}" height="58" rx="10" fill="${p.bgInner}" stroke="${p.border}" stroke-dasharray="4 3"/>
-    <text x="${w / 2}" y="${gridStartY + 26}" text-anchor="middle" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="11.5" font-weight="700">READY TO UNLOCK ACHIEVEMENTS</text>
-    <text x="${w / 2}" y="${gridStartY + 43}" text-anchor="middle" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">Pamerkan repo di karawangdev.com/showcase untuk membuka badge pertama</text>`;
+  const medals = combinedMedals.slice(0, Math.max(1, Math.min(10, limit)));
+  const w = 496;
+  const headerH = 38;
+  const padX = 20;
+  const cellW = 76;
+  const rowH = 68;
+  const rows = medals.length > 0 ? Math.ceil(medals.length / 6) : 1;
+  const bodyH = medals.length > 0 ? rows * rowH + 18 : 66;
+  const h = headerH + bodyH;
+
+  let medalsSvg = '';
+  if (medals.length === 0) {
+    medalsSvg = `<text x="${w / 2}" y="${headerH + 38}" text-anchor="middle" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10.5">Belum ada badge terbuka — karawangdev.com/u/${escapeXml(member.username)}</text>`;
   } else {
-    items.forEach((item: MemberAchievement, idx: number) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const x = padX + col * (cardW + gap);
-      const y = gridStartY + row * (cardH + gap);
-      const tp = getTierPalette(item.tier, theme);
-      const iconPath = renderMedalIconPath(item.icon);
+    medals.forEach((m, idx) => {
+      const col = idx % 6;
+      const row = Math.floor(idx / 6);
+      const rowCount = row === rows - 1 ? medals.length - row * 6 : 6;
+      const totalRowW = rowCount * cellW;
+      const startX = Math.max(padX, (w - totalRowW) / 2);
+      const cx = startX + col * cellW + cellW / 2;
+      const cy = headerH + 32 + row * rowH;
 
-      cardsSvg += `<g transform="translate(${x}, ${y})">
-        <rect width="${cardW}" height="${cardH}" rx="10" fill="${p.bgInner}" stroke="${tp.stroke}" stroke-width="1.1"/>
-        <rect x="0.5" y="0.5" width="${cardW - 1}" height="4" rx="2" fill="${tp.stroke}"/>
-        <circle cx="${cardW / 2}" cy="29" r="15" fill="${tp.ringFill}" stroke="${tp.stroke}" stroke-width="1.2"/>
-        <g transform="translate(${cardW / 2 - 9}, 20) scale(0.75)" fill="none" stroke="${tp.iconColor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${iconPath}</g>
-        <text x="${cardW / 2}" y="58" text-anchor="middle" fill="${p.text}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="700">${escapeXml(clampText(item.title, 15))}</text>
-        <rect x="${cardW / 2 - 25}" y="64" width="50" height="14" rx="7" fill="${tp.badgeBg}"/>
-        <text x="${cardW / 2}" y="74" text-anchor="middle" fill="${tp.badgeText}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="8.5" font-weight="800" letter-spacing="0.5">${escapeXml(item.tierLabel.toUpperCase())}</text>
-        <text x="${cardW / 2}" y="90" text-anchor="middle" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="8.5">${escapeXml(clampText(item.statText.toUpperCase(), 15))}</text>
+      const pipW = m.pipText ? Math.max(14, m.pipText.length * 6 + 6) : 0;
+      const pipSvg = m.pipText
+        ? `<rect x="${cx + 6}" y="${cy + 10}" width="${pipW}" height="12" rx="6" fill="${m.pipBg}" stroke="${p.bg}" stroke-width="1.2"/>
+           <text x="${cx + 6 + pipW / 2}" y="${cy + 18.5}" text-anchor="middle" fill="${m.pipFg}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="7.5" font-weight="800">${escapeXml(m.pipText)}</text>`
+        : '';
+
+      medalsSvg += `<g>
+        <title>${escapeXml(m.title)}</title>
+        <circle cx="${cx}" cy="${cy}" r="20" fill="${m.ringFill}" stroke="${m.stroke}" stroke-width="1.6"/>
+        <g transform="translate(${cx - 10}, ${cy - 10}) scale(0.8333)" fill="none" stroke="${m.iconColor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${m.path}</g>
+        ${pipSvg}
+        <text x="${cx}" y="${cy + 33}" text-anchor="middle" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="8.5" font-weight="600">${escapeXml(clampText(m.subtitle, 11))}</text>
       </g>`;
     });
   }
 
-  const summaryText = `${handle} · ${catalog.unlockedAchievements.length}/${catalog.achievements.length} BADGES`;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="KarawangDev Achievements ${escapeXml(handle)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="KarawangDev Badges ${escapeXml(handle)}">
   <title>KarawangDev Badges — ${escapeXml(member.name || member.username)} (${escapeXml(code)})</title>
   <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="14" fill="${p.bg}" stroke="${p.border}"/>
   <path d="M 1 ${headerH} H ${w - 1}" stroke="${p.border}" stroke-width="0.8"/>
-  <path d="M 1 ${h - footerH} H ${w - 1}" stroke="${p.border}" stroke-width="0.8"/>
 
-  <g transform="translate(18, 15)" fill="none" stroke="${p.accent}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(18, 13)" fill="none" stroke="${p.accent}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4.5 2L1 6l3.5 4M11.5 2L15 6l-3.5 4M9 1l-2 10"/>
   </g>
-  <text x="40" y="25" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10.5" font-weight="700" letter-spacing="1">KARAWANGDEV // BADGES</text>
-  <text x="${w - 18}" y="25" text-anchor="end" fill="${p.accent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10" font-weight="700">${escapeXml(summaryText)}</text>
+  <text x="40" y="23" fill="${p.text}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10" font-weight="700" letter-spacing="1">KARAWANGDEV // ACHIEVEMENTS</text>
+  <text x="${w - 18}" y="23" text-anchor="end" fill="${p.accent}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="10" font-weight="700">${escapeXml(handle)} · ${escapeXml(code)}</text>
 
-  ${rolePillsSvg}
-  ${cardsSvg}
-
-  <text x="18" y="${h - 10}" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">-6.30°S 107.30°E // KARAWANGDEV.COM</text>
-  <text x="${w - 18}" y="${h - 10}" text-anchor="end" fill="${p.muted}" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="9.5">${escapeXml(code)}</text>
+  ${medalsSvg}
 </svg>`;
 }
 
