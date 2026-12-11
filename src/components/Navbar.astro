@@ -33,7 +33,7 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
       </a>
 
       <!-- Desktop Nav -->
-      <nav aria-label="Navigasi utama" class="hidden items-center gap-4 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider lg:flex xl:gap-6">
+      <nav aria-label="Navigasi utama" class="hidden items-center gap-3.5 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider lg:flex xl:gap-5">
         <a
           href="/"
           class:list={[
@@ -87,6 +87,24 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           ]}
         >
           Events
+        </a>
+        <a
+          href="/feed"
+          class:list={[
+            'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
+            activePath === '/feed' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-600 dark:text-zinc-400',
+          ]}
+        >
+          Feed
+        </a>
+        <a
+          href="/jobs"
+          class:list={[
+            'transition-colors hover:text-emerald-600 dark:hover:text-emerald-400',
+            activePath === '/jobs' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-600 dark:text-zinc-400',
+          ]}
+        >
+          Jobs
         </a>
       </nav>
 
@@ -247,6 +265,24 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
           ]}
         >
           Events
+        </a>
+        <a
+          href="/feed"
+          class:list={[
+            'rounded-xl px-3 py-2.5 transition-colors',
+            activePath === '/feed' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5',
+          ]}
+        >
+          Devlog Feed
+        </a>
+        <a
+          href="/jobs"
+          class:list={[
+            'rounded-xl px-3 py-2.5 transition-colors',
+            activePath === '/jobs' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5',
+          ]}
+        >
+          Tech Jobs
         </a>
       </nav>
 

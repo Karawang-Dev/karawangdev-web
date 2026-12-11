@@ -46,6 +46,8 @@ export const GET: APIRoute = async ({ locals }) => {
 - [Showcase Karya & Lab](${SITE_ORIGIN}/showcase): Direktori repo open-source resmi KarawangDev dan proyek karya anggota beserta peringkat upvote realtime.
 - [Leaderboard Developer](${SITE_ORIGIN}/leaderboard): Peringkat builder berdasarkan kontribusi showcase dan aktivitas komunitas.
 - [Events & Partner Agenda](${SITE_ORIGIN}/events): Jadwal meetup teknologi, agenda Community Partner, dan form pengajuan kolaborasi partner.
+- [Devlog Feed](${SITE_ORIGIN}/feed): Micro-devlog harian developer Karawang ("Lagi Ngoprek Apa?").
+- [Tech Jobs & Projects Board](${SITE_ORIGIN}/jobs): Papan lowongan IT dan proyek freelance terkurasi di Karawang & remote.
 - [Milestones](${SITE_ORIGIN}/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
 - [Changelog & Release Notes](${SITE_ORIGIN}/changelog): Catatan rilis fitur terbaru (Friday Ship Notes) website KarawangDev.
 - [Link-in-Bio Hub (/tree)](${SITE_ORIGIN}/tree): Halaman ringkas tautan resmi komunitas untuk Instagram, LinkedIn, Developer Pass, dan Discord.

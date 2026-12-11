@@ -6,8 +6,10 @@ import {
   getCommunityPulse,
   getEvents,
   getMemberCount,
+  getPublicJobs,
   getPublishedWebReleases,
   getRankedMemberProjects,
+  getRecentDevlogs,
 } from '../../../lib/db';
 import { formatMemberCode } from '../../../lib/member';
 import { getShowcaseTopicMeta } from '../../../lib/showcase';
@@ -26,7 +28,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ locals }) => {
   const db = locals.runtime?.env?.DB;
 
-  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events, pulse, releases] = db
+  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events, pulse, releases, jobs, devlogs] = db
     ? await Promise.all([
         getMemberCount(db),
         getActiveProjects(db, 'official'),
@@ -36,8 +38,10 @@ export const GET: APIRoute = async ({ locals }) => {
         getEvents(db),
         getCommunityPulse(db),
         getPublishedWebReleases(db, 10),
+        getPublicJobs(db),
+        getRecentDevlogs(db, { limit: 10 }),
       ])
-    : [0, [], [], [], [], [], null, []];
+    : [0, [], [], [], [], [], null, [], [], []];
 
   const realUpcomingEvents = events.filter(
     (ev) => ev.status === 'upcoming' && Number(ev.is_demo) === 0
@@ -73,6 +77,7 @@ export const GET: APIRoute = async ({ locals }) => {
       memberProjects: rankedProjects.length,
       partners: partners.length,
       realUpcomingEvents: realUpcomingEvents.length,
+      activeJobs: jobs.length,
     },
     pulse,
     officialProjects: officialProjects.map((p) => ({
@@ -114,6 +119,7 @@ export const GET: APIRoute = async ({ locals }) => {
       affiliation: m.affiliation,
       referralCount: m.referral_count,
       referralPoints: m.referral_points,
+      availability: m.availability,
       score: m.score,
       projectCount: m.project_count,
       upvotesReceived: m.upvotes_received,
@@ -154,6 +160,27 @@ export const GET: APIRoute = async ({ locals }) => {
       sourceCommit: rel.source_commit,
       publishedAt: rel.published_at,
       url: `${SITE_ORIGIN}/changelog#release-${encodeURIComponent(rel.version.toLowerCase().replace(/[^a-z0-9.-]+/g, '-'))}`,
+    })),
+    jobs: jobs.map((job) => ({
+      id: job.id,
+      title: job.title,
+      companyName: job.company_name,
+      jobType: job.job_type,
+      workMode: job.work_mode,
+      location: job.location,
+      salaryRange: job.salary_range,
+      techStack: job.tech_stack,
+      applyUrl: job.apply_url,
+      url: `${SITE_ORIGIN}/jobs`,
+    })),
+    recentDevlogs: devlogs.map((d) => ({
+      id: d.id,
+      username: d.username,
+      mood: d.mood,
+      location: d.location,
+      content: d.content,
+      projectName: d.project_name,
+      createdAt: d.created_at,
     })),
   };
 

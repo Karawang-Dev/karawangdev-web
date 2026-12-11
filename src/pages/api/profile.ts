@@ -6,12 +6,14 @@ import {
   cleanPortfolioUrl,
   cleanSocialHandleUrl,
   isValidAffiliation,
+  isValidAvailability,
 } from '../../lib/member';
 
 interface ProfileUpdateBody {
   role?: unknown;
   zone?: unknown;
   affiliation?: unknown;
+  availability?: unknown;
   bio?: unknown;
   skills?: unknown;
   website_url?: unknown;
@@ -96,11 +98,23 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     }
   }
 
+  let nextAvailability = member.availability || '';
+  if (body.availability !== undefined) {
+    if (body.availability === null || body.availability === '') {
+      nextAvailability = '';
+    } else if (isValidAvailability(body.availability)) {
+      nextAvailability = body.availability;
+    } else {
+      return jsonError('Pilihan status ketersediaan (availability) tidak valid.', 400);
+    }
+  }
+
   try {
     await updateMemberProfile(env.DB, member.id, {
       role: body.role !== undefined ? cleanText(body.role, 60) : member.role,
       zone: body.zone !== undefined ? cleanText(body.zone, 48) : member.zone,
       affiliation: nextAffiliation,
+      availability: nextAvailability,
       bio: body.bio !== undefined ? cleanText(body.bio, 220) : member.bio,
       skills: body.skills !== undefined ? cleanText(body.skills, 140) : member.skills,
       websiteUrl: nextWebsiteUrl,

@@ -618,3 +618,70 @@ export async function sendWebReleaseAnnouncementToDiscord(
     versions: releases.map((r) => r.version),
   };
 }
+
+export async function notifyDiscordJobSubmitted(
+  env: Env,
+  input: {
+    title: string;
+    companyName: string;
+    jobType: string;
+    workMode: string;
+    location: string;
+    postedByUsername: string;
+  }
+): Promise<void> {
+  await postDiscordWebhook(env.DISCORD_WEBHOOK_ADMIN, {
+    content: `💼 Pengajuan lowongan/proyek baru dari **@${input.postedByUsername}** menunggu review di [/admin](${SITE_URL}/admin)!`,
+    embeds: [
+      {
+        title: `${input.title} — ${input.companyName}`,
+        url: `${SITE_URL}/admin`,
+        color: COLOR_AMBER,
+        fields: [
+          { name: 'Tipe', value: input.jobType.toUpperCase(), inline: true },
+          { name: 'Mode', value: input.workMode.toUpperCase(), inline: true },
+          { name: 'Lokasi', value: input.location, inline: true },
+        ],
+        footer: { text: 'KarawangDev Jobs Queue' },
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+}
+
+export async function notifyDiscordJobApproved(
+  env: Env,
+  input: {
+    title: string;
+    companyName: string;
+    jobType: string;
+    workMode: string;
+    location: string;
+    salaryRange: string | null;
+    applyUrl: string;
+  }
+): Promise<void> {
+  const jobsUrl = `${SITE_URL}/jobs`;
+  await postDiscordWebhook(env.DISCORD_WEBHOOK_ANNOUNCEMENTS, {
+    content: `💼 **Lowongan / Proyek Baru di KarawangDev Jobs Board!**`,
+    embeds: [
+      {
+        title: `${input.title} — ${input.companyName}`,
+        url: jobsUrl,
+        color: COLOR_EMERALD,
+        fields: [
+          { name: 'Tipe & Mode', value: `${input.jobType.toUpperCase()} · ${input.workMode.toUpperCase()}`, inline: true },
+          { name: 'Lokasi', value: input.location, inline: true },
+          ...(input.salaryRange ? [{ name: 'Kompensasi', value: input.salaryRange, inline: true }] : []),
+          {
+            name: 'Lihat Detail & Lamar',
+            value: `[Buka Jobs Board ↗](${jobsUrl}) · [Apply Link ↗](${input.applyUrl})`,
+            inline: false,
+          },
+        ],
+        footer: { text: 'KarawangDev Tech Jobs' },
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+}

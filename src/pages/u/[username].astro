@@ -12,6 +12,7 @@ import {
   getMemberAttendedEvents,
   getMemberByUsername,
   getRankedMemberProjects,
+  getRecentDevlogs,
 } from '../../lib/db';
 import {
   computeMemberBadgeCatalog,
@@ -23,6 +24,7 @@ import {
   getDeveloperArchetype,
   getKarawangCodingShift,
   getMemberAffiliation,
+  getMemberAvailability,
   getMemberTier,
   parseSkills,
 } from '../../lib/member';
@@ -46,14 +48,15 @@ if (!member) {
   Astro.response.status = 404;
 }
 
-const [allRankedProjects, builderLeaderboard, attendedEvents] =
+const [allRankedProjects, builderLeaderboard, attendedEvents, memberDevlogs] =
   member && db
     ? await Promise.all([
         getRankedMemberProjects(db, ''),
         getBuilderLeaderboard(db),
         getMemberAttendedEvents(db, member.id),
+        getRecentDevlogs(db, { memberId: member.id, limit: 3 }),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
 
 const builderEntry = member
   ? builderLeaderboard.find((b) => b.username.toLowerCase() === member.username.toLowerCase()) ?? null
@@ -67,6 +70,7 @@ const memberCode = member ? formatMemberCode(member.id) : '';
 const memberNumber = member ? formatMemberNumber(member.id) : '';
 const tier = member ? getMemberTier(member.id) : null;
 const affiliationMeta = member ? getMemberAffiliation(member.affiliation) : null;
+const availabilityMeta = member ? getMemberAvailability(member.availability) : null;
 const skills = member ? parseSkills(member.skills) : [];
 const joinedAt = member ? formatJoinDate(member.created_at) : '';
 const archetype = member
@@ -393,6 +397,15 @@ const profileSchema = member
                     <span class="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                       {activeVibe}
                     </span>
+                    {availabilityMeta && (
+                      <span
+                        title={availabilityMeta.description}
+                        class={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${availabilityMeta.pillClass}`}
+                      >
+                        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                        {availabilityMeta.label}
+                      </span>
+                    )}
                   </div>
 
                   <!-- Bio -->
@@ -627,6 +640,47 @@ const profileSchema = member
                 </div>
               )}
             </section>
+
+            {/* 3. Recent Devlogs Strip */}
+            {(memberDevlogs.length > 0 || isOwner) && (
+              <section class="mt-10">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-white/10">
+                  <div class="flex items-center gap-2.5 font-mono text-xs uppercase tracking-[0.18em] text-zinc-700 dark:text-zinc-300">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                    <span class="font-bold">Devlog Terbaru</span>
+                  </div>
+                  <a
+                    href="/feed"
+                    class="font-mono text-xs uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                  >
+                    {isOwner ? '+ Tulis Devlog di /feed →' : 'Lihat Semua /feed →'}
+                  </a>
+                </div>
+
+                {memberDevlogs.length > 0 && (
+                  <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    {memberDevlogs.map((log) => (
+                      <article class="rounded-2xl border border-zinc-200 bg-white/95 p-4 dark:border-white/10 dark:bg-zinc-950/90">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
+                          <span class="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                            {log.mood}
+                          </span>
+                          {log.location && <span class="text-zinc-500">{log.location}</span>}
+                        </div>
+                        <p class="mt-2.5 line-clamp-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                          {log.content}
+                        </p>
+                        {log.project_name && (
+                          <p class="mt-2 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                            Project: {log.project_name}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )
       }

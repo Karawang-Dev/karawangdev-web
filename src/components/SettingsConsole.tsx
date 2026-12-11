@@ -20,12 +20,15 @@ import {
   BUILDER_VIBE_PRESETS,
   getKarawangCodingShift,
   getMemberAffiliation,
+  getMemberAvailability,
   KARAWANG_ZONES,
   MEMBER_AFFILIATIONS,
+  MEMBER_AVAILABILITIES,
   REFERRAL_MAX_POINTS,
   REFERRAL_PROFILE_BONUS_POINTS,
   REFERRAL_SIGNUP_POINTS,
   type MemberAffiliationKey,
+  type MemberAvailabilityKey,
 } from '../lib/member';
 import { getShowcaseTopicMeta, SHOWCASE_TOPICS, type ShowcaseTopicId } from '../lib/showcase';
 import ApiKeysManager from './ApiKeysManager';
@@ -82,6 +85,9 @@ export default function SettingsConsole({
   const editingProject = projects.find((p) => p.id === editingProjectId) ?? null;
   const [projTopic, setProjTopic] = useState<ShowcaseTopicId>('other');
   const [projLiveUrl, setProjLiveUrl] = useState('');
+  const [projCollabOpen, setProjCollabOpen] = useState(false);
+  const [projCollabRoles, setProjCollabRoles] = useState('');
+  const [projCollabNote, setProjCollabNote] = useState('');
   const [savingProjInfo, setSavingProjInfo] = useState(false);
   const [projInfoMsg, setProjInfoMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -98,6 +104,9 @@ export default function SettingsConsole({
   const [xUrl, setXUrl] = useState(member.x_url || '');
   const [instagramUrl, setInstagramUrl] = useState(member.instagram_url || '');
   const [vibe, setVibe] = useState(member.vibe || '');
+  const [availability, setAvailability] = useState<MemberAvailabilityKey | ''>(
+    () => getMemberAvailability(member.availability)?.key ?? ''
+  );
   const autoShift = getKarawangCodingShift();
 
   const [savingProfile, setSavingProfile] = useState(false);
@@ -108,6 +117,9 @@ export default function SettingsConsole({
     if (!editingProject) return;
     setProjTopic(editingProject.topic);
     setProjLiveUrl(editingProject.live_url || '');
+    setProjCollabOpen(Number(editingProject.collab_open ?? 0) === 1);
+    setProjCollabRoles(editingProject.collab_roles || '');
+    setProjCollabNote(editingProject.collab_note || '');
     setProjInfoMsg(null);
   }, [editingProject?.id]);
 
@@ -177,6 +189,7 @@ export default function SettingsConsole({
           x_url: xUrl,
           instagram_url: instagramUrl,
           vibe,
+          availability,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
@@ -207,6 +220,9 @@ export default function SettingsConsole({
           projectId: editingProject.id,
           topic: projTopic,
           liveUrl: projLiveUrl,
+          collabOpen: projCollabOpen,
+          collabRoles: projCollabRoles,
+          collabNote: projCollabNote,
         }),
       });
       const json = (await res.json()) as {
@@ -214,6 +230,9 @@ export default function SettingsConsole({
         error?: string;
         topic?: ShowcaseTopicId;
         liveUrl?: string | null;
+        collabOpen?: boolean;
+        collabRoles?: string | null;
+        collabNote?: string | null;
       };
       if (!res.ok || !json.ok) {
         throw new Error(json.error || 'Gagal menyimpan info project.');
@@ -225,11 +244,14 @@ export default function SettingsConsole({
                 ...p,
                 topic: json.topic ?? projTopic,
                 live_url: json.liveUrl !== undefined ? json.liveUrl : projLiveUrl || null,
+                collab_open: json.collabOpen ? 1 : 0,
+                collab_roles: json.collabRoles !== undefined ? json.collabRoles : projCollabRoles || null,
+                collab_note: json.collabNote !== undefined ? json.collabNote : projCollabNote || null,
               }
             : p
         )
       );
-      setProjInfoMsg({ type: 'ok', text: 'Kategori & Live URL project tersimpan.' });
+      setProjInfoMsg({ type: 'ok', text: 'Info Showcase & Open Collab tersimpan.' });
     } catch (err) {
       setProjInfoMsg({
         type: 'err',
@@ -436,14 +458,51 @@ export default function SettingsConsole({
             </div>
           </Card>
 
-          {/* Card 3: Status Vibe */}
+          {/* Card 3: Availability & Status Vibe */}
           <Card className="border-zinc-200 p-6 shadow-sm dark:border-white/10">
             <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              3. Status / Vibe
+              3. Availability &amp; Status Vibe
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              Pilih status santai atau biarkan otomatis mengikuti jam shift WIB ({autoShift.label}).
+              Tampilkan status kesediaanmu di direktori talenta KarawangDev (opsional).
             </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAvailability('')}
+                className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                  availability === ''
+                    ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white/40 dark:bg-white/15'
+                    : 'border-zinc-200 text-zinc-600 hover:border-emerald-500/50 dark:border-white/10 dark:text-zinc-400'
+                }`}
+              >
+                Tidak Ditampilkan
+              </button>
+              {MEMBER_AVAILABILITIES.map((av) => {
+                const active = availability === av.key;
+                return (
+                  <button
+                    key={av.key}
+                    type="button"
+                    title={av.description}
+                    onClick={() => setAvailability(active ? '' : av.key)}
+                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold transition-colors ${
+                      active
+                        ? av.pillClass
+                        : 'border-zinc-200 text-zinc-600 hover:border-emerald-500/50 dark:border-white/10 dark:text-zinc-400'
+                    }`}
+                  >
+                    {av.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-white/10">
+              <p className="text-xs text-zinc-500">
+                Status vibe santai atau biarkan otomatis mengikuti jam shift WIB ({autoShift.label}).
+              </p>
+            </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -671,6 +730,45 @@ export default function SettingsConsole({
                         placeholder="https://app-kamu.pages.dev (kosongkan jika pakai /p/)"
                       />
                     </div>
+                  </div>
+
+                  {/* Open Collab Toggle & Details */}
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.05] p-4 space-y-3">
+                    <label className="inline-flex cursor-pointer items-center gap-2.5 font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <input
+                        type="checkbox"
+                        checked={projCollabOpen}
+                        onChange={(e) => setProjCollabOpen(e.target.checked)}
+                        className="h-4 w-4 rounded border-amber-400 accent-amber-500"
+                      />
+                      <span>Looking for Collaborators (Tampilkan Badge Open Collab di /showcase &amp; /p/)</span>
+                    </label>
+                    {projCollabOpen && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Role yang Dicari (pisahkan koma)
+                          </label>
+                          <Input
+                            value={projCollabRoles}
+                            onChange={(e) => setProjCollabRoles(e.target.value)}
+                            maxLength={100}
+                            placeholder="UI/UX, React, IoT Engineer"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Catatan Singkat Kolaborasi
+                          </label>
+                          <Input
+                            value={projCollabNote}
+                            onChange={(e) => setProjCollabNote(e.target.value)}
+                            maxLength={200}
+                            placeholder="Cari partner buat hackathon / side project"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {projInfoMsg && (

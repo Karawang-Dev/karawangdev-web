@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowBigUp, Crown, Dices, Flame, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowBigUp, Crown, Dices, Flame, Handshake, MessageSquare, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
 import type { RankedProjectItem } from '../lib/db';
 import {
   getShowcaseMomentum,
@@ -63,6 +63,7 @@ export default function MemberShowcaseBoard({
 }: MemberShowcaseBoardProps) {
   const [projects, setProjects] = useState<RankedProjectItem[]>(() => computeRanked(initialProjects));
   const [activeTopic, setActiveTopic] = useState<ShowcaseTopicId | 'all'>(initialTopic);
+  const [collabOnly, setCollabOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('rank');
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -273,12 +274,21 @@ export default function MemberShowcaseBoard({
     [topicCounts, activeTopic]
   );
 
+  const collabCount = useMemo(
+    () => projects.filter((p) => Number(p.collab_open ?? 0) === 1).length,
+    [projects]
+  );
+
   const filteredByTopic = useMemo(
     () =>
-      activeTopic === 'all'
-        ? projects
-        : projects.filter((project) => normalizeShowcaseTopic(project.topic) === activeTopic),
-    [projects, activeTopic]
+      projects.filter((project) => {
+        if (collabOnly && Number(project.collab_open ?? 0) !== 1) return false;
+        if (activeTopic !== 'all' && normalizeShowcaseTopic(project.topic) !== activeTopic) {
+          return false;
+        }
+        return true;
+      }),
+    [projects, activeTopic, collabOnly]
   );
 
   const displayed =
@@ -475,6 +485,20 @@ export default function MemberShowcaseBoard({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setCollabOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-bold transition-colors ${
+              collabOnly
+                ? 'border-amber-500 bg-amber-500 text-zinc-950'
+                : 'border-amber-500/35 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
+            }`}
+          >
+            <Handshake className="h-3.5 w-3.5" />
+            <span>Open Collab</span>
+            <span className="opacity-75">({collabCount})</span>
+          </button>
         </div>
       )}
 
@@ -604,6 +628,19 @@ export default function MemberShowcaseBoard({
                 <p className="mt-3 line-clamp-3 min-h-[3.9rem] text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                   {project.description}
                 </p>
+
+                {Number(project.collab_open ?? 0) === 1 && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-amber-800 dark:text-amber-300">
+                      <Handshake className="h-2.5 w-2.5" /> Open Collab
+                    </span>
+                    {project.collab_roles && (
+                      <span className="truncate font-mono text-[10px] text-amber-700 dark:text-amber-300/90">
+                        {project.collab_roles}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="mt-5 border-t border-zinc-100 pt-3.5 dark:border-white/5">
@@ -615,6 +652,16 @@ export default function MemberShowcaseBoard({
                         className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
                       >
                         Landing ↗
+                      </a>
+                    )}
+                    {Number(project.feedback_count ?? 0) > 0 && project.landing_slug && (
+                      <a
+                        href={`/p/${encodeURIComponent(project.landing_slug)}#feedback`}
+                        title="Lihat diskusi & feedback builder"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 px-2 py-1 font-mono text-[10px] font-semibold text-zinc-600 hover:border-emerald-500/50 dark:border-white/10 dark:text-zinc-400"
+                      >
+                        <MessageSquare className="h-2.5 w-2.5" />
+                        <span>{project.feedback_count}</span>
                       </a>
                     )}
                     {project.live_url && (

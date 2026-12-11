@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Briefcase,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -32,7 +33,7 @@ import { getShowcaseTopicMeta, SHOWCASE_TOPICS } from '../lib/showcase';
 import { COMMUNITY_ROLE_BADGES, parseCommunityBadges } from '../lib/member';
 import EventVenueMap from './EventVenueMap';
 
-type TabKey = 'applications' | 'partners' | 'events' | 'releases' | 'projects' | 'members';
+type TabKey = 'applications' | 'partners' | 'events' | 'jobs' | 'releases' | 'projects' | 'members';
 
 interface Props {
   initialData: AdminDashboardData;
@@ -148,6 +149,11 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   const queuedReleaseCount = useMemo(
     () => (data.releases ?? []).filter((r) => r.status === 'queued').length,
     [data.releases]
+  );
+
+  const pendingJobsCount = useMemo(
+    () => (data.jobs ?? []).filter((j) => j.status === 'pending').length,
+    [data.jobs]
   );
 
   const filteredProjects = useMemo(() => {
@@ -517,6 +523,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     { key: 'applications', label: 'Pengajuan Partner', count: data.applications.length, badge: pendingCount, icon: <Inbox className="h-3.5 w-3.5" /> },
     { key: 'partners', label: 'Partners', count: data.partners.length, icon: <Handshake className="h-3.5 w-3.5" /> },
     { key: 'events', label: 'Events', count: data.events.length, icon: <CalendarPlus className="h-3.5 w-3.5" /> },
+    { key: 'jobs', label: 'Jobs Board', count: (data.jobs ?? []).length, badge: pendingJobsCount, icon: <Briefcase className="h-3.5 w-3.5" /> },
     { key: 'releases', label: 'Changelog & Rilis', count: (data.releases ?? []).length, badge: queuedReleaseCount, icon: <Megaphone className="h-3.5 w-3.5" /> },
     { key: 'projects', label: 'Showcase Projects', count: data.projects.length, icon: <FolderGit2 className="h-3.5 w-3.5" /> },
     { key: 'members', label: 'Members', count: data.members.length, icon: <Users className="h-3.5 w-3.5" /> },
@@ -1421,6 +1428,132 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* TAB 3A: Jobs Board Moderation */}
+      {tab === 'jobs' && (
+        <section className="space-y-4">
+          {(data.jobs ?? []).length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/15">
+              Belum ada pengajuan lowongan / proyek masuk.
+            </div>
+          ) : (
+            (data.jobs ?? []).map((job) => (
+              <div
+                key={job.id}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-5 dark:border-white/10 dark:bg-zinc-950/80 md:flex-row md:items-start"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        job.status === 'pending'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : job.status === 'approved'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                    >
+                      {job.status}
+                    </span>
+                    <span className="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-500 dark:border-white/10">
+                      {job.job_type} · {job.work_mode}
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-500">{job.location}</span>
+                    {job.posted_by_username && (
+                      <span className="font-mono text-[11px] text-zinc-500">@{job.posted_by_username}</span>
+                    )}
+                  </div>
+                  <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">
+                    {job.title} — {job.company_name}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{job.description}</p>
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-zinc-500">
+                    {job.salary_range && <span>Budget/Gaji: {job.salary_range}</span>}
+                    <a
+                      href={job.apply_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-600 hover:underline dark:text-emerald-400"
+                    >
+                      Link Apply <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {job.status !== 'approved' && (
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        callAdminApi(
+                          '/api/admin/jobs',
+                          { id: job.id, action: 'approve' },
+                          `job-approve-${job.id}`,
+                          `Lowongan ${job.title} disetujui, tayang di /jobs, dan diumumkan ke Discord!`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 font-mono text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <Check className="h-3.5 w-3.5" /> Approve
+                    </button>
+                  )}
+                  {job.status === 'approved' && (
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        callAdminApi(
+                          '/api/admin/jobs',
+                          { id: job.id, action: 'close' },
+                          `job-close-${job.id}`,
+                          `Lowongan ${job.title} ditutup.`
+                        )
+                      }
+                      className="rounded-full border border-zinc-300 px-3 py-1.5 font-mono text-xs text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:text-zinc-300"
+                    >
+                      Tutup
+                    </button>
+                  )}
+                  {job.status !== 'rejected' && (
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        callAdminApi(
+                          '/api/admin/jobs',
+                          { id: job.id, action: 'reject' },
+                          `job-reject-${job.id}`,
+                          `Lowongan ${job.title} ditolak.`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-300 px-3 py-1.5 font-mono text-xs text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:text-zinc-300"
+                    >
+                      <X className="h-3.5 w-3.5" /> Tolak
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyKey !== null}
+                    onClick={() =>
+                      callAdminApi(
+                        '/api/admin/jobs',
+                        { id: job.id, action: 'delete' },
+                        `job-del-${job.id}`,
+                        `Lowongan ${job.title} dihapus.`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-red-500/30 px-3 py-1.5 font-mono text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                    title="Hapus lowongan"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </section>
       )}
 

@@ -5,9 +5,11 @@ import {
   formatMemberCode,
   formatMemberNumber,
   getMemberAffiliation,
+  getMemberAvailability,
   getMemberTier,
   KARAWANG_ZONES,
   MEMBER_AFFILIATIONS,
+  MEMBER_AVAILABILITIES,
   parseSkills,
 } from '../lib/member';
 import { Input } from './ui/input';
@@ -39,6 +41,8 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
   const [affiliationFilter, setAffiliationFilter] = useState('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all');
+  const [skillFilter, setSkillFilter] = useState('');
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('q');
@@ -57,14 +61,35 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
     return MEMBER_AFFILIATIONS.filter((a) => used.has(a.key));
   }, [entries]);
 
+  const topSkills = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of entries) {
+      for (const s of parseSkills(e.skills)) {
+        counts.set(s, (counts.get(s) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 8)
+      .map(([name]) => name);
+  }, [entries]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const sk = skillFilter.trim().toLowerCase();
     return entries.filter((entry) => {
       if (zoneFilter !== 'all' && (entry.zone?.trim() || 'Karawang') !== zoneFilter) {
         return false;
       }
       if (affiliationFilter !== 'all' && entry.affiliation !== affiliationFilter) {
         return false;
+      }
+      if (availabilityFilter !== 'all' && (entry.availability || '') !== availabilityFilter) {
+        return false;
+      }
+      if (sk) {
+        const entrySkills = parseSkills(entry.skills).map((s) => s.toLowerCase());
+        if (!entrySkills.includes(sk)) return false;
       }
       if (!q) return true;
       return (
@@ -74,7 +99,7 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
         (entry.skills || '').toLowerCase().includes(q)
       );
     });
-  }, [entries, search, zoneFilter, affiliationFilter]);
+  }, [entries, search, zoneFilter, affiliationFilter, availabilityFilter, skillFilter]);
 
   return (
     <div className="space-y-12">
@@ -220,6 +245,22 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <select
+                value={availabilityFilter}
+                onChange={(e) => setAvailabilityFilter(e.target.value)}
+                aria-label="Filter status ketersediaan builder"
+                className="h-10 rounded-lg border border-zinc-300 bg-white px-3 font-mono text-xs text-zinc-800 focus:border-emerald-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              >
+                <option value="all">Semua Availability</option>
+                {MEMBER_AVAILABILITIES.map((av) => (
+                  <option key={av.key} value={av.key}>
+                    {av.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {affiliationsPresent.length > 0 && (
               <div className="relative">
                 <select
@@ -269,6 +310,41 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
           </div>
         </div>
 
+        {/* Quick Top Skill Chips */}
+        {topSkills.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              Skill Populer:
+            </span>
+            {topSkills.map((sk) => {
+              const active = skillFilter.toLowerCase() === sk.toLowerCase();
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  onClick={() => setSkillFilter(active ? '' : sk)}
+                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold transition-colors ${
+                    active
+                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'border-zinc-200 bg-white/80 text-zinc-600 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-400'
+                  }`}
+                >
+                  {sk}
+                </button>
+              );
+            })}
+            {skillFilter && (
+              <button
+                type="button"
+                onClick={() => setSkillFilter('')}
+                className="font-mono text-[10px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                Reset ×
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="mt-6 space-y-3">
           {filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/10">
@@ -279,6 +355,7 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
               const skills = parseSkills(entry.skills).slice(0, 4);
               const num = formatMemberNumber(entry.id);
               const affiliationMeta = getMemberAffiliation(entry.affiliation);
+              const availabilityMeta = getMemberAvailability(entry.availability);
               const isSelf = currentUsername?.toLowerCase() === entry.username.toLowerCase();
 
               return (
@@ -320,6 +397,14 @@ export default function LeaderboardBoard({ entries, currentUsername }: Leaderboa
                         {affiliationMeta && (
                           <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${affiliationMeta.pillClass}`}>
                             {affiliationMeta.shortLabel}
+                          </span>
+                        )}
+                        {availabilityMeta && (
+                          <span
+                            title={availabilityMeta.description}
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${availabilityMeta.pillClass}`}
+                          >
+                            {availabilityMeta.shortLabel}
                           </span>
                         )}
                         {isSelf && (

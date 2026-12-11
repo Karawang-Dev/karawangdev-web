@@ -61,6 +61,67 @@ export function getMemberAffiliation(
   return MEMBER_AFFILIATIONS.find((item) => item.key === raw) ?? null;
 }
 
+export type MemberAvailabilityKey = 'open_to_work' | 'freelance' | 'mentoring' | 'collab';
+
+export interface MemberAvailabilityMeta {
+  key: MemberAvailabilityKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+  pillClass: string;
+}
+
+export const MEMBER_AVAILABILITIES: readonly MemberAvailabilityMeta[] = [
+  {
+    key: 'open_to_work',
+    label: 'Open to Work',
+    shortLabel: 'OPEN TO WORK',
+    description: 'Siap bergabung full-time atau kontrak di tim engineering.',
+    pillClass:
+      'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    key: 'freelance',
+    label: 'Open Freelance',
+    shortLabel: 'FREELANCE',
+    description: 'Tersedia untuk proyek lepas, MVP produk, atau konsultasi teknis.',
+    pillClass:
+      'border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  },
+  {
+    key: 'mentoring',
+    label: 'Open Mentoring',
+    shortLabel: 'MENTORING',
+    description: 'Terbuka untuk review kode, diskusi arsitektur, dan mentoring.',
+    pillClass:
+      'border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  },
+  {
+    key: 'collab',
+    label: 'Cari Collab',
+    shortLabel: 'CARI COLLAB',
+    description: 'Mencari partner side-project, hackathon, atau open-source.',
+    pillClass:
+      'border-sky-500/45 bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  },
+] as const;
+
+export function isValidAvailability(raw: unknown): raw is MemberAvailabilityKey {
+  return (
+    raw === 'open_to_work' ||
+    raw === 'freelance' ||
+    raw === 'mentoring' ||
+    raw === 'collab'
+  );
+}
+
+export function getMemberAvailability(
+  raw: string | null | undefined
+): MemberAvailabilityMeta | null {
+  if (!isValidAvailability(raw)) return null;
+  return MEMBER_AVAILABILITIES.find((item) => item.key === raw) ?? null;
+}
+
 export const KARAWANG_ZONES = [
   'Karawang Barat',
   'Karawang Timur',

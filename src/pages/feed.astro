@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import DevlogFeed from '../components/DevlogFeed';
+import { getSessionUser } from '../lib/auth';
+import { getProjectsByAuthor, getRecentDevlogs, isMemberAdmin } from '../lib/db';
+import { SITE_ORIGIN } from '../lib/site';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const [user, devlogs] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db ? getRecentDevlogs(db, { limit: 50 }) : Promise.resolve([]),
+]);
+
+const [viewerProjects, isAdmin] =
+  user && db
+    ? await Promise.all([
+        getProjectsByAuthor(db, user.username),
+        isMemberAdmin(db, user.id),
+      ])
+    : [[], false];
+
+const feedSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Devlog Feed — Lagi Ngoprek Apa? | KarawangDev',
+  url: `${SITE_ORIGIN}/feed`,
+  description:
+    'Log progres harian, temuan teknis (TIL), dan spot WFC/kopdar developer komunitas IT KarawangDev.',
+};
+---
+
+<BaseLayout
+  title="Devlog Feed — Lagi Ngoprek Apa? | KarawangDev"
+  description="Pantau progres build harian, spot WFC/kopdar, dan temuan teknis (TIL) dari para developer KarawangDev."
+  breadcrumbs={[{ name: 'Devlog Feed' }]}
+  structuredData={feedSchema}
+>
+  <Navbar user={user} activePath="/feed" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-4xl px-4 sm:px-8">
+      <div class="border-b border-zinc-200 pb-8 dark:border-white/10">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          SHIPLOG // COMMUNITY PULSE
+        </p>
+        <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+          Lagi Ngoprek Apa?
+        </h1>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+          Micro-devlog komunitas KarawangDev. Bagikan progres coding harian, temuan baru (TIL), ajak WFC/kopdar, atau lempar diskusi singkat.
+        </p>
+      </div>
+
+      <div class="mt-8">
+        <DevlogFeed
+          client:load
+          initialItems={devlogs}
+          viewer={user ? { id: user.id, username: user.username } : null}
+          viewerProjects={viewerProjects.map((p) => ({ id: p.id, name: p.name }))}
+          isAdmin={isAdmin}
+        />
+      </div>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

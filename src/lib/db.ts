@@ -94,8 +94,44 @@ export interface ProjectItem {
   category: string;
   topic: ShowcaseTopicId;
   landing_slug?: string | null;
+  collab_open?: number;
+  collab_roles?: string | null;
+  collab_note?: string | null;
+  feedback_count?: number;
   author_username: string | null;
   author_avatar: string | null;
+}
+
+export type ProjectFeedbackTag = 'praise' | 'suggestion' | 'collab' | 'bug';
+
+export interface ProjectFeedbackItem {
+  id: number;
+  project_id: number;
+  member_id: number;
+  tag: ProjectFeedbackTag;
+  message: string;
+  created_at: string;
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+}
+
+export type DevlogMood = 'shipping' | 'wfc' | 'til' | 'stuck';
+
+export interface DevlogItem {
+  id: number;
+  member_id: number;
+  project_id: number | null;
+  mood: DevlogMood;
+  location: string | null;
+  content: string;
+  created_at: string;
+  username: string;
+  name: string | null;
+  avatar_url: string | null;
+  project_name: string | null;
+  project_slug: string | null;
+  landing_slug: string | null;
 }
 
 export interface ProjectPageRecord {
@@ -158,6 +194,7 @@ export interface BuilderLeaderboardEntry {
   bio: string | null;
   zone: string | null;
   affiliation: string | null;
+  availability: string | null;
   role: string | null;
   skills: string | null;
   created_at: string;
@@ -199,6 +236,7 @@ export interface MemberProfile {
   bio: string | null;
   zone: string | null;
   affiliation: string | null;
+  availability: string | null;
   role: string | null;
   skills: string | null;
   website_url: string | null;
@@ -225,6 +263,7 @@ export interface UpdateMemberProfileInput {
   xUrl?: string | null;
   instagramUrl?: string | null;
   vibe?: string | null;
+  availability?: string | null;
 }
 
 export async function getMemberCount(db: D1Database): Promise<number> {
@@ -296,7 +335,7 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
       .prepare(
         `SELECT m.id, m.github_id, m.username, m.name, m.avatar_url, m.bio, m.zone, m.affiliation,
                 m.role, m.skills, m.website_url, m.linkedin_url, m.x_url, m.instagram_url,
-                m.vibe, m.featured_repos, m.referred_by_id,
+                m.vibe, COALESCE(m.availability, '') AS availability, m.featured_repos, m.referred_by_id,
                 ref.username AS invited_by_username,
                 COALESCE(m.is_admin, 0) AS is_admin,
                 COALESCE(m.community_badges, '') AS community_badges,
@@ -324,8 +363,8 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
            LIMIT 1`
         )
         .bind(username)
-        .first<Omit<MemberProfile, 'community_badges'>>();
-      return fallback ? { ...fallback, community_badges: '' } : null;
+        .first<Omit<MemberProfile, 'community_badges' | 'availability'>>();
+      return fallback ? { ...fallback, community_badges: '', availability: '' } : null;
     } catch {
       return null;
     }
@@ -408,7 +447,7 @@ export async function updateMemberProfile(
     .prepare(
       `UPDATE members
        SET role = ?, zone = ?, affiliation = ?, bio = ?, skills = ?, website_url = ?,
-           linkedin_url = ?, x_url = ?, instagram_url = ?, vibe = ?, updated_at = datetime('now')
+           linkedin_url = ?, x_url = ?, instagram_url = ?, vibe = ?, availability = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
     .bind(
@@ -422,6 +461,7 @@ export async function updateMemberProfile(
       input.xUrl ?? null,
       input.instagramUrl ?? null,
       input.vibe ?? null,
+      input.availability ?? '',
       memberId
     )
     .run();
@@ -889,25 +929,49 @@ export async function updateMemberProjectSettings(
   db: D1Database,
   projectId: number,
   authorUsername: string,
-  patch: { topic?: ShowcaseTopicId; liveUrl?: string | null }
+  patch: {
+    topic?: ShowcaseTopicId;
+    liveUrl?: string | null;
+    collabOpen?: boolean;
+    collabRoles?: string | null;
+    collabNote?: string | null;
+  }
 ): Promise<boolean> {
   const existing = await db
     .prepare(
-      `SELECT id, topic, live_url FROM projects
+      `SELECT id, topic, live_url, COALESCE(collab_open, 0) AS collab_open, collab_roles, collab_note
+       FROM projects
        WHERE id = ? AND is_active = 1 AND category = 'member' AND LOWER(author_username) = LOWER(?)
        LIMIT 1`
     )
     .bind(projectId, authorUsername)
-    .first<{ id: number; topic: string | null; live_url: string | null }>();
+    .first<{
+      id: number;
+      topic: string | null;
+      live_url: string | null;
+      collab_open: number;
+      collab_roles: string | null;
+      collab_note: string | null;
+    }>();
 
   if (!existing) return false;
 
   const nextTopic = patch.topic ? normalizeShowcaseTopic(patch.topic) : normalizeShowcaseTopic(existing.topic);
   const nextLiveUrl = patch.liveUrl !== undefined ? patch.liveUrl : existing.live_url;
+  const nextCollabOpen =
+    patch.collabOpen !== undefined ? (patch.collabOpen ? 1 : 0) : Number(existing.collab_open ?? 0);
+  const nextCollabRoles =
+    patch.collabRoles !== undefined ? patch.collabRoles : existing.collab_roles;
+  const nextCollabNote =
+    patch.collabNote !== undefined ? patch.collabNote : existing.collab_note;
 
   await db
-    .prepare('UPDATE projects SET topic = ?, live_url = ? WHERE id = ?')
-    .bind(nextTopic, nextLiveUrl, projectId)
+    .prepare(
+      `UPDATE projects
+       SET topic = ?, live_url = ?, collab_open = ?, collab_roles = ?, collab_note = ?
+       WHERE id = ?`
+    )
+    .bind(nextTopic, nextLiveUrl, nextCollabOpen, nextCollabRoles, nextCollabNote, projectId)
     .run();
   return true;
 }
@@ -922,12 +986,19 @@ export async function getRankedMemberProjects(
         `SELECT
            p.id, p.name, p.slug, p.description, p.repo_url, p.live_url, p.tech_stack,
            p.is_active, p.category, COALESCE(p.topic, 'other') AS topic, pp.slug AS landing_slug,
+           COALESCE(p.collab_open, 0) AS collab_open, p.collab_roles, p.collab_note,
+           COALESCE(fc.feedback_count, 0) AS feedback_count,
            p.author_username, p.author_avatar,
            COUNT(u.id) as upvotes,
            MAX(CASE WHEN ? != '' AND u.voter_key = ? THEN 1 ELSE 0 END) as voted_flag
          FROM projects p
          LEFT JOIN project_upvotes u ON u.project_id = p.id
          LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
+         LEFT JOIN (
+           SELECT project_id, COUNT(*) AS feedback_count
+           FROM project_feedback
+           GROUP BY project_id
+         ) fc ON fc.project_id = p.id
          WHERE p.is_active = 1 AND p.category = 'member'
          GROUP BY p.id
          ORDER BY upvotes DESC, p.id DESC`
@@ -947,6 +1018,10 @@ export async function getRankedMemberProjects(
       category: row.category,
       topic: normalizeShowcaseTopic(row.topic),
       landing_slug: row.landing_slug ?? null,
+      collab_open: Number(row.collab_open ?? 0),
+      collab_roles: row.collab_roles ?? null,
+      collab_note: row.collab_note ?? null,
+      feedback_count: Number(row.feedback_count ?? 0),
       author_username: row.author_username,
       author_avatar: row.author_avatar,
       upvotes: Number(row.upvotes ?? 0),
@@ -1230,7 +1305,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
            )
          SELECT
            m.id, m.username, m.name, m.avatar_url, m.bio,
-           m.zone, m.affiliation, m.role, m.skills, m.created_at,
+           m.zone, m.affiliation, COALESCE(m.availability, '') AS availability, m.role, m.skills, m.created_at,
            COALESCE(pc.project_count, 0) AS project_count,
            COALESCE(rv.upvotes_received, 0) AS upvotes_received,
            COALESCE(gv.upvotes_given, 0) AS upvotes_given,
@@ -1250,6 +1325,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         bio: string | null;
         zone: string | null;
         affiliation: string | null;
+        availability: string | null;
         role: string | null;
         skills: string | null;
         created_at: string;
@@ -1285,6 +1361,7 @@ export async function getBuilderLeaderboard(db: D1Database): Promise<BuilderLead
         bio: row.bio,
         zone: row.zone,
         affiliation: row.affiliation,
+        availability: row.availability || null,
         role: row.role,
         skills: row.skills,
         created_at: row.created_at,
@@ -1382,6 +1459,29 @@ export interface AdminDashboardData {
   projects: ProjectItem[];
   members: AdminMemberRow[];
   releases: WebReleaseItem[];
+  jobs: CommunityJobItem[];
+}
+
+export type JobType = 'fulltime' | 'parttime' | 'freelance' | 'internship';
+export type WorkMode = 'onsite' | 'hybrid' | 'remote';
+export type JobStatus = 'pending' | 'approved' | 'closed' | 'rejected';
+
+export interface CommunityJobItem {
+  id: number;
+  posted_by_member_id: number | null;
+  posted_by_username: string | null;
+  title: string;
+  company_name: string;
+  job_type: JobType;
+  work_mode: WorkMode;
+  location: string;
+  salary_range: string | null;
+  tech_stack: string | null;
+  description: string;
+  apply_url: string;
+  status: JobStatus;
+  expires_at: string;
+  created_at: string;
 }
 
 export interface AdminPartnerInput {
@@ -1436,7 +1536,7 @@ export async function isMemberAdmin(db: D1Database, memberId: number): Promise<b
 }
 
 export async function getAdminDashboardData(db: D1Database): Promise<AdminDashboardData> {
-  const [applicationsRes, partnersRes, events, projectsRes, membersRes, releasesRes] = await Promise.all([
+  const [applicationsRes, partnersRes, events, projectsRes, membersRes, releasesRes, jobs] = await Promise.all([
     db
       .prepare(
         `SELECT id, organization_name, contact_name, contact_handle, website_url, category, notes, status, created_at
@@ -1491,6 +1591,7 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       )
       .all<WebReleaseItem>()
       .catch(() => ({ results: [] as WebReleaseItem[] })),
+    getAdminJobs(db),
   ]);
 
   return {
@@ -1500,6 +1601,7 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
     projects: projectsRes.results ?? [],
     members: membersRes.results ?? [],
     releases: releasesRes.results ?? [],
+    jobs,
   };
 }
 
@@ -2056,6 +2158,135 @@ export async function setMemberAdminRole(
     .run();
 }
 
+export async function getProjectFeedback(
+  db: D1Database,
+  projectId: number,
+  limit: number = 40
+): Promise<ProjectFeedbackItem[]> {
+  try {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+    const { results } = await db
+      .prepare(
+        `SELECT
+           f.id, f.project_id, f.member_id, f.tag, f.message, f.created_at,
+           m.username, m.name, m.avatar_url
+         FROM project_feedback f
+         JOIN members m ON m.id = f.member_id
+         WHERE f.project_id = ?
+         ORDER BY f.id DESC
+         LIMIT ?`
+      )
+      .bind(projectId, safeLimit)
+      .all<ProjectFeedbackItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addProjectFeedback(
+  db: D1Database,
+  input: {
+    projectId: number;
+    memberId: number;
+    tag: ProjectFeedbackTag;
+    message: string;
+  }
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO project_feedback (project_id, member_id, tag, message)
+       VALUES (?, ?, ?, ?)`
+    )
+    .bind(input.projectId, input.memberId, input.tag, input.message)
+    .run();
+}
+
+export async function deleteProjectFeedback(
+  db: D1Database,
+  feedbackId: number,
+  memberId: number,
+  isAdmin: boolean
+): Promise<boolean> {
+  if (isAdmin) {
+    const res = await db
+      .prepare('DELETE FROM project_feedback WHERE id = ?')
+      .bind(feedbackId)
+      .run();
+    return Boolean(res.meta?.changes && res.meta.changes > 0);
+  }
+  const res = await db
+    .prepare('DELETE FROM project_feedback WHERE id = ? AND member_id = ?')
+    .bind(feedbackId, memberId)
+    .run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
+}
+
+export async function getRecentDevlogs(
+  db: D1Database,
+  options?: { memberId?: number; limit?: number }
+): Promise<DevlogItem[]> {
+  try {
+    const safeLimit = Math.max(1, Math.min(80, Math.floor(options?.limit ?? 40)));
+    const whereSql = options?.memberId ? 'WHERE d.member_id = ?' : '';
+    const stmt = db.prepare(
+      `SELECT
+         d.id, d.member_id, d.project_id, d.mood, d.location, d.content, d.created_at,
+         m.username, m.name, m.avatar_url,
+         p.name AS project_name, p.slug AS project_slug, pp.slug AS landing_slug
+       FROM devlogs d
+       JOIN members m ON m.id = d.member_id
+       LEFT JOIN projects p ON p.id = d.project_id AND p.is_active = 1
+       LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
+       ${whereSql}
+       ORDER BY d.id DESC
+       LIMIT ?`
+    );
+    const { results } = options?.memberId
+      ? await stmt.bind(options.memberId, safeLimit).all<DevlogItem>()
+      : await stmt.bind(safeLimit).all<DevlogItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createDevlog(
+  db: D1Database,
+  input: {
+    memberId: number;
+    projectId: number | null;
+    mood: DevlogMood;
+    location: string | null;
+    content: string;
+  }
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO devlogs (member_id, project_id, mood, location, content)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .bind(input.memberId, input.projectId, input.mood, input.location, input.content)
+    .run();
+}
+
+export async function deleteDevlog(
+  db: D1Database,
+  devlogId: number,
+  memberId: number,
+  isAdmin: boolean
+): Promise<boolean> {
+  if (isAdmin) {
+    const res = await db.prepare('DELETE FROM devlogs WHERE id = ?').bind(devlogId).run();
+    return Boolean(res.meta?.changes && res.meta.changes > 0);
+  }
+  const res = await db
+    .prepare('DELETE FROM devlogs WHERE id = ? AND member_id = ?')
+    .bind(devlogId, memberId)
+    .run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
+}
+
 export async function setMemberCommunityBadges(
   db: D1Database,
   memberId: number,
@@ -2246,4 +2477,126 @@ export async function saveAdminWebRelease(
 
 export async function deleteAdminWebRelease(db: D1Database, id: number): Promise<void> {
   await db.prepare('DELETE FROM web_releases WHERE id = ?').bind(id).run();
+}
+
+export async function getPublicJobs(db: D1Database): Promise<CommunityJobItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT
+           j.id, j.posted_by_member_id, m.username AS posted_by_username,
+           j.title, j.company_name, j.job_type, j.work_mode, j.location,
+           j.salary_range, j.tech_stack, j.description, j.apply_url,
+           j.status, j.expires_at, j.created_at
+         FROM community_jobs j
+         LEFT JOIN members m ON m.id = j.posted_by_member_id
+         WHERE j.status = 'approved' AND datetime(j.expires_at) > datetime('now')
+         ORDER BY j.id DESC`
+      )
+      .all<CommunityJobItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getAdminJobs(db: D1Database): Promise<CommunityJobItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT
+           j.id, j.posted_by_member_id, m.username AS posted_by_username,
+           j.title, j.company_name, j.job_type, j.work_mode, j.location,
+           j.salary_range, j.tech_stack, j.description, j.apply_url,
+           j.status, j.expires_at, j.created_at
+         FROM community_jobs j
+         LEFT JOIN members m ON m.id = j.posted_by_member_id
+         ORDER BY CASE WHEN j.status = 'pending' THEN 0 WHEN j.status = 'approved' THEN 1 ELSE 2 END, j.id DESC`
+      )
+      .all<CommunityJobItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCommunityJob(
+  db: D1Database,
+  input: {
+    postedByMemberId: number;
+    title: string;
+    companyName: string;
+    jobType: JobType;
+    workMode: WorkMode;
+    location: string;
+    salaryRange: string | null;
+    techStack: string | null;
+    description: string;
+    applyUrl: string;
+    status: JobStatus;
+  }
+): Promise<number> {
+  const res = await db
+    .prepare(
+      `INSERT INTO community_jobs (
+         posted_by_member_id, title, company_name, job_type, work_mode,
+         location, salary_range, tech_stack, description, apply_url, status
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      input.postedByMemberId,
+      input.title,
+      input.companyName,
+      input.jobType,
+      input.workMode,
+      input.location,
+      input.salaryRange,
+      input.techStack,
+      input.description,
+      input.applyUrl,
+      input.status
+    )
+    .run();
+  return Number(res.meta?.last_row_id ?? 0);
+}
+
+export async function getCommunityJobById(
+  db: D1Database,
+  jobId: number
+): Promise<CommunityJobItem | null> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT
+           j.id, j.posted_by_member_id, m.username AS posted_by_username,
+           j.title, j.company_name, j.job_type, j.work_mode, j.location,
+           j.salary_range, j.tech_stack, j.description, j.apply_url,
+           j.status, j.expires_at, j.created_at
+         FROM community_jobs j
+         LEFT JOIN members m ON m.id = j.posted_by_member_id
+         WHERE j.id = ?
+         LIMIT 1`
+      )
+      .bind(jobId)
+      .first<CommunityJobItem>();
+    return row ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCommunityJobStatus(
+  db: D1Database,
+  jobId: number,
+  status: JobStatus
+): Promise<void> {
+  await db
+    .prepare('UPDATE community_jobs SET status = ? WHERE id = ?')
+    .bind(status, jobId)
+    .run();
+}
+
+export async function deleteCommunityJob(db: D1Database, jobId: number): Promise<void> {
+  await db.prepare('DELETE FROM community_jobs WHERE id = ?').bind(jobId).run();
 }
