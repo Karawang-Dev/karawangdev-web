@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SITE_DOMAIN, SITE_ORIGIN } from '../lib/site';
 import {
   AlertTriangle,
@@ -156,12 +156,81 @@ export default function EventsFeed({
     return {};
   });
   const [notesByEvent, setNotesByEvent] = useState<Record<number, string>>({});
+  const [checkinInputs, setCheckinInputs] = useState<Record<number, string>>({});
   const [busyEventId, setBusyEventId] = useState<number | null>(null);
+  const [checkinBanner, setCheckinBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [rsvpFeedback, setRsvpFeedback] = useState<{
     eventId: number;
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
+
+  async function submitVenueCheckin(code: string, targetEventId?: number) {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    if (targetEventId) setBusyEventId(targetEventId);
+    try {
+      const res = await fetch('/api/events/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: trimmed }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        eventId?: number;
+        eventTitle?: string;
+        alreadyCheckedIn?: boolean;
+        event?: EventItem | null;
+      };
+      if (!res.ok || !json.ok) {
+        const msg = json.error || 'Kode check-in tidak valid.';
+        if (targetEventId) {
+          setRsvpFeedback({ eventId: targetEventId, type: 'err', text: msg });
+        } else {
+          setCheckinBanner({ type: 'err', text: msg });
+        }
+        return;
+      }
+      if (json.event && json.eventId) {
+        setEvents((prev) => prev.map((item) => (item.id === json.eventId ? json.event! : item)));
+      }
+      const okMsg = json.alreadyCheckedIn
+        ? `Kamu sudah check-in hadir di ${json.eventTitle || 'meetup ini'}!`
+        : `Check-in hadir berhasil untuk ${json.eventTitle || 'meetup'}! Stempel hadir tercatat di Developer Pass kamu.`;
+      if (targetEventId) {
+        setRsvpFeedback({ eventId: targetEventId, type: 'ok', text: okMsg });
+      } else {
+        setCheckinBanner({ type: 'ok', text: okMsg });
+      }
+    } catch {
+      const errMsg = 'Gagal terhubung ke server check-in.';
+      if (targetEventId) {
+        setRsvpFeedback({ eventId: targetEventId, type: 'err', text: errMsg });
+      } else {
+        setCheckinBanner({ type: 'err', text: errMsg });
+      }
+    } finally {
+      if (targetEventId) setBusyEventId(null);
+    }
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramCode = params.get('checkin')?.trim();
+    if (!paramCode) return;
+    if (!currentUser) {
+      setCheckinBanner({
+        type: 'err',
+        text: `Login dengan GitHub terlebih dahulu untuk menyelesaikan check-in meetup (${paramCode}).`,
+      });
+      return;
+    }
+    void submitVenueCheckin(paramCode);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('checkin');
+    window.history.replaceState({}, '', url.toString());
+  }, [currentUser]);
 
   const officialCount = useMemo(() => events.filter((e) => !e.partner_id).length, [events]);
   const partnerCount = useMemo(() => events.filter((e) => Boolean(e.partner_id)).length, [events]);
@@ -500,9 +569,34 @@ export default function EventsFeed({
                   </div>
                   <p className="mt-1 font-mono text-[10px] text-emerald-800/80 dark:text-emerald-300/80">
                     {myRsvp.attended === 1
-                      ? 'Status: Sudah Check-in Hadir ✓'
-                      : 'Tunjukkan kode tiket ini saat check-in di lokasi.'}
+                      ? 'Status: Sudah Check-in Hadir ✓ (Tercatat di Developer Pass)'
+                      : 'Tunjukkan kode tiket ini atau masukkan kode check-in panitia di lokasi:'}
                   </p>
+                  {myRsvp.attended !== 1 && (
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={checkinInputs[event.id] ?? ''}
+                        onChange={(e) =>
+                          setCheckinInputs((prev) => ({
+                            ...prev,
+                            [event.id]: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        placeholder="Kode venue (mis. MEETUP-12)"
+                        className="w-full rounded-lg border border-emerald-500/35 bg-white px-2.5 py-1 font-mono text-[11px] uppercase text-zinc-900 placeholder:normal-case placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:bg-zinc-950 dark:text-zinc-100"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyEventId === event.id || !(checkinInputs[event.id] || '').trim()}
+                        onClick={() => submitVenueCheckin(checkinInputs[event.id] || '', event.id)}
+                        className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-white transition-colors hover:bg-emerald-500 disabled:opacity-45 dark:bg-emerald-400 dark:text-zinc-950"
+                      >
+                        Check-in
+                      </button>
+                    </div>
+                  )}
                   {event.event_format !== 'offline' && (
                     <a
                       href="/go/discord"
@@ -699,6 +793,25 @@ export default function EventsFeed({
 
   return (
     <div className={singleEventMode ? 'mt-6' : 'mt-8'}>
+      {checkinBanner && (
+        <div
+          role="status"
+          className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 font-mono text-xs ${
+            checkinBanner.type === 'ok'
+              ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+          }`}
+        >
+          <span>{checkinBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setCheckinBanner(null)}
+            className="shrink-0 text-[10px] underline opacity-80 hover:opacity-100"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
       {!singleEventMode && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">

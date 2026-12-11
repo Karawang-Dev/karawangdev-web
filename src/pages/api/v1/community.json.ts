@@ -3,6 +3,7 @@ import {
   getActivePartners,
   getActiveProjects,
   getBuilderLeaderboard,
+  getCommunityPulse,
   getEvents,
   getMemberCount,
   getRankedMemberProjects,
@@ -24,7 +25,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ locals }) => {
   const db = locals.runtime?.env?.DB;
 
-  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events] = db
+  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events, pulse] = db
     ? await Promise.all([
         getMemberCount(db),
         getActiveProjects(db, 'official'),
@@ -32,8 +33,9 @@ export const GET: APIRoute = async ({ locals }) => {
         getBuilderLeaderboard(db),
         getActivePartners(db),
         getEvents(db),
+        getCommunityPulse(db),
       ])
-    : [0, [], [], [], [], []];
+    : [0, [], [], [], [], [], null];
 
   const realUpcomingEvents = events.filter(
     (ev) => ev.status === 'upcoming' && Number(ev.is_demo) === 0
@@ -70,6 +72,7 @@ export const GET: APIRoute = async ({ locals }) => {
       partners: partners.length,
       realUpcomingEvents: realUpcomingEvents.length,
     },
+    pulse,
     officialProjects: officialProjects.map((p) => ({
       id: p.id,
       slug: p.slug,

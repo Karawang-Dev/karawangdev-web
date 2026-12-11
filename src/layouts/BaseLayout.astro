@@ -770,7 +770,10 @@ const allSchemas = [
               '  2. %cgacha()%c     -> undi 1 repo showcase member random\n' +
               '  3. %croast()%c     -> minta roasting ala dev Karawang\n' +
               '  4. %cparty()%c     -> tembak konfeti ke halaman\n' +
-              '  5. %ckarawang%c    -> lihat semua helper (source, join, dll)',
+              '  5. %cpulse()%c     -> statistik live ekosistem KarawangDev\n' +
+              '  6. %ckarawang%c    -> lihat semua helper + "curl -sL karawangdev.com/hello"',
+            TEXT_SUB,
+            TEXT_ACCENT,
             TEXT_SUB,
             TEXT_ACCENT,
             TEXT_SUB,
@@ -783,7 +786,38 @@ const allSchemas = [
             TEXT_ACCENT,
             TEXT_SUB
           );
-          return 'Coba jalankan: terminal() | gacha() | roast() | party()';
+          return 'Coba jalankan: terminal() | gacha() | roast() | party() | pulse()';
+        };
+
+        const runPulse = () => {
+          console.log('%c[PULSE] Mengambil telemetry ekosistem KarawangDev...', TEXT_SUB);
+          fetch('/api/v1/community.json')
+            .then(
+              (r) =>
+                (r.ok ? r.json() : null) as Promise<{
+                  pulse?: {
+                    memberCount?: number;
+                    projectCount?: number;
+                    totalUpvotes?: number;
+                    publishedPagesCount?: number;
+                    topStacks?: Array<{ name: string; count: number }>;
+                  };
+                } | null>
+            )
+            .then((data) => {
+              const p = data?.pulse;
+              if (!p) {
+                console.log('%cData pulse belum tersedia.', TEXT_SUB);
+                return;
+              }
+              console.log('%cKARAWANGDEV // PULSE', BADGE_MAIN);
+              console.log(
+                `%cBuilders: ${p.memberCount ?? 0} · Repos: ${p.projectCount ?? 0} · Upvotes: ${p.totalUpvotes ?? 0} · /p/ Sites: ${p.publishedPagesCount ?? 0}\nTop Stack: ${(p.topStacks ?? []).map((s) => `${s.name}(${s.count})`).join(', ')}`,
+                TEXT_ACCENT
+              );
+            })
+            .catch(() => {});
+          return 'Mengambil Dev Pulse...';
         };
 
         const api = {
@@ -793,6 +827,7 @@ const allSchemas = [
           gacha: runGacha,
           roast: runRoast,
           party: runParty,
+          pulse: runPulse,
           source: () => {
             console.log('%cRepo resmi: https://github.com/karawangdev/karawangdev-web', TEXT_ACCENT);
             return 'https://github.com/karawangdev/karawangdev-web';
@@ -824,6 +859,7 @@ const allSchemas = [
         defineGlobalCmd('gacha', runGacha);
         defineGlobalCmd('roast', runRoast);
         defineGlobalCmd('party', runParty);
+        defineGlobalCmd('pulse', runPulse);
 
         // Greeting awal saat Console dibuka
         console.log('%cKARAWANGDEV // CONSOLE PATROL', BADGE_MAIN);

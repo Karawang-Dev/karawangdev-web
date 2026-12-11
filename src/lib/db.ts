@@ -1,8 +1,9 @@
-import { computeBuilderScore } from './member';
+import { computeBuilderScore, getKarawangCodingShift } from './member';
 import {
   inferShowcaseTopic,
   isValidShowcaseTopic,
   normalizeShowcaseTopic,
+  SHOWCASE_TOPICS,
   type ShowcaseTopicId,
 } from './showcase';
 
@@ -1585,13 +1586,15 @@ export async function saveAdminEvent(
     .first<{ id: number }>();
   const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
 
+  const checkinCode = `${slug.replace(/[^a-z0-9]/g, '').slice(0, 6).toUpperCase() || 'MEETUP'}-${Math.floor(10 + Math.random() * 89)}`;
+
   await db
     .prepare(
       `INSERT INTO events (
          title, slug, description, event_date, location, registration_url, status, is_demo, partner_id,
-         event_format, venue_address, latitude, longitude, maps_url, quota, duration_minutes, speaker_name, rsvp_enabled
+         event_format, venue_address, latitude, longitude, maps_url, quota, duration_minutes, speaker_name, rsvp_enabled, checkin_code
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       input.title,
@@ -1611,7 +1614,8 @@ export async function saveAdminEvent(
       input.quota,
       input.durationMinutes,
       input.speakerName,
-      input.rsvpEnabled
+      input.rsvpEnabled,
+      checkinCode
     )
     .run();
 
@@ -1707,6 +1711,265 @@ export async function deleteAdminProject(db: D1Database, projectId: number): Pro
   await db.prepare('DELETE FROM project_pages WHERE project_id = ?').bind(projectId).run().catch(() => {});
   await db.prepare('DELETE FROM project_upvotes WHERE project_id = ?').bind(projectId).run();
   await db.prepare('DELETE FROM projects WHERE id = ?').bind(projectId).run();
+}
+
+export interface MemberAttendedEvent {
+  event_id: number;
+  title: string;
+  slug: string;
+  event_date: string;
+  location: string;
+  event_format: 'offline' | 'online' | 'hybrid';
+  ticket_code: string;
+}
+
+export async function getMemberAttendedEvents(
+  db: D1Database,
+  memberId: number
+): Promise<MemberAttendedEvent[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT
+           e.id AS event_id, e.title, e.slug, e.event_date, e.location,
+           COALESCE(e.event_format, 'offline') AS event_format,
+           r.ticket_code
+         FROM event_rsvps r
+         JOIN events e ON e.id = r.event_id
+         WHERE r.member_id = ? AND r.attended = 1
+         ORDER BY e.event_date DESC, r.id DESC`
+      )
+      .bind(memberId)
+      .all<MemberAttendedEvent>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getAdminEventCheckinCode(db: D1Database, eventId: number): Promise<string | null> {
+  try {
+    const row = await db
+      .prepare('SELECT id, slug, checkin_code FROM events WHERE id = ? LIMIT 1')
+      .bind(eventId)
+      .first<{ id: number; slug: string; checkin_code: string | null }>();
+    if (!row) return null;
+    if (row.checkin_code && row.checkin_code.trim()) return row.checkin_code.trim();
+    const generated = `${row.slug.replace(/[^a-z0-9]/g, '').slice(0, 6).toUpperCase() || 'MEETUP'}-${String(row.id).padStart(2, '0')}`;
+    await db.prepare('UPDATE events SET checkin_code = ? WHERE id = ?').bind(generated, row.id).run();
+    return generated;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkInMemberToEvent(
+  db: D1Database,
+  memberId: number,
+  rawCode: string
+): Promise<{
+  ok: boolean;
+  error?: string;
+  eventId?: number;
+  eventTitle?: string;
+  eventSlug?: string;
+  ticketCode?: string;
+  alreadyCheckedIn?: boolean;
+}> {
+  const code = rawCode.trim().toUpperCase();
+  if (!code || code.length < 3 || code.length > 32) {
+    return { ok: false, error: 'Kode check-in tidak valid.' };
+  }
+
+  let eventRow: { id: number; title: string; slug: string; is_demo: number; rsvp_enabled: number } | null = null;
+  try {
+    eventRow = await db
+      .prepare(
+        `SELECT id, title, slug, COALESCE(is_demo, 0) AS is_demo, COALESCE(rsvp_enabled, 1) AS rsvp_enabled
+         FROM events
+         WHERE UPPER(TRIM(COALESCE(checkin_code, ''))) = ?
+         LIMIT 1`
+      )
+      .bind(code)
+      .first<{ id: number; title: string; slug: string; is_demo: number; rsvp_enabled: number }>();
+  } catch {
+    return { ok: false, error: 'Kolom check-in belum siap.' };
+  }
+
+  if (!eventRow) {
+    return { ok: false, error: 'Kode check-in tidak ditemukan untuk meetup aktif mana pun.' };
+  }
+
+  if (Number(eventRow.is_demo) === 1) {
+    return { ok: false, error: 'Event demo tidak mendukung check-in kehadiran.' };
+  }
+
+  const rsvp = await db
+    .prepare('SELECT id, status, ticket_code, attended FROM event_rsvps WHERE event_id = ? AND member_id = ? LIMIT 1')
+    .bind(eventRow.id, memberId)
+    .first<{ id: number; status: string; ticket_code: string; attended: number }>();
+
+  if (!rsvp || rsvp.status === 'cancelled') {
+    const reserveAttempt = await reserveEventSeat(db, eventRow.id, memberId, 'Walk-in check-in');
+    if (!reserveAttempt.ok) {
+      return {
+        ok: false,
+        error: reserveAttempt.error || 'Silakan RSVP terlebih dahulu sebelum melakukan check-in.',
+      };
+    }
+    if (reserveAttempt.assignedStatus !== 'confirmed') {
+      return {
+        ok: false,
+        error: 'Kuota kursi sudah penuh (masuk waitlist), hubungi panitia untuk verifikasi check-in.',
+      };
+    }
+    await db
+      .prepare(`UPDATE event_rsvps SET attended = 1, updated_at = datetime('now') WHERE event_id = ? AND member_id = ?`)
+      .bind(eventRow.id, memberId)
+      .run();
+    return {
+      ok: true,
+      eventId: eventRow.id,
+      eventTitle: eventRow.title,
+      eventSlug: eventRow.slug,
+      ticketCode: reserveAttempt.event?.my_rsvp?.ticket_code,
+      alreadyCheckedIn: false,
+    };
+  }
+
+  if (rsvp.status !== 'confirmed') {
+    return { ok: false, error: 'Status RSVP kamu masih waitlist — hubungi panitia di lokasi.' };
+  }
+
+  if (Number(rsvp.attended) === 1) {
+    return {
+      ok: true,
+      eventId: eventRow.id,
+      eventTitle: eventRow.title,
+      eventSlug: eventRow.slug,
+      ticketCode: rsvp.ticket_code,
+      alreadyCheckedIn: true,
+    };
+  }
+
+  await db
+    .prepare(`UPDATE event_rsvps SET attended = 1, updated_at = datetime('now') WHERE id = ?`)
+    .bind(rsvp.id)
+    .run();
+
+  return {
+    ok: true,
+    eventId: eventRow.id,
+    eventTitle: eventRow.title,
+    eventSlug: eventRow.slug,
+    ticketCode: rsvp.ticket_code,
+    alreadyCheckedIn: false,
+  };
+}
+
+export interface CommunityPulse {
+  memberCount: number;
+  projectCount: number;
+  totalUpvotes: number;
+  publishedPagesCount: number;
+  upcomingEventsCount: number;
+  currentShiftLabel: string;
+  shifts: Array<{ label: string; count: number; percent: number }>;
+  topTopics: Array<{ id: ShowcaseTopicId; label: string; count: number }>;
+  topStacks: Array<{ name: string; count: number }>;
+}
+
+export async function getCommunityPulse(db: D1Database): Promise<CommunityPulse> {
+  const currentShift = getKarawangCodingShift();
+  try {
+    const [membersRes, projectsRes, upvotesRes, pagesRes, eventsRes] = await Promise.all([
+      db.prepare('SELECT vibe FROM members').all<{ vibe: string | null }>().catch(() => ({ results: [] })),
+      db
+        .prepare(`SELECT COALESCE(topic, 'other') AS topic, tech_stack FROM projects WHERE is_active = 1`)
+        .all<{ topic: string | null; tech_stack: string }>()
+        .catch(() => ({ results: [] })),
+      db.prepare('SELECT COUNT(*) AS total FROM project_upvotes').first<{ total: number }>().catch(() => ({ total: 0 })),
+      db
+        .prepare('SELECT COUNT(*) AS total FROM project_pages WHERE is_published = 1')
+        .first<{ total: number }>()
+        .catch(() => ({ total: 0 })),
+      db
+        .prepare(`SELECT COUNT(*) AS total FROM events WHERE status = 'upcoming'`)
+        .first<{ total: number }>()
+        .catch(() => ({ total: 0 })),
+    ]);
+
+    const memberRows = membersRes.results ?? [];
+    const projectRows = projectsRes.results ?? [];
+    const shiftBuckets = new Map<string, number>();
+
+    for (const m of memberRows) {
+      const raw = (m.vibe || '').trim();
+      const label = raw ? raw : 'Auto WIB';
+      shiftBuckets.set(label, (shiftBuckets.get(label) ?? 0) + 1);
+    }
+
+    const totalMembers = memberRows.length;
+    const shifts = Array.from(shiftBuckets.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([label, count]) => ({
+        label,
+        count,
+        percent: totalMembers > 0 ? Math.round((count / totalMembers) * 100) : 0,
+      }));
+
+    const topicCounts = new Map<ShowcaseTopicId, number>();
+    const stackCounts = new Map<string, number>();
+
+    for (const p of projectRows) {
+      const topic = normalizeShowcaseTopic(p.topic);
+      topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
+
+      for (const rawTag of (p.tech_stack || '').split(',')) {
+        const cleanTag = rawTag.trim();
+        if (!cleanTag || cleanTag.length > 24) continue;
+        stackCounts.set(cleanTag, (stackCounts.get(cleanTag) ?? 0) + 1);
+      }
+    }
+
+    const topTopics = SHOWCASE_TOPICS.map((t) => ({
+      id: t.id,
+      label: t.label,
+      count: topicCounts.get(t.id) ?? 0,
+    }))
+      .filter((t) => t.count > 0)
+      .sort((a, b) => b.count - a.count);
+
+    const topStacks = Array.from(stackCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([name, count]) => ({ name, count }));
+
+    return {
+      memberCount: totalMembers,
+      projectCount: projectRows.length,
+      totalUpvotes: Number(upvotesRes?.total ?? 0),
+      publishedPagesCount: Number(pagesRes?.total ?? 0),
+      upcomingEventsCount: Number(eventsRes?.total ?? 0),
+      currentShiftLabel: currentShift.code,
+      shifts,
+      topTopics,
+      topStacks,
+    };
+  } catch {
+    return {
+      memberCount: 0,
+      projectCount: 0,
+      totalUpvotes: 0,
+      publishedPagesCount: 0,
+      upcomingEventsCount: 0,
+      currentShiftLabel: currentShift.code,
+      shifts: [],
+      topTopics: [],
+      topStacks: [],
+    };
+  }
 }
 
 export async function setMemberAdminRole(

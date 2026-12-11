@@ -17,6 +17,15 @@ interface CommunitySnapshotLite {
     officialProjects?: number;
     memberProjects?: number;
   };
+  pulse?: {
+    memberCount?: number;
+    projectCount?: number;
+    totalUpvotes?: number;
+    publishedPagesCount?: number;
+    currentShiftLabel?: string;
+    topStacks?: Array<{ name: string; count: number }>;
+    shifts?: Array<{ label: string; count: number; percent: number }>;
+  } | null;
   showcaseProjects?: Array<{
     name: string;
     authorUsername: string | null;
@@ -192,12 +201,35 @@ export default function SecretTerminal({ username = null, userId = null }: Secre
       pushLines(
         { kind: 'out', text: 'Perintah tersedia:' },
         { kind: 'out', text: '  whoami              — cek status Developer Pass & shift WIB' },
+        { kind: 'out', text: '  pulse               — lihat statistik ekosistem KarawangDev' },
         { kind: 'out', text: '  gacha               — acak 1 project showcase komunitas' },
         { kind: 'out', text: '  showcase [--cat x]  — buka /showcase (web, apps, cli, ai, iot, game)' },
         { kind: 'out', text: '  ping <lokasi>       — cek latensi kiic | unsika | galuhmas | cikampek' },
         { kind: 'out', text: '  shift               — info shift ngoding WIB saat ini' },
         { kind: 'out', text: '  coffee              — cek level kafein developer Karawang' },
+        { kind: 'out', text: '  curl /hello         — coba "curl -sL https://karawangdev.com/hello"' },
         { kind: 'out', text: '  clear / exit        — bersihkan layar atau tutup shell' }
+      );
+      return;
+    }
+
+    if (cmd === 'pulse' || cmd === 'stats') {
+      const data = await loadSnapshot();
+      const pulse = data?.pulse;
+      if (!pulse) {
+        pushLines({ kind: 'err', text: 'Gagal mengambil pulse komunitas dari /api/v1/community.json.' });
+        return;
+      }
+      const stackStr = (pulse.topStacks ?? []).map((s) => `${s.name} (${s.count})`).join(', ');
+      const shiftStr = (pulse.shifts ?? []).map((s) => `${s.label} ${s.percent}%`).join(' | ');
+      pushLines(
+        { kind: 'accent', text: 'KARAWANGDEV // LIVE PULSE' },
+        {
+          kind: 'out',
+          text: `Members: ${pulse.memberCount ?? 0} | Repos: ${pulse.projectCount ?? 0} | Upvotes: ${pulse.totalUpvotes ?? 0} | /p/ Pages: ${pulse.publishedPagesCount ?? 0}`,
+        },
+        ...(stackStr ? [{ kind: 'out' as const, text: `Top Stack: ${stackStr}` }] : []),
+        ...(shiftStr ? [{ kind: 'out' as const, text: `Vibe Builder: ${shiftStr}` }] : [])
       );
       return;
     }

@@ -460,3 +460,92 @@ export function extractSocialHandleLabel(rawUrl: string, fallback: string): stri
     return fallback;
   }
 }
+
+export interface MemberAchievement {
+  id: string;
+  label: string;
+  description: string;
+  tone: 'amber' | 'emerald' | 'sky' | 'violet';
+}
+
+export function computeMemberAchievements(input: {
+  memberId: number;
+  projects: Array<{
+    rank?: number;
+    upvotes?: number;
+    topic?: string;
+    tech_stack?: string | null;
+    landing_slug?: string | null;
+  }>;
+  attendedCount: number;
+}): MemberAchievement[] {
+  const badges: MemberAchievement[] = [];
+  const totalProjects = input.projects.length;
+  const totalUpvotes = input.projects.reduce((sum, p) => sum + Number(p.upvotes ?? 0), 0);
+
+  if (input.memberId > 0 && input.memberId <= 20) {
+    badges.push({
+      id: 'genesis',
+      label: 'Genesis #001–020',
+      description: '20 builder gelombang awal KarawangDev.',
+      tone: 'amber',
+    });
+  }
+
+  if (totalProjects >= 1) {
+    badges.push({
+      id: 'first-ship',
+      label: 'First Ship',
+      description: 'Merilis karya open-source ke Showcase KarawangDev.',
+      tone: 'emerald',
+    });
+  }
+
+  if (input.projects.some((p) => Boolean(p.landing_slug))) {
+    badges.push({
+      id: 'landing-publisher',
+      label: 'Landing Publisher',
+      description: 'Memiliki halaman microsite /p/[slug] aktif.',
+      tone: 'sky',
+    });
+  }
+
+  if (input.projects.some((p) => Number(p.rank ?? 999) <= 3 && Number(p.upvotes ?? 0) > 0)) {
+    badges.push({
+      id: 'top-3-showcase',
+      label: 'Top 3 Showcase',
+      description: 'Karyanya menembus 3 besar ranking komunitas.',
+      tone: 'amber',
+    });
+  }
+
+  if (totalUpvotes >= 10 || input.projects.some((p) => Number(p.upvotes ?? 0) >= 5)) {
+    badges.push({
+      id: 'crowd-favorite',
+      label: 'Crowd Favorite',
+      description: 'Karya diapresiasi banyak developer Karawang.',
+      tone: 'violet',
+    });
+  }
+
+  const distinctTopics = new Set(input.projects.map((p) => p.topic).filter(Boolean));
+  if (distinctTopics.size >= 2 || totalProjects >= 3) {
+    badges.push({
+      id: 'polyglot',
+      label: 'Multi-Craft',
+      description: 'Membangun di beberapa kategori / banyak rilis aktif.',
+      tone: 'sky',
+    });
+  }
+
+  if (input.attendedCount >= 1) {
+    badges.push({
+      id: 'meetup-regular',
+      label: input.attendedCount >= 2 ? `Meetup x${input.attendedCount}` : 'Meetup Hadir',
+      description: `Tercatat check-in hadir di ${input.attendedCount} meetup KarawangDev.`,
+      tone: 'emerald',
+    });
+  }
+
+  return badges;
+}

@@ -117,6 +117,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   // Selected event for managing RSVPs
   const [rsvpInspectEvent, setRsvpInspectEvent] = useState<EventItem | null>(null);
   const [rsvpRows, setRsvpRows] = useState<AdminEventRsvpRow[]>([]);
+  const [rsvpCheckinCode, setRsvpCheckinCode] = useState<string | null>(null);
   const [rsvpLoading, setRsvpLoading] = useState(false);
 
   // Project filter
@@ -245,14 +246,21 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     setRsvpInspectEvent(ev);
     setRsvpLoading(true);
     setRsvpRows([]);
+    setRsvpCheckinCode(null);
     try {
       const res = await fetch(`/api/admin/event-rsvps?event_id=${ev.id}`);
-      const json = (await res.json()) as { ok?: boolean; rsvps?: AdminEventRsvpRow[]; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        rsvps?: AdminEventRsvpRow[];
+        checkinCode?: string | null;
+        error?: string;
+      };
       if (!res.ok || !json.ok) {
         setFeedback({ type: 'err', text: json.error || 'Gagal memuat peserta event.' });
         return;
       }
       setRsvpRows(json.rsvps ?? []);
+      setRsvpCheckinCode(json.checkinCode ?? null);
     } catch {
       setFeedback({ type: 'err', text: 'Gagal terhubung saat mengambil daftar RSVP.' });
     } finally {
@@ -1047,6 +1055,25 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
                       {rsvpInspectEvent.title}
                     </h3>
+                    {rsvpCheckinCode && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                        <span className="text-zinc-500">Kode Check-in Lokasi:</span>
+                        <code className="rounded bg-zinc-900 px-2 py-0.5 font-bold text-emerald-400">
+                          {rsvpCheckinCode}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const link = `${window.location.origin}/events?checkin=${encodeURIComponent(rsvpCheckinCode)}`;
+                            void navigator.clipboard?.writeText(link);
+                            setFeedback({ type: 'ok', text: `Link self check-in disalin: ${link}` });
+                          }}
+                          className="rounded border border-emerald-500/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                        >
+                          Salin Link Check-in
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button

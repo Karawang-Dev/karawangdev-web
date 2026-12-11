@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdminApi } from '../../../lib/admin';
 import {
   getAdminDashboardData,
+  getAdminEventCheckinCode,
   getAdminEventRsvps,
   updateAdminEventRsvp,
 } from '../../../lib/db';
@@ -22,8 +23,11 @@ export const GET: APIRoute = async ({ url, cookies, locals }) => {
     return jsonResponse({ error: 'Parameter event_id tidak valid.' }, 400);
   }
 
-  const rsvps = await getAdminEventRsvps(guard.db, eventId);
-  return jsonResponse({ ok: true, rsvps });
+  const [rsvps, checkinCode] = await Promise.all([
+    getAdminEventRsvps(guard.db, eventId),
+    getAdminEventCheckinCode(guard.db, eventId),
+  ]);
+  return jsonResponse({ ok: true, rsvps, checkinCode });
 };
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {

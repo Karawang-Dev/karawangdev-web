@@ -100,7 +100,8 @@ const softwareSchema =
 <BaseLayout
   title={pageTitle}
   description={pageDescription}
-  image={page?.hero_image_url || '/og-cover.png'}
+  image={page?.hero_image_url || (page ? `/api/og/project/${encodeURIComponent(page.slug)}.png` : '/og-cover.png')}
+  imageAlt={project ? `${project.name} — KarawangDev Showcase` : undefined}
   noindex={!view}
   structuredData={softwareSchema}
 >
