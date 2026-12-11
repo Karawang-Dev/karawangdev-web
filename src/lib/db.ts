@@ -1317,12 +1317,44 @@ export interface AdminMemberRow {
   project_count: number;
 }
 
+export type WebReleaseStatus = 'draft' | 'queued' | 'published';
+export type WebReleaseCategory = 'feature' | 'improvement' | 'fix' | 'ecosystem';
+
+export interface WebReleaseItem {
+  id: number;
+  version: string;
+  title: string;
+  summary: string;
+  highlights: string;
+  category: WebReleaseCategory;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: WebReleaseStatus;
+  published_at: string | null;
+  discord_announced_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminWebReleaseInput {
+  id?: number;
+  version: string;
+  title: string;
+  summary: string;
+  highlights: string;
+  category: WebReleaseCategory;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  status: WebReleaseStatus;
+}
+
 export interface AdminDashboardData {
   applications: PartnerApplicationItem[];
   partners: CommunityPartner[];
   events: EventItem[];
   projects: ProjectItem[];
   members: AdminMemberRow[];
+  releases: WebReleaseItem[];
 }
 
 export interface AdminPartnerInput {
@@ -1377,7 +1409,7 @@ export async function isMemberAdmin(db: D1Database, memberId: number): Promise<b
 }
 
 export async function getAdminDashboardData(db: D1Database): Promise<AdminDashboardData> {
-  const [applicationsRes, partnersRes, events, projectsRes, membersRes] = await Promise.all([
+  const [applicationsRes, partnersRes, events, projectsRes, membersRes, releasesRes] = await Promise.all([
     db
       .prepare(
         `SELECT id, organization_name, contact_name, contact_handle, website_url, category, notes, status, created_at
@@ -1419,6 +1451,17 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       )
       .all<AdminMemberRow>()
       .catch(() => ({ results: [] as AdminMemberRow[] })),
+    db
+      .prepare(
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+         FROM web_releases
+         ORDER BY
+           CASE status WHEN 'queued' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END,
+           COALESCE(published_at, created_at) DESC,
+           id DESC`
+      )
+      .all<WebReleaseItem>()
+      .catch(() => ({ results: [] as WebReleaseItem[] })),
   ]);
 
   return {
@@ -1427,6 +1470,7 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
     events,
     projects: projectsRes.results ?? [],
     members: membersRes.results ?? [],
+    releases: releasesRes.results ?? [],
   };
 }
 
@@ -1981,4 +2025,161 @@ export async function setMemberAdminRole(
     .prepare(`UPDATE members SET is_admin = ?, updated_at = datetime('now') WHERE id = ?`)
     .bind(isAdmin ? 1 : 0, memberId)
     .run();
+}
+
+export function parseReleaseHighlights(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
+    .filter((line) => line.length > 0)
+    .slice(0, 12);
+}
+
+export async function getPublishedWebReleases(
+  db: D1Database,
+  limit: number = 30
+): Promise<WebReleaseItem[]> {
+  try {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+    const { results } = await db
+      .prepare(
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+         FROM web_releases
+         WHERE status = 'published'
+         ORDER BY COALESCE(published_at, created_at) DESC, id DESC
+         LIMIT ?`
+      )
+      .bind(safeLimit)
+      .all<WebReleaseItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getLatestPublishedWebRelease(db: D1Database): Promise<WebReleaseItem | null> {
+  const rows = await getPublishedWebReleases(db, 1);
+  return rows[0] ?? null;
+}
+
+export async function getQueuedWebReleases(db: D1Database): Promise<WebReleaseItem[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+         FROM web_releases
+         WHERE status = 'queued'
+         ORDER BY id ASC`
+      )
+      .all<WebReleaseItem>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getWebReleaseById(
+  db: D1Database,
+  id: number
+): Promise<WebReleaseItem | null> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+         FROM web_releases
+         WHERE id = ?
+         LIMIT 1`
+      )
+      .bind(id)
+      .first<WebReleaseItem>();
+    return row ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function markWebReleasesPublished(
+  db: D1Database,
+  ids: number[],
+  announcedToDiscord: boolean
+): Promise<void> {
+  if (ids.length === 0) return;
+  for (const id of ids) {
+    await db
+      .prepare(
+        `UPDATE web_releases
+         SET status = 'published',
+             published_at = COALESCE(published_at, datetime('now')),
+             discord_announced_at = CASE WHEN ? = 1 THEN datetime('now') ELSE discord_announced_at END,
+             updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(announcedToDiscord ? 1 : 0, id)
+      .run();
+  }
+}
+
+export async function saveAdminWebRelease(
+  db: D1Database,
+  input: AdminWebReleaseInput
+): Promise<number> {
+  const publishedSql = input.status === 'published' ? `COALESCE(published_at, datetime('now'))` : `NULL`;
+
+  if (input.id) {
+    await db
+      .prepare(
+        `UPDATE web_releases
+         SET version = ?,
+             title = ?,
+             summary = ?,
+             highlights = ?,
+             category = ?,
+             cta_label = ?,
+             cta_url = ?,
+             status = ?,
+             published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, datetime('now')) ELSE NULL END,
+             updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(
+        input.version,
+        input.title,
+        input.summary,
+        input.highlights,
+        input.category,
+        input.ctaLabel,
+        input.ctaUrl,
+        input.status,
+        input.status,
+        input.id
+      )
+      .run();
+    return input.id;
+  }
+
+  const res = await db
+    .prepare(
+      `INSERT INTO web_releases (
+         version, title, summary, highlights, category, cta_label, cta_url, status, published_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${publishedSql})`
+    )
+    .bind(
+      input.version,
+      input.title,
+      input.summary,
+      input.highlights,
+      input.category,
+      input.ctaLabel,
+      input.ctaUrl,
+      input.status
+    )
+    .run();
+
+  return Number(res.meta?.last_row_id ?? 0);
+}
+
+export async function deleteAdminWebRelease(db: D1Database, id: number): Promise<void> {
+  await db.prepare('DELETE FROM web_releases WHERE id = ?').bind(id).run();
 }

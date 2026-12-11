@@ -4,7 +4,12 @@ import {
   getBuilderLeaderboard,
   getEvents,
   getMemberCount,
+  getQueuedWebReleases,
   getRankedMemberProjects,
+  getWebReleaseById,
+  markWebReleasesPublished,
+  parseReleaseHighlights,
+  type WebReleaseItem,
 } from './db';
 
 const COLOR_EMERALD = 0x10b981;
@@ -461,5 +466,155 @@ export async function sendWeeklyDigestToDiscord(
       projects: topProjects.length,
       upcomingEvents: upcomingReal.length,
     },
+  };
+}
+
+function formatReleaseUrl(rawUrl: string | null): string | null {
+  if (!rawUrl) return null;
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith('/')) return `${SITE_URL}${rawUrl}`;
+  return null;
+}
+
+function formatReleaseField(release: WebReleaseItem): DiscordEmbedField {
+  const highlights = parseReleaseHighlights(release.highlights);
+  const bullets = highlights.map((item) => `• ${item}`).join('\n');
+  const ctaUrl = formatReleaseUrl(release.cta_url);
+  const ctaLine = ctaUrl
+    ? `\n[${release.cta_label || 'Coba Fitur ↗'}](${ctaUrl})`
+    : '';
+  const body = [release.summary, bullets, ctaLine].filter(Boolean).join('\n');
+  const categoryTag =
+    release.category === 'fix'
+      ? 'FIX'
+      : release.category === 'improvement'
+        ? 'IMPROVEMENT'
+        : release.category === 'ecosystem'
+          ? 'ECOSYSTEM'
+          : 'NEW FEATURE';
+
+  return {
+    name: `[${release.version}] ${release.title} · ${categoryTag}`.slice(0, 256),
+    value: body.slice(0, 1020),
+    inline: false,
+  };
+}
+
+export async function sendWebReleaseAnnouncementToDiscord(
+  env: Env,
+  db: D1Database,
+  options?: { releaseId?: number }
+): Promise<{
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+  count: number;
+  versions: string[];
+}> {
+  let releases: WebReleaseItem[] = [];
+
+  if (options?.releaseId) {
+    const single = await getWebReleaseById(db, options.releaseId);
+    if (!single) {
+      return {
+        ok: false,
+        error: 'Entri changelog tidak ditemukan.',
+        count: 0,
+        versions: [],
+      };
+    }
+    releases = [single];
+  } else {
+    releases = await getQueuedWebReleases(db);
+  }
+
+  if (releases.length === 0) {
+    return {
+      ok: true,
+      skipped: true,
+      count: 0,
+      versions: [],
+    };
+  }
+
+  const changelogUrl = `${SITE_URL}/changelog`;
+  const single = releases.length === 1 ? releases[0] : null;
+  const headline = single
+    ? `🚀 **Update Web KarawangDev (${single.version})** — ${single.title}`
+    : `🚀 **KarawangDev Friday Ship Notes** — ${releases.length} pembaruan baru kini live di website!`;
+
+  let fields: DiscordEmbedField[];
+  if (single) {
+    const highlights = parseReleaseHighlights(single.highlights);
+    const ctaUrl = formatReleaseUrl(single.cta_url);
+    fields = [
+      ...(highlights.length > 0
+        ? [
+            {
+              name: 'Yang Baru di Rilis Ini',
+              value: highlights.map((item) => `• ${item}`).join('\n').slice(0, 1020),
+              inline: false,
+            },
+          ]
+        : []),
+      {
+        name: 'Tautan',
+        value: [
+          ctaUrl ? `[${single.cta_label || 'Coba Fitur ↗'}](${ctaUrl})` : null,
+          `[Semua Catatan Rilis (/changelog) ↗](${changelogUrl})`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        inline: false,
+      },
+    ];
+  } else {
+    fields = [
+      ...releases.slice(0, 8).map(formatReleaseField),
+      {
+        name: 'Release Log Lengkap',
+        value: `[Baca semua catatan rilis di /changelog ↗](${changelogUrl})`,
+        inline: false,
+      },
+    ];
+  }
+
+  const result = await postDiscordWebhook(env.DISCORD_WEBHOOK_ANNOUNCEMENTS, {
+    content: headline,
+    embeds: [
+      {
+        title: single
+          ? `${single.version} — ${single.title}`
+          : `Ship Notes (${releases.map((r) => r.version).join(' · ')})`,
+        url: changelogUrl,
+        description: single
+          ? single.summary.slice(0, 350)
+          : 'Rangkuman fitur, perbaikan, dan peningkatan terbaru ekosistem KarawangDev.com.',
+        color: COLOR_INDIGO,
+        fields,
+        thumbnail: { url: `${SITE_URL}/logo-square.png` },
+        footer: { text: 'KarawangDev Release Radar · Setiap Jumat 17:00 WIB' },
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error,
+      count: 0,
+      versions: [],
+    };
+  }
+
+  const ids = releases.map((r) => r.id);
+  await markWebReleasesPublished(db, ids, true);
+
+  return {
+    ok: true,
+    skipped: false,
+    count: releases.length,
+    versions: releases.map((r) => r.version),
   };
 }

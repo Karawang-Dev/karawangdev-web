@@ -1,0 +1,33 @@
+name: Weekly Community Digest (Monday 09:00 WIB)
+
+on:
+  schedule:
+    # 02:00 UTC = 09:00 WIB (Monday)
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+jobs:
+  digest:
+    name: Trigger Weekly Community Digest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/cron/weekly-digest
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::GitHub Secret CRON_SECRET belum diset di repository settings."
+            exit 1
+          fi
+          RESPONSE_BODY=$(mktemp)
+          STATUS=$(curl -sS -o "$RESPONSE_BODY" -w "%{http_code}" \
+            -X POST "https://karawangdev.com/api/cron/weekly-digest" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json")
+          echo "HTTP Status: $STATUS"
+          cat "$RESPONSE_BODY"
+          echo ""
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "::error::Endpoint mengembalikan HTTP $STATUS"
+            exit 1
+          fi

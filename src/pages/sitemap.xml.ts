@@ -29,6 +29,7 @@ export const GET: APIRoute = async ({ locals }) => {
     { path: '/leaderboard', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },
     { path: '/events', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },
     { path: '/milestones', changefreq: 'weekly', priority: '0.7', lastmod: today, image: null },
+    { path: '/changelog', changefreq: 'weekly', priority: '0.7', lastmod: today, image: null },
     { path: '/tree', changefreq: 'weekly', priority: '0.8', lastmod: today, image: null },
   ];
 

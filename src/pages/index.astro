@@ -8,19 +8,26 @@ import MemberSpotlight from '../components/MemberSpotlight.astro';
 import CommunityPartners from '../components/CommunityPartners.astro';
 import TopoShaderBackdrop from '../components/TopoShaderBackdrop.astro';
 import { getReferralCookie, getSessionUser } from '../lib/auth';
-import { getActivePartners, getAllActiveProjects, getBuilderLeaderboard, getEvents } from '../lib/db';
+import {
+  getActivePartners,
+  getAllActiveProjects,
+  getBuilderLeaderboard,
+  getEvents,
+  getLatestPublishedWebRelease,
+} from '../lib/db';
 import { getAchievedMilestones } from '../lib/milestones';
 
 const env = Astro.locals.runtime?.env;
 const db = env?.DB;
 
-const [user, builderMembers, events, activeProjects, partners, achievedMilestones] = await Promise.all([
+const [user, builderMembers, events, activeProjects, partners, achievedMilestones, latestRelease] = await Promise.all([
   getSessionUser(Astro.cookies, env?.SESSION_SECRET),
   db ? getBuilderLeaderboard(db) : Promise.resolve([]),
   db ? getEvents(db) : Promise.resolve([]),
   db ? getAllActiveProjects(db) : Promise.resolve([]),
   db ? getActivePartners(db) : Promise.resolve([]),
   db ? getAchievedMilestones(db) : Promise.resolve([]),
+  db ? getLatestPublishedWebRelease(db) : Promise.resolve(null),
 ]);
 const officialProjects = activeProjects.filter((p) => p.category === 'official');
 const memberProjects = activeProjects.filter((p) => p.category === 'member');
@@ -54,6 +61,33 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
             >
               Gabung via GitHub →
             </a>
+          </div>
+        )}
+
+        {latestRelease && (
+          <div
+            id="kd-whats-new-pill"
+            data-release-id={String(latestRelease.id)}
+            class="mb-5 inline-flex max-w-full items-center gap-2 self-start rounded-full border border-emerald-500/35 bg-white/80 px-3 py-1.5 font-mono text-[11px] text-zinc-800 shadow-sm backdrop-blur transition-colors hover:border-emerald-500/60 dark:bg-zinc-950/75 dark:text-zinc-200"
+          >
+            <a
+              href="/changelog"
+              class="inline-flex min-w-0 items-center gap-2 hover:text-emerald-700 dark:hover:text-emerald-300"
+            >
+              <span class="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                {latestRelease.version}
+              </span>
+              <span class="truncate">{latestRelease.title}</span>
+              <span class="shrink-0 text-emerald-600 dark:text-emerald-400">→</span>
+            </a>
+            <button
+              id="kd-whats-new-close"
+              type="button"
+              aria-label="Tutup banner update terbaru"
+              class="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+            >
+              ×
+            </button>
           </div>
         )}
 
@@ -230,4 +264,26 @@ const demoEventCount = events.filter((e) => Number(e.is_demo ?? 0) === 1).length
   </main>
 
   <Footer partners={partners} />
+
+  {latestRelease && (
+    <script is:inline>
+      (() => {
+        const pill = document.getElementById('kd-whats-new-pill');
+        const closeBtn = document.getElementById('kd-whats-new-close');
+        if (!pill) return;
+        const releaseId = pill.getAttribute('data-release-id') || '';
+        try {
+          if (localStorage.getItem('kd_dismissed_release') === releaseId) {
+            pill.classList.add('hidden');
+          }
+        } catch {}
+        closeBtn?.addEventListener('click', () => {
+          pill.classList.add('hidden');
+          try {
+            localStorage.setItem('kd_dismissed_release', releaseId);
+          } catch {}
+        });
+      })();
+    </script>
+  )}
 </BaseLayout>

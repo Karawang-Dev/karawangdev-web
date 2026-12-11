@@ -47,6 +47,7 @@ export const GET: APIRoute = async ({ locals }) => {
 - [Leaderboard Developer](${SITE_ORIGIN}/leaderboard): Peringkat builder berdasarkan kontribusi showcase dan aktivitas komunitas.
 - [Events & Partner Agenda](${SITE_ORIGIN}/events): Jadwal meetup teknologi, agenda Community Partner, dan form pengajuan kolaborasi partner.
 - [Milestones](${SITE_ORIGIN}/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
+- [Changelog & Release Notes](${SITE_ORIGIN}/changelog): Catatan rilis fitur terbaru (Friday Ship Notes) website KarawangDev.
 - [Link-in-Bio Hub (/tree)](${SITE_ORIGIN}/tree): Halaman ringkas tautan resmi komunitas untuk Instagram, LinkedIn, Developer Pass, dan Discord.
 
 ## Dokumen AI & Machine-Readable API

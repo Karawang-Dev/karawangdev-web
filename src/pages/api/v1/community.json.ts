@@ -6,6 +6,7 @@ import {
   getCommunityPulse,
   getEvents,
   getMemberCount,
+  getPublishedWebReleases,
   getRankedMemberProjects,
 } from '../../../lib/db';
 import { formatMemberCode } from '../../../lib/member';
@@ -25,7 +26,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ locals }) => {
   const db = locals.runtime?.env?.DB;
 
-  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events, pulse] = db
+  const [memberCount, officialProjects, rankedProjects, leaderboard, partners, events, pulse, releases] = db
     ? await Promise.all([
         getMemberCount(db),
         getActiveProjects(db, 'official'),
@@ -34,8 +35,9 @@ export const GET: APIRoute = async ({ locals }) => {
         getActivePartners(db),
         getEvents(db),
         getCommunityPulse(db),
+        getPublishedWebReleases(db, 10),
       ])
-    : [0, [], [], [], [], [], null];
+    : [0, [], [], [], [], [], null, []];
 
   const realUpcomingEvents = events.filter(
     (ev) => ev.status === 'upcoming' && Number(ev.is_demo) === 0
@@ -142,6 +144,15 @@ export const GET: APIRoute = async ({ locals }) => {
       rsvpEnabled: Number(ev.rsvp_enabled) === 1,
       partnerName: ev.partner_name,
       url: `${SITE_ORIGIN}/events/${encodeURIComponent(ev.slug)}`,
+    })),
+    changelog: releases.map((rel) => ({
+      id: rel.id,
+      version: rel.version,
+      title: rel.title,
+      summary: rel.summary,
+      category: rel.category,
+      publishedAt: rel.published_at,
+      url: `${SITE_ORIGIN}/changelog#release-${encodeURIComponent(rel.version.toLowerCase().replace(/[^a-z0-9.-]+/g, '-'))}`,
     })),
   };
 

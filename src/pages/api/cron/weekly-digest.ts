@@ -1,25 +1,12 @@
 import type { APIRoute } from 'astro';
-import { jsonResponse, requireAdminApi } from '../../../lib/admin';
+import { jsonResponse, requireCronOrAdmin } from '../../../lib/admin';
 import { sendWeeklyDigestToDiscord } from '../../../lib/discord';
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
-  const env = locals.runtime?.env;
-  if (!env?.DB) {
-    return jsonResponse({ error: 'Database belum dikonfigurasi.' }, 500);
-  }
+  const auth = await requireCronOrAdmin(request, cookies, locals.runtime?.env);
+  if (!auth.ok) return auth.response;
 
-  const cronSecret = env.CRON_SECRET?.trim();
-  const authHeader = request.headers.get('authorization') ?? '';
-  const isCronAuthorized = Boolean(
-    cronSecret && cronSecret.length >= 16 && authHeader === `Bearer ${cronSecret}`
-  );
-
-  if (!isCronAuthorized) {
-    const guard = await requireAdminApi(cookies, env);
-    if (!guard.ok) return guard.response;
-  }
-
-  const result = await sendWeeklyDigestToDiscord(env, env.DB);
+  const result = await sendWeeklyDigestToDiscord(auth.env, auth.db);
   if (!result.ok) {
     return jsonResponse({ error: result.error || 'Gagal mengirim Weekly Digest ke Discord.' }, 502);
   }

@@ -1,0 +1,198 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import { getSessionUser } from '../lib/auth';
+import {
+  getPublishedWebReleases,
+  parseReleaseHighlights,
+  type WebReleaseCategory,
+} from '../lib/db';
+import { SITE_ORIGIN } from '../lib/site';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const [user, releases] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db ? getPublishedWebReleases(db, 50) : Promise.resolve([]),
+]);
+
+const CATEGORY_META: Record<WebReleaseCategory, { label: string; badgeClass: string }> = {
+  feature: {
+    label: 'NEW FEATURE',
+    badgeClass:
+      'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  improvement: {
+    label: 'IMPROVEMENT',
+    badgeClass:
+      'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  },
+  fix: {
+    label: 'FIX',
+    badgeClass:
+      'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  ecosystem: {
+    label: 'ECOSYSTEM',
+    badgeClass:
+      'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  },
+};
+
+function formatReleaseDate(raw: string | null): string {
+  if (!raw) return 'Baru saja';
+  const parsed = new Date(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
+}
+
+const changelogSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Changelog & Release Notes — KarawangDev',
+  url: `${SITE_ORIGIN}/changelog`,
+  description:
+    'Catatan rilis fitur, perbaikan, dan pembaruan mingguan website komunitas developer KarawangDev.com.',
+};
+---
+
+<BaseLayout
+  title="Changelog & Release Notes | KarawangDev"
+  description="Catatan rilis mingguan (Friday Ship Notes) fitur baru, peningkatan performa, dan pembaruan ekosistem KarawangDev."
+  breadcrumbs={[{ name: 'Changelog' }]}
+  structuredData={changelogSchema}
+>
+  <Navbar user={user} activePath="/changelog" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-4xl px-4 sm:px-8">
+      <!-- Page Header -->
+      <div class="border-b border-zinc-200 pb-10 dark:border-white/10">
+        <p data-reveal style="--reveal-delay: 40ms" class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          SHIP NOTES // CHANGELOG
+        </p>
+        <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+          <span data-reveal="mask" style="--reveal-delay: 110ms" class="block">
+            <span class="mask-inner">Update Web</span>
+          </span>
+          <span data-reveal="mask" style="--reveal-delay: 190ms" class="block text-emerald-600 dark:text-emerald-400">
+            <span class="mask-inner">KarawangDev.</span>
+          </span>
+        </h1>
+        <p data-reveal style="--reveal-delay: 250ms" class="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+          Catatan rilis fitur baru dan pembaruan website KarawangDev. Rangkuman update otomatis diumumkan ke Discord setiap <strong>Jumat, 17:00 WIB</strong> jika ada rilis baru.
+        </p>
+
+        <div data-reveal style="--reveal-delay: 300ms" class="mt-6 flex flex-wrap items-center gap-3 font-mono text-[11px]">
+          <span class="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+            <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+            {releases.length} Rilis Tercatat
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-full border border-indigo-500/35 bg-indigo-500/10 px-3.5 py-1.5 font-semibold text-indigo-700 dark:text-indigo-300">
+            Friday Ship Notes · 17:00 WIB
+          </span>
+          <a
+            href="/go/discord"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white/80 px-3.5 py-1.5 font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-400"
+          >
+            Notifikasi via Discord ↗
+          </a>
+        </div>
+      </div>
+
+      <!-- Release Timeline -->
+      <section class="mt-12 space-y-6">
+        {releases.length === 0 ? (
+          <div class="rounded-3xl border border-dashed border-zinc-300 bg-white/80 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/15 dark:bg-zinc-950/60">
+            Belum ada catatan rilis yang dipublikasikan. Pantau pengumuman pertama hari Jumat pukul 17:00 WIB!
+          </div>
+        ) : (
+          releases.map((rel, idx) => {
+            const catMeta = CATEGORY_META[rel.category] ?? CATEGORY_META.feature;
+            const highlights = parseReleaseHighlights(rel.highlights);
+            const isExternalCta = Boolean(rel.cta_url && /^https?:\/\//i.test(rel.cta_url));
+            return (
+              <article
+                id={`release-${rel.version.toLowerCase().replace(/[^a-z0-9.-]+/g, '-')}`}
+                data-reveal
+                style={`--reveal-delay: ${Math.min(idx, 6) * 60}ms`}
+                class="rounded-3xl border border-zinc-200 bg-white/95 p-6 shadow-sm transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-zinc-950/90 dark:shadow-none sm:p-7"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                    <span class="rounded-full bg-zinc-950 px-3 py-1 font-bold text-zinc-50 dark:bg-emerald-400 dark:text-zinc-950">
+                      {rel.version}
+                    </span>
+                    <span class={`rounded-full border px-2.5 py-0.5 font-bold uppercase tracking-wider ${catMeta.badgeClass}`}>
+                      {catMeta.label}
+                    </span>
+                    {rel.discord_announced_at && (
+                      <span class="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                        Announced on Discord
+                      </span>
+                    )}
+                  </div>
+                  <time
+                    datetime={rel.published_at || rel.created_at}
+                    class="font-mono text-xs text-zinc-500 dark:text-zinc-400"
+                  >
+                    {formatReleaseDate(rel.published_at || rel.created_at)}
+                  </time>
+                </div>
+
+                <h2 class="mt-4 text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-2xl">
+                  {rel.title}
+                </h2>
+                <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {rel.summary}
+                </p>
+
+                {highlights.length > 0 && (
+                  <ul class="mt-4 space-y-2 border-t border-zinc-200/80 pt-4 text-sm text-zinc-700 dark:border-white/10 dark:text-zinc-300">
+                    {highlights.map((item) => (
+                      <li class="flex items-start gap-2.5">
+                        <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {rel.cta_url && (
+                  <div class="mt-5">
+                    <a
+                      href={rel.cta_url}
+                      target={isExternalCta ? '_blank' : undefined}
+                      rel={isExternalCta ? 'noopener noreferrer' : undefined}
+                      class="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 font-mono text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                    >
+                      <span>{rel.cta_label || 'Coba Fitur'}</span>
+                      <span>{isExternalCta ? '↗' : '→'}</span>
+                    </a>
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+      </section>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

@@ -1,0 +1,34 @@
+name: Friday Release Notes (17:00 WIB)
+
+on:
+  schedule:
+    # 10:00 UTC = 17:00 WIB (Friday)
+    - cron: '0 10 * * 5'
+  workflow_dispatch:
+
+jobs:
+  announce:
+    name: Trigger Web Update Announcement
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/cron/web-announcement
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::GitHub Secret CRON_SECRET belum diset di repository settings."
+            exit 1
+          fi
+          RESPONSE_BODY=$(mktemp)
+          STATUS=$(curl -sS -o "$RESPONSE_BODY" -w "%{http_code}" \
+            -X POST "https://karawangdev.com/api/cron/web-announcement" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP Status: $STATUS"
+          cat "$RESPONSE_BODY"
+          echo ""
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "::error::Endpoint mengembalikan HTTP $STATUS"
+            exit 1
+          fi

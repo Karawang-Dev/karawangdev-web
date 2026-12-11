@@ -9,8 +9,10 @@ import {
   Handshake,
   Inbox,
   MapPin,
+  Megaphone,
   Pencil,
   Plus,
+  Send,
   Shield,
   ShieldCheck,
   Trash2,
@@ -22,11 +24,14 @@ import type {
   AdminEventRsvpRow,
   CommunityPartner,
   EventItem,
+  WebReleaseCategory,
+  WebReleaseItem,
+  WebReleaseStatus,
 } from '../lib/db';
 import { getShowcaseTopicMeta, SHOWCASE_TOPICS } from '../lib/showcase';
 import EventVenueMap from './EventVenueMap';
 
-type TabKey = 'applications' | 'partners' | 'events' | 'projects' | 'members';
+type TabKey = 'applications' | 'partners' | 'events' | 'releases' | 'projects' | 'members';
 
 interface Props {
   initialData: AdminDashboardData;
@@ -123,9 +128,25 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   // Project filter
   const [projectFilter, setProjectFilter] = useState<'all' | 'official' | 'member'>('all');
 
+  // Web Release / Changelog form state
+  const [editingReleaseId, setEditingReleaseId] = useState<number | null>(null);
+  const [releaseVersion, setReleaseVersion] = useState('');
+  const [releaseTitle, setReleaseTitle] = useState('');
+  const [releaseSummary, setReleaseSummary] = useState('');
+  const [releaseHighlights, setReleaseHighlights] = useState('');
+  const [releaseCategory, setReleaseCategory] = useState<WebReleaseCategory>('feature');
+  const [releaseStatus, setReleaseStatus] = useState<WebReleaseStatus>('queued');
+  const [releaseCtaLabel, setReleaseCtaLabel] = useState('');
+  const [releaseCtaUrl, setReleaseCtaUrl] = useState('');
+
   const pendingCount = useMemo(
     () => data.applications.filter((a) => a.status === 'pending').length,
     [data.applications]
+  );
+
+  const queuedReleaseCount = useMemo(
+    () => (data.releases ?? []).filter((r) => r.status === 'queued').length,
+    [data.releases]
   );
 
   const filteredProjects = useMemo(() => {
@@ -396,10 +417,106 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     }
   }
 
+  function resetReleaseForm() {
+    setEditingReleaseId(null);
+    setReleaseVersion('');
+    setReleaseTitle('');
+    setReleaseSummary('');
+    setReleaseHighlights('');
+    setReleaseCategory('feature');
+    setReleaseStatus('queued');
+    setReleaseCtaLabel('');
+    setReleaseCtaUrl('');
+  }
+
+  function startEditRelease(rel: WebReleaseItem) {
+    setEditingReleaseId(rel.id);
+    setReleaseVersion(rel.version);
+    setReleaseTitle(rel.title);
+    setReleaseSummary(rel.summary);
+    setReleaseHighlights(rel.highlights || '');
+    setReleaseCategory(rel.category || 'feature');
+    setReleaseStatus(rel.status || 'queued');
+    setReleaseCtaLabel(rel.cta_label || '');
+    setReleaseCtaUrl(rel.cta_url || '');
+    setTab('releases');
+  }
+
+  async function handleReleaseSubmit(e: React.SyntheticEvent) {
+    e.preventDefault();
+    const ok = await callAdminApi(
+      '/api/admin/releases',
+      {
+        action: 'save',
+        id: editingReleaseId,
+        version: releaseVersion,
+        title: releaseTitle,
+        summary: releaseSummary,
+        highlights: releaseHighlights,
+        category: releaseCategory,
+        status: releaseStatus,
+        cta_label: releaseCtaLabel,
+        cta_url: releaseCtaUrl,
+      },
+      'save-release',
+      editingReleaseId
+        ? 'Catatan rilis berhasil diperbarui.'
+        : releaseStatus === 'queued'
+          ? 'Catatan rilis ditambahkan ke antrean Jumat 17:00 WIB.'
+          : 'Catatan rilis berhasil disimpan.'
+    );
+    if (ok) resetReleaseForm();
+  }
+
+  async function handleSendWebAnnouncement(releaseId?: number) {
+    const key = releaseId ? `announce-release-${releaseId}` : 'web-announcement';
+    setBusyKey(key);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/cron/web-announcement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(releaseId ? { id: releaseId } : {}),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        skipped?: boolean;
+        count?: number;
+        versions?: string[];
+        error?: string;
+        data?: AdminDashboardData;
+      };
+      if (!res.ok || !json.ok) {
+        setFeedback({ type: 'err', text: json.error || 'Gagal mengirim pengumuman update web ke Discord.' });
+        return;
+      }
+      if (json.data) {
+        setData(json.data);
+      }
+      if (json.skipped) {
+        setFeedback({
+          type: 'ok',
+          text: 'Tidak ada update berstatus queued — pengumuman Jumat di-skip agar Discord tidak spam.',
+        });
+      } else {
+        const vers = json.versions?.join(', ') || '';
+        setFeedback({
+          type: 'ok',
+          text: `Update web (${vers}) berhasil diumumkan ke Discord (#announcements) dan dipublikasikan ke /changelog!`,
+        });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi endpoint pengumuman update web.' });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   const tabs: { key: TabKey; label: string; count: number; badge?: number; icon: React.ReactNode }[] = [
     { key: 'applications', label: 'Pengajuan Partner', count: data.applications.length, badge: pendingCount, icon: <Inbox className="h-3.5 w-3.5" /> },
     { key: 'partners', label: 'Partners', count: data.partners.length, icon: <Handshake className="h-3.5 w-3.5" /> },
     { key: 'events', label: 'Events', count: data.events.length, icon: <CalendarPlus className="h-3.5 w-3.5" /> },
+    { key: 'releases', label: 'Changelog & Rilis', count: (data.releases ?? []).length, badge: queuedReleaseCount, icon: <Megaphone className="h-3.5 w-3.5" /> },
     { key: 'projects', label: 'Showcase Projects', count: data.projects.length, icon: <FolderGit2 className="h-3.5 w-3.5" /> },
     { key: 'members', label: 'Members', count: data.members.length, icon: <Users className="h-3.5 w-3.5" /> },
   ];
@@ -454,24 +571,39 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
         </div>
       )}
 
-      {/* Discord Digest Bar */}
+      {/* Discord Digest & Release Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3 dark:bg-indigo-500/10">
         <div className="text-xs">
           <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-            Integrasi Webhook Discord Aktif
+            Integrasi Webhook &amp; Jadwal Otomatis Discord
           </p>
           <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">
-            Notif Showcase, Event baru, &amp; Admin Ops berjalan otomatis. Weekly Digest dijadwalkan setiap Senin 09:00 WIB atau bisa dikirim manual.
+            Weekly Digest otomatis <strong>Senin 09:00 WIB</strong>. Friday Ship Notes (Update Web) otomatis <strong>Jumat 17:00 WIB</strong> (auto-skip jika antrean kosong).
           </p>
         </div>
-        <button
-          type="button"
-          disabled={busyKey !== null}
-          onClick={handleSendWeeklyDigest}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#4752C4] disabled:opacity-50"
-        >
-          {busyKey === 'weekly-digest' ? 'Mengirim...' : 'Kirim Weekly Digest Sekarang'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busyKey !== null}
+            onClick={() => handleSendWebAnnouncement()}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
+          >
+            <Megaphone className="h-3.5 w-3.5" />
+            <span>
+              {busyKey === 'web-announcement'
+                ? 'Mengirim...'
+                : `Kirim Update Jumat${queuedReleaseCount > 0 ? ` (${queuedReleaseCount})` : ''}`}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={busyKey !== null}
+            onClick={handleSendWeeklyDigest}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#4752C4] disabled:opacity-50"
+          >
+            {busyKey === 'weekly-digest' ? 'Mengirim...' : 'Kirim Weekly Digest'}
+          </button>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
@@ -1287,6 +1419,260 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 3B: Changelog & Web Releases */}
+      {tab === 'releases' && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleReleaseSubmit}
+            className="space-y-4 rounded-2xl border border-zinc-200 bg-white/90 p-5 dark:border-white/10 dark:bg-zinc-950/80 lg:col-span-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-100">
+                {editingReleaseId ? 'Edit Catatan Rilis' : 'Tulis Update Web Baru'}
+              </h2>
+              {editingReleaseId && (
+                <button
+                  type="button"
+                  onClick={resetReleaseForm}
+                  className="font-mono text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                >
+                  Batal Edit
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Versi / Kode Rilis *</label>
+                  <input
+                    required
+                    value={releaseVersion}
+                    onChange={(e) => setReleaseVersion(e.target.value)}
+                    placeholder="Contoh: v2.5.0"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Kategori</label>
+                  <select
+                    value={releaseCategory}
+                    onChange={(e) => setReleaseCategory(e.target.value as WebReleaseCategory)}
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  >
+                    <option value="feature">New Feature</option>
+                    <option value="improvement">Improvement</option>
+                    <option value="fix">Bug Fix</option>
+                    <option value="ecosystem">Ecosystem</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Judul Update *</label>
+                <input
+                  required
+                  value={releaseTitle}
+                  onChange={(e) => setReleaseTitle(e.target.value)}
+                  placeholder="Contoh: Friday Ship Notes & Halaman /changelog"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Ringkasan Singkat *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={releaseSummary}
+                  onChange={(e) => setReleaseSummary(e.target.value)}
+                  placeholder="Jelaskan manfaat utama update ini untuk member..."
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">
+                  Poin Highlights (1 baris = 1 bullet)
+                </label>
+                <textarea
+                  rows={4}
+                  value={releaseHighlights}
+                  onChange={(e) => setReleaseHighlights(e.target.value)}
+                  placeholder={'Halaman /changelog publik\nPengumuman otomatis tiap Jumat 17:00 WIB\nBanner What\'s New di halaman utama'}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">Label Tombol CTA (opsional)</label>
+                  <input
+                    value={releaseCtaLabel}
+                    onChange={(e) => setReleaseCtaLabel(e.target.value)}
+                    placeholder="Contoh: Coba Sekarang"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] text-zinc-500">URL CTA (opsional)</label>
+                  <input
+                    value={releaseCtaUrl}
+                    onChange={(e) => setReleaseCtaUrl(e.target.value)}
+                    placeholder="/showcase atau https://..."
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-mono text-[11px] text-zinc-500">Status Publikasi</label>
+                <select
+                  value={releaseStatus}
+                  onChange={(e) => setReleaseStatus(e.target.value as WebReleaseStatus)}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900"
+                >
+                  <option value="queued">Queued (Otomatis diumumkan Jumat 17:00 WIB)</option>
+                  <option value="draft">Draft (Disimpan dulu, belum dijadwalkan)</option>
+                  <option value="published">Published (Langsung tampil di /changelog)</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyKey !== null}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 font-mono text-xs font-bold uppercase text-white hover:bg-emerald-600 disabled:opacity-50 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {editingReleaseId ? 'Simpan Perubahan Rilis' : 'Simpan Catatan Rilis'}
+            </button>
+          </form>
+
+          <div className="space-y-3 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white/80 px-4 py-3 text-xs dark:border-white/10 dark:bg-zinc-950/70">
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Halaman publik: <a href="/changelog" target="_blank" rel="noopener noreferrer" className="font-mono font-bold text-emerald-600 hover:underline dark:text-emerald-400">/changelog ↗</a> · Antrean aktif Jumat 17:00 WIB: <strong>{queuedReleaseCount}</strong>
+              </p>
+              {queuedReleaseCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busyKey !== null}
+                  onClick={() => handleSendWebAnnouncement()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 font-mono text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Send className="h-3 w-3" /> Announce Semua Antrean
+                </button>
+              )}
+            </div>
+
+            {(data.releases ?? []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center font-mono text-xs text-zinc-500 dark:border-white/15">
+                Belum ada catatan rilis di database.
+              </div>
+            ) : (
+              (data.releases ?? []).map((rel) => (
+                <div
+                  key={rel.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80 sm:flex-row sm:items-start"
+                >
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-zinc-950 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white dark:bg-emerald-400 dark:text-zinc-950">
+                        {rel.version}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                          rel.status === 'queued'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : rel.status === 'published'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                        }`}
+                      >
+                        {rel.status === 'queued' ? 'antre jumat' : rel.status}
+                      </span>
+                      <span className="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-500 dark:border-white/10">
+                        {rel.category}
+                      </span>
+                      {rel.discord_announced_at && (
+                        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-700 dark:text-indigo-300">
+                          Discord Sent
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">{rel.title}</h3>
+                    <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">{rel.summary}</p>
+                    {rel.cta_url && (
+                      <p className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                        CTA: {rel.cta_label || 'Coba'} → {rel.cta_url}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => handleSendWebAnnouncement(rel.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-indigo-500/40 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-indigo-700 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-300"
+                      title="Publish ke /changelog dan kirim ke Discord #announcements"
+                    >
+                      <Send className="h-3 w-3" /> {rel.discord_announced_at ? 'Kirim Ulang' : 'Announce'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        callAdminApi(
+                          '/api/admin/releases',
+                          {
+                            action: 'set_status',
+                            id: rel.id,
+                            status: rel.status === 'queued' ? 'draft' : 'queued',
+                          },
+                          `rel-queue-${rel.id}`,
+                          rel.status === 'queued'
+                            ? `${rel.version} dipindahkan ke Draft.`
+                            : `${rel.version} dijadwalkan untuk pengumuman Jumat 17:00 WIB.`
+                        )
+                      }
+                      className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/10"
+                    >
+                      {rel.status === 'queued' ? 'Ke Draft' : 'Antre Jumat'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => startEditRelease(rel)}
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-3 py-1 font-mono text-[11px] hover:border-emerald-500/60 dark:border-white/15"
+                    >
+                      <Pencil className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        callAdminApi(
+                          '/api/admin/releases',
+                          { action: 'delete', id: rel.id },
+                          `rel-del-${rel.id}`,
+                          `Catatan rilis ${rel.version} dihapus.`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-red-500/30 px-2.5 py-1 font-mono text-[11px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                      title="Hapus catatan rilis"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
       )}

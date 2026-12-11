@@ -17,6 +17,15 @@ export function cleanHttpUrl(value: unknown, maxLen: number = 240): string | nul
   return trimmed;
 }
 
+export function cleanActionUrl(value: unknown, maxLen: number = 240): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().slice(0, maxLen);
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return null;
+}
+
 export function cleanRequiredText(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLen);
@@ -58,4 +67,34 @@ export async function requireAdminApi(
   }
 
   return { ok: true, db: runtimeEnv.DB, user };
+}
+
+export async function requireCronOrAdmin(
+  request: Request,
+  cookies: AstroCookies,
+  runtimeEnv: Env | undefined
+): Promise<
+  | { ok: true; env: Env; db: D1Database; viaCron: boolean }
+  | { ok: false; response: Response }
+> {
+  if (!runtimeEnv?.DB) {
+    return {
+      ok: false,
+      response: jsonResponse({ error: 'Database belum dikonfigurasi.' }, 500),
+    };
+  }
+
+  const cronSecret = runtimeEnv.CRON_SECRET?.trim();
+  const authHeader = request.headers.get('authorization') ?? '';
+  const isCronAuthorized = Boolean(
+    cronSecret && cronSecret.length >= 16 && authHeader === `Bearer ${cronSecret}`
+  );
+
+  if (isCronAuthorized) {
+    return { ok: true, env: runtimeEnv, db: runtimeEnv.DB, viaCron: true };
+  }
+
+  const guard = await requireAdminApi(cookies, runtimeEnv);
+  if (!guard.ok) return guard;
+  return { ok: true, env: runtimeEnv, db: guard.db, viaCron: false };
 }
