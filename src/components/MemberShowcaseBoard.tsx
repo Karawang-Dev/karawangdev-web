@@ -678,7 +678,7 @@ export default function MemberShowcaseBoard({
                       href={project.repo_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center whitespace-nowrap px-1 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-600 hover:underline dark:text-emerald-400"
+                      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-zinc-300 bg-zinc-100/80 px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-700 transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/15 dark:bg-white/5 dark:text-zinc-300 dark:hover:text-emerald-300"
                     >
                       Repo ↗
                     </a>
