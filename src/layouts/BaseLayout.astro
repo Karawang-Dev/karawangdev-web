@@ -347,6 +347,17 @@ const allSchemas = [
     </style>
   </head>
   <body class="min-h-screen bg-[#f5f6f4] text-zinc-900 transition-colors duration-300 antialiased selection:bg-emerald-500/25 selection:text-emerald-900 dark:bg-[#050507] dark:text-zinc-100 dark:selection:bg-emerald-500/30 dark:selection:text-emerald-200">
+    <Fragment
+      set:html={`<!--
+  ╔════════════════════════════════════════════════════════════════╗
+  ║  KARAWANGDEV // INSPECT ELEMENT PATROL                         ║
+  ║  Woyyy mau ngapain buka Inspect Element?                       ║
+  ║  Lagi nyari bug, ngintip grid CSS, atau cuma gabut?            ║
+  ║  Buka tab Console ya — ketik "ngapain" atau "karawang"!        ║
+  ╚════════════════════════════════════════════════════════════════╝
+-->`}
+    />
+
     <!-- Accessibility Skip Navigation Link -->
     <a
       href="#main-content"
@@ -648,5 +659,214 @@ const allSchemas = [
       aria-hidden="true"
       class="pointer-events-none fixed left-0 top-0 z-[91] h-1.5 w-1.5 rounded-full bg-emerald-600 opacity-0 shadow-[0_0_8px_rgba(16,185,129,0.85)] transition-opacity duration-150 will-change-transform dark:bg-emerald-400"
     ></div>
+
+    <script>
+      (() => {
+        const w = window as unknown as Window & Record<string, unknown>;
+        if (w.__kdConsoleBooted) return;
+        w.__kdConsoleBooted = true;
+
+        const BADGE_MAIN =
+          'background:#059669;color:#ecfdf5;font-weight:800;padding:4px 10px;border-radius:6px;font-family:monospace;font-size:12px;';
+        const BADGE_AMBER =
+          'background:#d97706;color:#fffbeb;font-weight:700;padding:3px 8px;border-radius:5px;font-family:monospace;font-size:11px;';
+        const TEXT_SUB =
+          'color:#a1a1aa;font-family:monospace;font-size:12px;line-height:1.5;';
+        const TEXT_ACCENT =
+          'color:#34d399;font-weight:700;font-family:monospace;font-size:12px;';
+
+        const ROASTS = [
+          'Deploy jam 5 sore hari Jumat dekat Galuh Mas = uji nyali level principal engineer.',
+          'Macet exit tol Karawang Timur masih kalah berat sama folder node_modules kamu.',
+          'Bilangnya "cuma refactor sebentar", tahu-tahu 47 file berubah tanpa unit test.',
+          'Nulis "// TODO: rapihin nanti" dari 2024, sekarang masih nongkrong di production.',
+          'Buka Inspect Element di situs komunitas bukannya tidur, ngopi dulu sana.',
+          'Fix bug di production langsung tanpa staging? Respect, tapi tolong jangan pas demo meetup.',
+        ];
+
+        const openSecretShell = () => {
+          w.__kdOpenTerminal = true;
+          window.dispatchEvent(new CustomEvent('kd-terminal:open'));
+          console.log('%c[SHELL] Terminal rahasia dibuka di layar! (Esc buat nutup)', TEXT_ACCENT);
+          return 'Terminal triggered.';
+        };
+
+        const runRoast = () => {
+          const line = ROASTS[Math.floor(Math.random() * ROASTS.length)];
+          console.log('%cROAST OF THE DAY', BADGE_AMBER);
+          console.log(`%c"${line}"`, TEXT_ACCENT);
+          return line;
+        };
+
+        const runParty = () => {
+          const colors = ['#10b981', '#34d399', '#f59e0b', '#38bdf8', '#f43f5e'];
+          for (let i = 0; i < 36; i++) {
+            const dot = document.createElement('span');
+            dot.setAttribute('aria-hidden', 'true');
+            dot.style.cssText = [
+              'position:fixed',
+              `left:${Math.random() * 100}vw`,
+              'top:-12px',
+              `width:${6 + Math.random() * 6}px`,
+              `height:${6 + Math.random() * 6}px`,
+              `background:${colors[i % colors.length]}`,
+              'border-radius:2px',
+              'z-index:99999',
+              'pointer-events:none',
+              `transition:transform ${900 + Math.random() * 700}ms cubic-bezier(.2,.8,.3,1), opacity 1.4s ease`,
+            ].join(';');
+            document.body.appendChild(dot);
+            requestAnimationFrame(() => {
+              dot.style.transform = `translate(${(Math.random() - 0.5) * 220}px, ${window.innerHeight + 60}px) rotate(${Math.random() * 720}deg)`;
+              dot.style.opacity = '0';
+            });
+            setTimeout(() => dot.remove(), 1700);
+          }
+          console.log('%c🎉 Konfeti meluncur di layar! Cek viewport webnya.', TEXT_ACCENT);
+          return 'Party launched!';
+        };
+
+        const runGacha = () => {
+          console.log('%c[GACHA] Mengambil 1 karya acak member KarawangDev...', TEXT_SUB);
+          fetch('/api/v1/community.json')
+            .then(
+              (r) =>
+                (r.ok ? r.json() : null) as Promise<{
+                  projects?: Array<{
+                    name?: string;
+                    author?: string;
+                    description?: string;
+                    repo_url?: string;
+                  }>;
+                } | null>
+            )
+            .then((data) => {
+              const projects = Array.isArray(data?.projects) ? data.projects : [];
+              if (!projects.length) {
+                console.log('%cBelum ada data showcase.', TEXT_SUB);
+                return;
+              }
+              const pick = projects[Math.floor(Math.random() * projects.length)];
+              console.log('%cGACHA REPO PICK', BADGE_MAIN);
+              console.log(
+                `%c${pick.name} — oleh @${pick.author || 'member'}\n%c${pick.description || '-'}\nRepo: ${pick.repo_url || '-'}`,
+                TEXT_ACCENT,
+                TEXT_SUB
+              );
+            })
+            .catch(() => {
+              console.log('%cGagal narik gacha showcase sekarang.', TEXT_SUB);
+            });
+          return 'Mengundi repo showcase... tunggu sebentar 👀';
+        };
+
+        const replyNgintip = () => {
+          console.log('%cTERTANGKAP BASAH', BADGE_AMBER);
+          console.log(
+            '%cWoyyy mau ngapain buka Inspect Element?! 🤨\n' +
+              '• Lagi nyontek CSS Tailwind? Gas aja, open-source kok → https://github.com/karawangdev/karawangdev-web\n' +
+              '• Mau mainan langsung di Console? Panggil salah satu perintah ini:\n' +
+              '  1. %cterminal()%c  -> buka shell rahasia di layar\n' +
+              '  2. %cgacha()%c     -> undi 1 repo showcase member random\n' +
+              '  3. %croast()%c     -> minta roasting ala dev Karawang\n' +
+              '  4. %cparty()%c     -> tembak konfeti ke halaman\n' +
+              '  5. %ckarawang%c    -> lihat semua helper (source, join, dll)',
+            TEXT_SUB,
+            TEXT_ACCENT,
+            TEXT_SUB,
+            TEXT_ACCENT,
+            TEXT_SUB,
+            TEXT_ACCENT,
+            TEXT_SUB,
+            TEXT_ACCENT,
+            TEXT_SUB,
+            TEXT_ACCENT,
+            TEXT_SUB
+          );
+          return 'Coba jalankan: terminal() | gacha() | roast() | party()';
+        };
+
+        const api = {
+          ngintip: replyNgintip,
+          ngapain: replyNgintip,
+          terminal: openSecretShell,
+          gacha: runGacha,
+          roast: runRoast,
+          party: runParty,
+          source: () => {
+            console.log('%cRepo resmi: https://github.com/karawangdev/karawangdev-web', TEXT_ACCENT);
+            return 'https://github.com/karawangdev/karawangdev-web';
+          },
+          join: () => {
+            console.log('%cDaftar / Login GitHub: https://karawangdev.com/api/auth/login', TEXT_ACCENT);
+            return 'https://karawangdev.com/api/auth/login';
+          },
+        };
+
+        w.karawang = api;
+
+        // Expose short callable global commands (functions avoid browser DevTools eager-eval side effects)
+        const defineGlobalCmd = (name: string, fn: () => string) => {
+          if (Object.prototype.hasOwnProperty.call(window, name)) return;
+          try {
+            Object.defineProperty(window, name, {
+              configurable: true,
+              enumerable: false,
+              writable: true,
+              value: fn,
+            });
+          } catch {}
+        };
+
+        defineGlobalCmd('ngapain', replyNgintip);
+        defineGlobalCmd('ngintip', replyNgintip);
+        defineGlobalCmd('terminal', openSecretShell);
+        defineGlobalCmd('gacha', runGacha);
+        defineGlobalCmd('roast', runRoast);
+        defineGlobalCmd('party', runParty);
+
+        // Greeting awal saat Console dibuka
+        console.log('%cKARAWANGDEV // CONSOLE PATROL', BADGE_MAIN);
+        console.log(
+          '%cWoyyy mau ngapain buka Inspect Element? 👀\n' +
+            'Kalau gabut atau penasaran, coba jalankan %cngapain()%c, %croast()%c, %cgacha()%c, %cparty()%c, atau %cterminal()%c di sini.\n' +
+            '(Pssst: di halaman webnya juga bisa tekan %cCtrl/Cmd+K%c atau ketik %csudo%c!)',
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB,
+          TEXT_ACCENT,
+          TEXT_SUB
+        );
+
+        // Deteksi tambahan jika DevTools dibuka mendadak saat halaman sudah terbuka
+        const isDockedOpen = () =>
+          window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160;
+        let wasOpen = isDockedOpen();
+        let greetedOnDock = false;
+        window.addEventListener('resize', () => {
+          const openNow = isDockedOpen();
+          if (openNow && !wasOpen && !greetedOnDock) {
+            greetedOnDock = true;
+            console.log(
+              '%c[RADAR] Ehh ketauan baru buka Inspect Element! Mau nyari apa hayoo? Ketik %cngapain()%c buat ngobrol.',
+              TEXT_SUB,
+              TEXT_ACCENT,
+              TEXT_SUB
+            );
+          }
+          wasOpen = openNow;
+        });
+      })();
+    </script>
   </body>
 </html>
