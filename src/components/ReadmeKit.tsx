@@ -16,7 +16,7 @@ interface ReadmeKitProps {
   showcaseProjects?: ReadmeShowcaseItem[];
 }
 
-type VariantKey = 'card' | 'tag' | 'built' | 'showcase';
+type VariantKey = 'card' | 'achievements' | 'tag' | 'built' | 'showcase';
 type SnippetMode = 'dark' | 'light' | 'auto';
 type ShowcaseBadgeStyle = 'pill' | 'card';
 
@@ -24,6 +24,10 @@ const VARIANT_META: Record<VariantKey, { title: string; subtitle: string }> = {
   card: {
     title: 'Developer Pass Card',
     subtitle: 'Kartu identitas lengkap untuk README profil GitHub',
+  },
+  achievements: {
+    title: 'Achievement Badges',
+    subtitle: 'Koleksi medali Bronze/Silver/Gold & role komunitas ala GitHub Trophy',
   },
   tag: {
     title: 'Serial Member Pill',
@@ -165,8 +169,8 @@ export default function ReadmeKit({
         </div>
       </div>
 
-      {/* 2x2 Variant Selector Grid */}
-      <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Variant Selector Grid */}
+      <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         {(Object.keys(VARIANT_META) as VariantKey[]).map((key) => {
           const active = variant === key;
           return (

@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import RepoPicker from '../../components/RepoPicker';
+import MemberBadgesShowcase from '../../components/MemberBadgesShowcase.astro';
 import { BorderBeam } from '../../components/magicui/border-beam';
 import { getSessionUser } from '../../lib/auth';
 import { SITE_ORIGIN } from '../../lib/site';
@@ -13,7 +14,7 @@ import {
   getRankedMemberProjects,
 } from '../../lib/db';
 import {
-  computeMemberAchievements,
+  computeMemberBadgeCatalog,
   extractSocialHandleLabel,
   formatJoinDate,
   formatMemberCode,
@@ -78,13 +79,23 @@ const archetype = member
   : null;
 const codingShift = getKarawangCodingShift();
 const activeVibe = member?.vibe?.trim() || codingShift.code;
-const achievements = member
-  ? computeMemberAchievements({
+const hasCompleteProfile = Boolean(
+  member?.role?.trim() && member?.zone?.trim() && member?.skills?.trim() && member?.bio?.trim()
+);
+const badgeCatalog = member
+  ? computeMemberBadgeCatalog({
       memberId: member.id,
+      isAdmin: member.is_admin,
+      communityBadgesRaw: member.community_badges,
+      hasCompleteProfile,
+      hasAffiliation: Boolean(member.affiliation?.trim()),
       projects: displayedProjects,
       attendedCount: attendedEvents.length,
+      upvotesGiven: builderEntry?.upvotes_given ?? 0,
+      referralCount: builderEntry?.referral_count ?? 0,
+      builderRank: builderEntry?.builder_rank ?? null,
     })
-  : [];
+  : null;
 const siteOrigin = Astro.url.origin;
 const pageTitle = member
   ? `${member.name || '@' + member.username} (${memberCode}) — KarawangDev`
@@ -196,6 +207,25 @@ const profileSchema = member
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
+                  {badgeCatalog?.roleBadges
+                    .filter((r) => r.id === 'founder' || r.id === 'core_team' || r.id === 'speaker' || r.id === 'maintainer')
+                    .map((role) => (
+                      <span
+                        title={role.description}
+                        class:list={[
+                          'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
+                          role.tone === 'gold'
+                            ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            : role.tone === 'violet'
+                              ? 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                              : role.tone === 'sky'
+                                ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                        ]}
+                      >
+                        {role.shortLabel}
+                      </span>
+                    ))}
                   {affiliationMeta ? (
                     <span
                       title={affiliationMeta.description}
@@ -398,33 +428,35 @@ const profileSchema = member
                     </div>
                   )}
 
-                  <!-- Automatic Achievements -->
-                  {achievements.length > 0 && (
+                  <!-- Quick Badges Strip -->
+                  {badgeCatalog && (badgeCatalog.unlockedAchievements.length > 0 || badgeCatalog.roleBadges.length > 0) && (
                     <div class="mt-3 flex flex-wrap items-center gap-1.5">
                       <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400 mr-1">
                         Badges:
                       </span>
-                      {achievements.map((badge) => {
-                        const toneCls =
-                          badge.tone === 'amber'
-                            ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                            : badge.tone === 'sky'
-                              ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-                              : badge.tone === 'violet'
-                                ? 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                                : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+                      {badgeCatalog.unlockedAchievements.slice(0, 4).map((badge) => {
+                        const tierCls =
+                          badge.tier === 'gold'
+                            ? 'border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            : badge.tier === 'silver'
+                              ? 'border-slate-400/45 bg-slate-400/15 text-slate-700 dark:text-slate-200'
+                              : 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300';
                         return (
-                          <span
+                          <a
+                            href="#badges-showcase"
                             title={badge.description}
-                            class={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold ${toneCls}`}
+                            class={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold transition-opacity hover:opacity-85 ${tierCls}`}
                           >
-                            <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" />
-                            </svg>
                             <span>{badge.label}</span>
-                          </span>
+                          </a>
                         );
                       })}
+                      <a
+                        href="#badges-showcase"
+                        class="rounded-full border border-zinc-200 bg-zinc-100/80 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-600 hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300"
+                      >
+                        {badgeCatalog.unlockedAchievements.length}/{badgeCatalog.achievements.length} Badges ↓
+                      </a>
                     </div>
                   )}
 
@@ -499,6 +531,17 @@ const profileSchema = member
                   avatarUrl={member.avatar_url}
                   redirectTo={`/u/${encodeURIComponent(member.username)}`}
                   existingRepoUrls={displayedProjects.map((p) => p.repo_url)}
+                />
+              )
+            }
+
+            {
+              badgeCatalog && (
+                <MemberBadgesShowcase
+                  username={member.username}
+                  origin={siteOrigin}
+                  catalog={badgeCatalog}
+                  isOwner={isOwner}
                 />
               )
             }

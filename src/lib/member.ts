@@ -461,91 +461,438 @@ export function extractSocialHandleLabel(rawUrl: string, fallback: string): stri
   }
 }
 
+export type CommunityRoleBadgeId = 'founder' | 'core_team' | 'speaker' | 'maintainer';
+
+export interface CommunityRoleBadgeMeta {
+  id: CommunityRoleBadgeId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  tone: 'gold' | 'emerald' | 'violet' | 'sky';
+}
+
+export const COMMUNITY_ROLE_BADGES: readonly CommunityRoleBadgeMeta[] = [
+  {
+    id: 'founder',
+    label: 'Founder',
+    shortLabel: 'FOUNDER',
+    description: 'Penggagas & inisiator komunitas developer KarawangDev.',
+    tone: 'gold',
+  },
+  {
+    id: 'core_team',
+    label: 'Core Team',
+    shortLabel: 'CORE TEAM',
+    description: 'Pengurus inti yang menjaga ekosistem, showcase, dan agenda komunitas.',
+    tone: 'emerald',
+  },
+  {
+    id: 'speaker',
+    label: 'Speaker',
+    shortLabel: 'SPEAKER',
+    description: 'Pemateri atau host pada agenda meetup & sharing session KarawangDev.',
+    tone: 'violet',
+  },
+  {
+    id: 'maintainer',
+    label: 'OSS Maintainer',
+    shortLabel: 'MAINTAINER',
+    description: 'Maintainer repository open-source ekosistem KarawangDev.',
+    tone: 'sky',
+  },
+] as const;
+
+const VALID_ROLE_BADGE_IDS = new Set<string>(COMMUNITY_ROLE_BADGES.map((b) => b.id));
+
+export function parseCommunityBadges(raw: string | null | undefined): CommunityRoleBadgeId[] {
+  if (!raw) return [];
+  const unique: CommunityRoleBadgeId[] = [];
+  for (const part of raw.split(',')) {
+    const clean = part.trim().toLowerCase();
+    if (VALID_ROLE_BADGE_IDS.has(clean) && !unique.includes(clean as CommunityRoleBadgeId)) {
+      unique.push(clean as CommunityRoleBadgeId);
+    }
+  }
+  return unique;
+}
+
+export interface MemberRoleBadge {
+  id: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+  tone: 'gold' | 'amber' | 'emerald' | 'sky' | 'violet';
+  source: 'manual' | 'auto';
+}
+
+export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'locked';
+export type AchievementIconKey =
+  | 'shipper'
+  | 'crowd'
+  | 'landing'
+  | 'craft'
+  | 'meetup'
+  | 'connector'
+  | 'supporter'
+  | 'podium';
+
 export interface MemberAchievement {
   id: string;
+  title: string;
   label: string;
   description: string;
   tone: 'amber' | 'emerald' | 'sky' | 'violet';
+  tier: AchievementTier;
+  tierLabel: string;
+  icon: AchievementIconKey;
+  current: number;
+  target: number;
+  nextTarget: number | null;
+  unit: string;
+  statText: string;
+  hint: string;
+  bronzeTarget: number;
+  silverTarget: number;
+  goldTarget: number;
 }
 
-export function computeMemberAchievements(input: {
+export interface MemberBadgeCatalogInput {
   memberId: number;
+  isAdmin?: number | boolean;
+  communityBadgesRaw?: string | null;
+  hasCompleteProfile?: boolean;
+  hasAffiliation?: boolean;
   projects: Array<{
     rank?: number;
     upvotes?: number;
     topic?: string;
+    category?: string;
     tech_stack?: string | null;
     landing_slug?: string | null;
   }>;
   attendedCount: number;
-}): MemberAchievement[] {
-  const badges: MemberAchievement[] = [];
-  const totalProjects = input.projects.length;
-  const totalUpvotes = input.projects.reduce((sum, p) => sum + Number(p.upvotes ?? 0), 0);
+  upvotesGiven?: number;
+  referralCount?: number;
+  builderRank?: number | null;
+}
+
+export interface MemberBadgeCatalog {
+  roleBadges: MemberRoleBadge[];
+  achievements: MemberAchievement[];
+  unlockedAchievements: MemberAchievement[];
+  lockedAchievements: MemberAchievement[];
+}
+
+function buildHigherBetterAchievement(cfg: {
+  id: string;
+  title: string;
+  description: string;
+  icon: AchievementIconKey;
+  tone: 'amber' | 'emerald' | 'sky' | 'violet';
+  current: number;
+  unit: string;
+  bronze: number;
+  silver: number;
+  gold: number;
+}): MemberAchievement {
+  let tier: AchievementTier = 'locked';
+  let nextTarget: number | null = cfg.bronze;
+  let target = cfg.bronze;
+
+  if (cfg.current >= cfg.gold) {
+    tier = 'gold';
+    target = cfg.gold;
+    nextTarget = null;
+  } else if (cfg.current >= cfg.silver) {
+    tier = 'silver';
+    target = cfg.silver;
+    nextTarget = cfg.gold;
+  } else if (cfg.current >= cfg.bronze) {
+    tier = 'bronze';
+    target = cfg.bronze;
+    nextTarget = cfg.silver;
+  }
+
+  const tierLabel =
+    tier === 'gold'
+      ? 'Gold'
+      : tier === 'silver'
+        ? 'Silver'
+        : tier === 'bronze'
+          ? 'Bronze'
+          : 'Locked';
+
+  const hint =
+    nextTarget === null
+      ? `Tier tertinggi tercapai (${cfg.current} ${cfg.unit})`
+      : tier === 'locked'
+        ? `Butuh ${nextTarget} ${cfg.unit} untuk Bronze`
+        : `${cfg.current}/${nextTarget} ${cfg.unit} menuju ${tier === 'bronze' ? 'Silver' : 'Gold'}`;
+
+  return {
+    id: cfg.id,
+    title: cfg.title,
+    label: tier === 'locked' ? cfg.title : `${cfg.title} · ${tierLabel}`,
+    description: cfg.description,
+    tone: cfg.tone,
+    tier,
+    tierLabel,
+    icon: cfg.icon,
+    current: cfg.current,
+    target,
+    nextTarget,
+    unit: cfg.unit,
+    statText: `${cfg.current} ${cfg.unit}`,
+    hint,
+    bronzeTarget: cfg.bronze,
+    silverTarget: cfg.silver,
+    goldTarget: cfg.gold,
+  };
+}
+
+export function computeMemberBadgeCatalog(
+  input: MemberBadgeCatalogInput
+): MemberBadgeCatalog {
+  const grantedIds = parseCommunityBadges(input.communityBadgesRaw);
+  const roleBadges: MemberRoleBadge[] = [];
+  const seenRole = new Set<string>();
+
+  const pushRole = (badge: MemberRoleBadge) => {
+    if (seenRole.has(badge.id)) return;
+    seenRole.add(badge.id);
+    roleBadges.push(badge);
+  };
+
+  for (const id of grantedIds) {
+    const meta = COMMUNITY_ROLE_BADGES.find((b) => b.id === id);
+    if (meta) {
+      pushRole({
+        id: meta.id,
+        label: meta.label,
+        shortLabel: meta.shortLabel,
+        description: meta.description,
+        tone: meta.tone,
+        source: 'manual',
+      });
+    }
+  }
+
+  if (input.isAdmin === true || Number(input.isAdmin ?? 0) === 1) {
+    const coreMeta = COMMUNITY_ROLE_BADGES.find((b) => b.id === 'core_team')!;
+    pushRole({
+      id: coreMeta.id,
+      label: coreMeta.label,
+      shortLabel: coreMeta.shortLabel,
+      description: coreMeta.description,
+      tone: coreMeta.tone,
+      source: 'auto',
+    });
+  }
+
+  if (input.projects.some((p) => p.category === 'official')) {
+    const maintMeta = COMMUNITY_ROLE_BADGES.find((b) => b.id === 'maintainer')!;
+    pushRole({
+      id: maintMeta.id,
+      label: maintMeta.label,
+      shortLabel: maintMeta.shortLabel,
+      description: maintMeta.description,
+      tone: maintMeta.tone,
+      source: 'auto',
+    });
+  }
 
   if (input.memberId > 0 && input.memberId <= 20) {
-    badges.push({
+    pushRole({
       id: 'genesis',
       label: 'Genesis #001–020',
+      shortLabel: 'GENESIS',
       description: '20 builder gelombang awal KarawangDev.',
       tone: 'amber',
+      source: 'auto',
     });
   }
 
-  if (totalProjects >= 1) {
-    badges.push({
-      id: 'first-ship',
-      label: 'First Ship',
-      description: 'Merilis karya open-source ke Showcase KarawangDev.',
+  if (input.hasCompleteProfile && input.hasAffiliation) {
+    pushRole({
+      id: 'verified-local',
+      label: 'Verified Local',
+      shortLabel: 'VERIFIED',
+      description: 'Identitas builder lokal Karawang terverifikasi lengkap.',
       tone: 'emerald',
+      source: 'auto',
     });
   }
 
-  if (input.projects.some((p) => Boolean(p.landing_slug))) {
-    badges.push({
-      id: 'landing-publisher',
-      label: 'Landing Publisher',
-      description: 'Memiliki halaman microsite /p/[slug] aktif.',
-      tone: 'sky',
-    });
-  }
+  const totalProjects = input.projects.length;
+  const totalUpvotes = input.projects.reduce((sum, p) => sum + Number(p.upvotes ?? 0), 0);
+  const landingCount = input.projects.filter((p) => Boolean(p.landing_slug)).length;
+  const distinctTopics = new Set(
+    input.projects.map((p) => p.topic?.trim()).filter((t): t is string => Boolean(t && t !== 'other'))
+  ).size;
+  const effectiveTopics = distinctTopics > 0 ? distinctTopics : totalProjects > 0 ? 1 : 0;
+  const attendedCount = Math.max(0, Math.floor(input.attendedCount || 0));
+  const referralCount = Math.max(0, Math.floor(input.referralCount || 0));
+  const upvotesGiven = Math.max(0, Math.floor(input.upvotesGiven || 0));
+  const rank = input.builderRank && input.builderRank > 0 ? input.builderRank : null;
 
-  if (input.projects.some((p) => Number(p.rank ?? 999) <= 3 && Number(p.upvotes ?? 0) > 0)) {
-    badges.push({
-      id: 'top-3-showcase',
-      label: 'Top 3 Showcase',
-      description: 'Karyanya menembus 3 besar ranking komunitas.',
-      tone: 'amber',
-    });
+  let podiumTier: AchievementTier = 'locked';
+  let podiumNext: number | null = 10;
+  if (rank !== null) {
+    if (rank === 1) {
+      podiumTier = 'gold';
+      podiumNext = null;
+    } else if (rank <= 3) {
+      podiumTier = 'silver';
+      podiumNext = 1;
+    } else if (rank <= 10) {
+      podiumTier = 'bronze';
+      podiumNext = 3;
+    }
   }
+  const podiumTierLabel =
+    podiumTier === 'gold'
+      ? 'Gold'
+      : podiumTier === 'silver'
+        ? 'Silver'
+        : podiumTier === 'bronze'
+          ? 'Bronze'
+          : 'Locked';
 
-  if (totalUpvotes >= 10 || input.projects.some((p) => Number(p.upvotes ?? 0) >= 5)) {
-    badges.push({
+  const podiumAchievement: MemberAchievement = {
+    id: 'arena-podium',
+    title: 'Arena Podium',
+    label: podiumTier === 'locked' ? 'Arena Podium' : `Arena Podium · ${podiumTierLabel}`,
+    description: 'Menembus papan atas Builder Leaderboard KarawangDev.',
+    tone: 'amber',
+    tier: podiumTier,
+    tierLabel: podiumTierLabel,
+    icon: 'podium',
+    current: rank ?? 0,
+    target: podiumTier === 'gold' ? 1 : podiumTier === 'silver' ? 3 : 10,
+    nextTarget: podiumNext,
+    unit: 'rank',
+    statText: rank ? `Rank #${String(rank).padStart(2, '0')}` : 'Belum masuk rank',
+    hint:
+      podiumTier === 'gold'
+        ? 'Peringkat #1 Builder KarawangDev!'
+        : podiumTier === 'locked'
+          ? 'Masuk Top 10 Leaderboard untuk Bronze'
+          : `Saat ini #${rank} · menuju Top ${podiumNext}`,
+    bronzeTarget: 10,
+    silverTarget: 3,
+    goldTarget: 1,
+  };
+
+  const achievements: MemberAchievement[] = [
+    buildHigherBetterAchievement({
+      id: 'shipper',
+      title: 'Shipper',
+      description: 'Merilis repository karya ke Showcase KarawangDev.',
+      icon: 'shipper',
+      tone: 'emerald',
+      current: totalProjects,
+      unit: 'repo',
+      bronze: 1,
+      silver: 3,
+      gold: 5,
+    }),
+    buildHigherBetterAchievement({
       id: 'crowd-favorite',
-      label: 'Crowd Favorite',
-      description: 'Karya diapresiasi banyak developer Karawang.',
+      title: 'Crowd Favorite',
+      description: 'Total upvote komunitas yang diterima karya Showcase-mu.',
+      icon: 'crowd',
       tone: 'violet',
-    });
-  }
-
-  const distinctTopics = new Set(input.projects.map((p) => p.topic).filter(Boolean));
-  if (distinctTopics.size >= 2 || totalProjects >= 3) {
-    badges.push({
-      id: 'polyglot',
-      label: 'Multi-Craft',
-      description: 'Membangun di beberapa kategori / banyak rilis aktif.',
+      current: totalUpvotes,
+      unit: 'upvote',
+      bronze: 5,
+      silver: 15,
+      gold: 30,
+    }),
+    buildHigherBetterAchievement({
+      id: 'landing-studio',
+      title: 'Landing Studio',
+      description: 'Menerbitkan halaman microsite project /p/[slug].',
+      icon: 'landing',
       tone: 'sky',
-    });
-  }
-
-  if (input.attendedCount >= 1) {
-    badges.push({
+      current: landingCount,
+      unit: 'page',
+      bronze: 1,
+      silver: 2,
+      gold: 3,
+    }),
+    buildHigherBetterAchievement({
+      id: 'multi-craft',
+      title: 'Multi-Craft',
+      description: 'Membangun project di berbagai kategori topik Showcase.',
+      icon: 'craft',
+      tone: 'sky',
+      current: effectiveTopics,
+      unit: 'topik',
+      bronze: 2,
+      silver: 3,
+      gold: 4,
+    }),
+    buildHigherBetterAchievement({
       id: 'meetup-regular',
-      label: input.attendedCount >= 2 ? `Meetup x${input.attendedCount}` : 'Meetup Hadir',
-      description: `Tercatat check-in hadir di ${input.attendedCount} meetup KarawangDev.`,
+      title: 'Meetup Regular',
+      description: 'Check-in hadir di agenda meetup & sharing session KarawangDev.',
+      icon: 'meetup',
       tone: 'emerald',
-    });
-  }
+      current: attendedCount,
+      unit: 'meetup',
+      bronze: 1,
+      silver: 3,
+      gold: 5,
+    }),
+    buildHigherBetterAchievement({
+      id: 'connector',
+      title: 'Connector',
+      description: 'Mengajak developer lain bergabung lewat link referral.',
+      icon: 'connector',
+      tone: 'amber',
+      current: referralCount,
+      unit: 'invite',
+      bronze: 1,
+      silver: 3,
+      gold: 5,
+    }),
+    buildHigherBetterAchievement({
+      id: 'supporter',
+      title: 'Supporter',
+      description: 'Memberi upvote dukungan ke karya sesama builder Karawang.',
+      icon: 'supporter',
+      tone: 'violet',
+      current: upvotesGiven,
+      unit: 'vote',
+      bronze: 5,
+      silver: 15,
+      gold: 30,
+    }),
+    podiumAchievement,
+  ];
 
-  return badges;
+  const tierWeight: Record<AchievementTier, number> = {
+    gold: 3,
+    silver: 2,
+    bronze: 1,
+    locked: 0,
+  };
+
+  const unlockedAchievements = achievements
+    .filter((a) => a.tier !== 'locked')
+    .sort((a, b) => tierWeight[b.tier] - tierWeight[a.tier]);
+  const lockedAchievements = achievements.filter((a) => a.tier === 'locked');
+
+  return {
+    roleBadges,
+    achievements,
+    unlockedAchievements,
+    lockedAchievements,
+  };
+}
+
+export function computeMemberAchievements(
+  input: MemberBadgeCatalogInput
+): MemberAchievement[] {
+  return computeMemberBadgeCatalog(input).unlockedAchievements;
 }

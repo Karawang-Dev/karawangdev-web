@@ -86,7 +86,7 @@ export const GET: APIRoute = async ({ locals }) => {
       topic: p.topic,
       topicLabel: getShowcaseTopicMeta(p.topic).label,
       landingUrl: p.landing_slug ? `${SITE_ORIGIN}/p/${encodeURIComponent(p.landing_slug)}` : null,
-      badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
+      badgeUrl: `${SITE_ORIGIN}/api/badge/project/${encodeURIComponent(p.slug)}.svg`,
     })),
     showcaseProjects: rankedProjects.map((p) => ({
       id: p.id,
@@ -102,7 +102,7 @@ export const GET: APIRoute = async ({ locals }) => {
       landingUrl: p.landing_slug ? `${SITE_ORIGIN}/p/${encodeURIComponent(p.landing_slug)}` : null,
       authorUsername: p.author_username,
       upvotes: p.upvotes,
-      badgeUrl: `${SITE_ORIGIN}/api/badge/repo/${p.id}`,
+      badgeUrl: `${SITE_ORIGIN}/api/badge/project/${encodeURIComponent(p.slug)}.svg`,
     })),
     leaderboard: leaderboard.slice(0, 30).map((m) => ({
       rank: m.builder_rank,

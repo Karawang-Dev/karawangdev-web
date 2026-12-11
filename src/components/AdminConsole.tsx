@@ -29,6 +29,7 @@ import type {
   WebReleaseStatus,
 } from '../lib/db';
 import { getShowcaseTopicMeta, SHOWCASE_TOPICS } from '../lib/showcase';
+import { COMMUNITY_ROLE_BADGES, parseCommunityBadges } from '../lib/member';
 import EventVenueMap from './EventVenueMap';
 
 type TabKey = 'applications' | 'partners' | 'events' | 'releases' | 'projects' | 'members';
@@ -1823,10 +1824,11 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
           {data.members.map((m) => {
             const isSelf = m.id === currentUserId;
             const serial = `KRW-DEV-#${String(m.id).padStart(3, '0')}`;
+            const activeBadges = parseCommunityBadges(m.community_badges);
             return (
               <div
                 key={m.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80 lg:flex-row lg:items-center"
               >
                 <div className="flex items-center gap-3.5">
                   <img
@@ -1853,6 +1855,52 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
                       {m.role || 'Developer'} · {m.zone || 'Karawang'} · {m.project_count} repo showcase
                     </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                        Role Badges:
+                      </span>
+                      {COMMUNITY_ROLE_BADGES.map((badge) => {
+                        const granted = activeBadges.includes(badge.id);
+                        return (
+                          <button
+                            key={badge.id}
+                            type="button"
+                            disabled={busyKey !== null}
+                            title={badge.description}
+                            onClick={() => {
+                              const next = granted
+                                ? activeBadges.filter((id) => id !== badge.id)
+                                : [...activeBadges, badge.id];
+                              void callAdminApi(
+                                '/api/admin/members',
+                                {
+                                  action: 'set_badges',
+                                  id: m.id,
+                                  community_badges: next,
+                                },
+                                `member-badge-${m.id}-${badge.id}`,
+                                granted
+                                  ? `Badge ${badge.label} dicabut dari @${m.username}.`
+                                  : `Badge ${badge.label} diberikan ke @${m.username}.`
+                              );
+                            }}
+                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold transition-colors disabled:opacity-50 ${
+                              granted
+                                ? badge.tone === 'gold'
+                                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                  : badge.tone === 'violet'
+                                    ? 'border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                                    : badge.tone === 'sky'
+                                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                      : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'border-zinc-200 text-zinc-500 hover:border-emerald-500/50 hover:text-zinc-800 dark:border-white/10 dark:text-zinc-400 dark:hover:text-zinc-200'
+                            }`}
+                          >
+                            {granted ? `✓ ${badge.label}` : `+ ${badge.label}`}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -1864,7 +1912,7 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
                     onClick={() =>
                       callAdminApi(
                         '/api/admin/members',
-                        { id: m.id, is_admin: m.is_admin !== 1 },
+                        { action: 'toggle_admin', id: m.id, is_admin: m.is_admin !== 1 },
                         `member-admin-${m.id}`,
                         m.is_admin === 1
                           ? `Akses admin @${m.username} dicabut.`

@@ -209,6 +209,8 @@ export interface MemberProfile {
   featured_repos: string | null;
   referred_by_id: number | null;
   invited_by_username: string | null;
+  is_admin: number;
+  community_badges: string | null;
   created_at: string;
 }
 
@@ -295,7 +297,10 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
         `SELECT m.id, m.github_id, m.username, m.name, m.avatar_url, m.bio, m.zone, m.affiliation,
                 m.role, m.skills, m.website_url, m.linkedin_url, m.x_url, m.instagram_url,
                 m.vibe, m.featured_repos, m.referred_by_id,
-                ref.username AS invited_by_username, m.created_at
+                ref.username AS invited_by_username,
+                COALESCE(m.is_admin, 0) AS is_admin,
+                COALESCE(m.community_badges, '') AS community_badges,
+                m.created_at
          FROM members m
          LEFT JOIN members ref ON ref.id = m.referred_by_id
          WHERE LOWER(m.username) = LOWER(?)
@@ -304,7 +309,26 @@ export async function getMemberByUsername(db: D1Database, username: string): Pro
       .bind(username)
       .first<MemberProfile>();
   } catch {
-    return null;
+    try {
+      const fallback = await db
+        .prepare(
+          `SELECT m.id, m.github_id, m.username, m.name, m.avatar_url, m.bio, m.zone, m.affiliation,
+                  m.role, m.skills, m.website_url, m.linkedin_url, m.x_url, m.instagram_url,
+                  m.vibe, m.featured_repos, m.referred_by_id,
+                  ref.username AS invited_by_username,
+                  COALESCE(m.is_admin, 0) AS is_admin,
+                  m.created_at
+           FROM members m
+           LEFT JOIN members ref ON ref.id = m.referred_by_id
+           WHERE LOWER(m.username) = LOWER(?)
+           LIMIT 1`
+        )
+        .bind(username)
+        .first<Omit<MemberProfile, 'community_badges'>>();
+      return fallback ? { ...fallback, community_badges: '' } : null;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -1313,6 +1337,7 @@ export interface AdminMemberRow {
   role: string | null;
   zone: string | null;
   is_admin: number;
+  community_badges: string;
   created_at: string;
   project_count: number;
 }
@@ -1444,7 +1469,9 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       .prepare(
         `SELECT
            m.id, m.github_id, m.username, m.name, m.avatar_url, m.role, m.zone,
-           COALESCE(m.is_admin, 0) AS is_admin, m.created_at,
+           COALESCE(m.is_admin, 0) AS is_admin,
+           COALESCE(m.community_badges, '') AS community_badges,
+           m.created_at,
            COUNT(p.id) AS project_count
          FROM members m
          LEFT JOIN projects p ON LOWER(p.author_username) = LOWER(m.username) AND p.is_active = 1
@@ -2026,6 +2053,17 @@ export async function setMemberAdminRole(
   await db
     .prepare(`UPDATE members SET is_admin = ?, updated_at = datetime('now') WHERE id = ?`)
     .bind(isAdmin ? 1 : 0, memberId)
+    .run();
+}
+
+export async function setMemberCommunityBadges(
+  db: D1Database,
+  memberId: number,
+  badgesCsv: string
+): Promise<void> {
+  await db
+    .prepare(`UPDATE members SET community_badges = ?, updated_at = datetime('now') WHERE id = ?`)
+    .bind(badgesCsv, memberId)
     .run();
 }
 

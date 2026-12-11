@@ -1,0 +1,277 @@
+---
+import type { AchievementIconKey, AchievementTier, MemberBadgeCatalog } from '../lib/member';
+
+interface Props {
+  username: string;
+  origin: string;
+  catalog: MemberBadgeCatalog;
+  isOwner: boolean;
+}
+
+const { username, origin, catalog, isOwner } = Astro.props;
+const { roleBadges, achievements, unlockedAchievements, lockedAchievements } = catalog;
+
+const badgeSvgBase = `${origin}/api/badge/${encodeURIComponent(username)}/achievements.svg`;
+const profileHref = `${origin}/u/${encodeURIComponent(username)}`;
+const githubEmbedSnippet = [
+  `<a href="${profileHref}">`,
+  `  <picture>`,
+  `    <source media="(prefers-color-scheme: dark)" srcset="${badgeSvgBase}?theme=dark" />`,
+  `    <source media="(prefers-color-scheme: light)" srcset="${badgeSvgBase}?theme=light" />`,
+  `    <img alt="KarawangDev Badges — @${username}" src="${badgeSvgBase}?theme=dark" />`,
+  `  </picture>`,
+  `</a>`,
+].join('\n');
+
+const ROLE_CLASS_MAP: Record<string, string> = {
+  gold: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  amber: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  emerald: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  violet: 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  sky: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+};
+
+const TIER_STYLES: Record<
+  AchievementTier,
+  {
+    card: string;
+    strip: string;
+    ring: string;
+    pill: string;
+    bar: string;
+  }
+> = {
+  gold: {
+    card: 'border-amber-500/45 bg-gradient-to-b from-amber-500/[0.08] to-white dark:from-amber-500/[0.09] dark:to-zinc-950/90',
+    strip: 'bg-amber-500',
+    ring: 'border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-300',
+    pill: 'bg-amber-500/20 text-amber-800 dark:text-amber-300',
+    bar: 'bg-amber-500',
+  },
+  silver: {
+    card: 'border-slate-400/45 bg-gradient-to-b from-slate-400/[0.08] to-white dark:from-slate-400/[0.09] dark:to-zinc-950/90',
+    strip: 'bg-slate-400',
+    ring: 'border-slate-400/60 bg-slate-400/15 text-slate-700 dark:text-slate-200',
+    pill: 'bg-slate-400/20 text-slate-700 dark:text-slate-200',
+    bar: 'bg-slate-400',
+  },
+  bronze: {
+    card: 'border-orange-500/40 bg-gradient-to-b from-orange-500/[0.07] to-white dark:from-orange-500/[0.08] dark:to-zinc-950/90',
+    strip: 'bg-orange-500',
+    ring: 'border-orange-500/55 bg-orange-500/15 text-orange-700 dark:text-orange-300',
+    pill: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
+    bar: 'bg-orange-500',
+  },
+  locked: {
+    card: 'border-dashed border-zinc-300 bg-zinc-50/70 opacity-75 dark:border-white/10 dark:bg-zinc-950/50',
+    strip: 'bg-zinc-300 dark:bg-zinc-700',
+    ring: 'border-zinc-300 bg-zinc-200/70 text-zinc-500 dark:border-white/10 dark:bg-white/5 dark:text-zinc-500',
+    pill: 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400',
+    bar: 'bg-zinc-400 dark:bg-zinc-600',
+  },
+};
+
+function getProgressPercent(item: (typeof achievements)[number]): number {
+  if (item.tier === 'gold' || item.nextTarget === null) return 100;
+  if (item.id === 'arena-podium') {
+    if (item.tier === 'locked') return item.current > 0 ? 35 : 0;
+    if (item.tier === 'bronze') return 55;
+    if (item.tier === 'silver') return 80;
+    return 100;
+  }
+  if (item.nextTarget <= 0) return 0;
+  return Math.max(8, Math.min(96, Math.round((item.current / item.nextTarget) * 100)));
+}
+
+function getIconSvgInner(icon: AchievementIconKey): string {
+  switch (icon) {
+    case 'shipper':
+      return '<path d="M12 3l7 4v10l-7 4-7-4V7l7-4z"/><path d="M12 12l7-4M12 12v9M12 12L5 8"/>';
+    case 'crowd':
+      return '<path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9L12 3z"/>';
+    case 'landing':
+      return '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/>';
+    case 'craft':
+      return '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>';
+    case 'meetup':
+      return '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/>';
+    case 'connector':
+      return '<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M17 8v6M14 11h6"/>';
+    case 'supporter':
+      return '<path d="M12 20s-7-4.4-7-9.5A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.5C19 15.6 12 20 12 20z"/>';
+    case 'podium':
+      return '<path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M12 14v5M8 19h8M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>';
+  }
+}
+---
+
+<section id="badges-showcase" class="mt-10 scroll-mt-24">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-white/10">
+    <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs uppercase tracking-[0.18em] text-zinc-700 dark:text-zinc-300">
+      <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+      <span class="font-bold">Badges &amp; Achievements</span>
+      <span class="text-zinc-400">
+        ({unlockedAchievements.length}/{achievements.length} terbuka)
+      </span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        id="copy-github-badges-snippet"
+        type="button"
+        data-snippet={githubEmbedSnippet}
+        class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+      >
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+        </svg>
+        <span>Embed di GitHub README</span>
+      </button>
+      {isOwner && (
+        <a
+          href="/settings?tab=community"
+          class="font-mono text-xs text-zinc-500 hover:text-emerald-600 dark:hover:text-emerald-400"
+        >
+          README Kit →
+        </a>
+      )}
+    </div>
+  </div>
+
+  <!-- Special Community Role Badges -->
+  {roleBadges.length > 0 && (
+    <div class="mt-5 flex flex-wrap items-center gap-2">
+      <span class="mr-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+        Role &amp; Status:
+      </span>
+      {roleBadges.map((role) => (
+        <span
+          title={role.description}
+          class={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider ${ROLE_CLASS_MAP[role.tone] ?? ROLE_CLASS_MAP.emerald}`}
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+          <span>{role.label}</span>
+        </span>
+      ))}
+    </div>
+  )}
+
+  <!-- Unlocked Achievement Medals -->
+  {unlockedAchievements.length === 0 ? (
+    <div class="mt-5 rounded-2xl border border-dashed border-zinc-300 bg-white/60 p-6 text-center font-mono text-xs text-zinc-500 dark:border-white/10 dark:bg-zinc-950/50">
+      Belum ada medali achievement yang terbuka. Pamerkan repo ke Showcase, beri upvote, atau hadiri meetup untuk mulai membuka Bronze → Silver → Gold!
+    </div>
+  ) : (
+    <div class="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+      {unlockedAchievements.map((item) => {
+        const st = TIER_STYLES[item.tier];
+        const pct = getProgressPercent(item);
+        return (
+          <article
+            title={item.description}
+            class={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 dark:shadow-none ${st.card}`}
+          >
+            <div class={`absolute inset-x-0 top-0 h-1 ${st.strip}`}></div>
+            <div class="flex items-start justify-between gap-2">
+              <div class={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${st.ring}`}>
+                <svg
+                  class="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  set:html={getIconSvgInner(item.icon)}
+                />
+              </div>
+              <span class={`rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${st.pill}`}>
+                {item.tierLabel}
+              </span>
+            </div>
+
+            <h3 class="mt-3 text-sm font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+              {item.title}
+            </h3>
+            <p class="mt-0.5 font-mono text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+              {item.statText}
+            </p>
+            <p class="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+              {item.description}
+            </p>
+
+            <div class="mt-3">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+                <div class={`h-full rounded-full ${st.bar}`} style={`width: ${pct}%`}></div>
+              </div>
+              <p class="mt-1.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                {item.hint}
+              </p>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  )}
+
+  <!-- Locked Badges Toggle (visible to all, helpful for motivation) -->
+  {lockedAchievements.length > 0 && (
+    <details class="mt-5 rounded-2xl border border-zinc-200/80 bg-white/60 p-4 dark:border-white/10 dark:bg-zinc-950/50" open={isOwner && unlockedAchievements.length < 3}>
+      <summary class="cursor-pointer select-none font-mono text-xs font-semibold text-zinc-600 transition-colors hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400">
+        Target Badge Belum Terbuka ({lockedAchievements.length}) — klik untuk lihat syarat Bronze / Silver / Gold
+      </summary>
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {lockedAchievements.map((item) => {
+          const st = TIER_STYLES.locked;
+          return (
+            <div class={`relative overflow-hidden rounded-xl border p-3.5 ${st.card}`}>
+              <div class="flex items-center justify-between gap-2">
+                <div class={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${st.ring}`}>
+                  <svg
+                    class="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    set:html={getIconSvgInner(item.icon)}
+                  />
+                </div>
+                <span class={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${st.pill}`}>
+                  Locked
+                </span>
+              </div>
+              <p class="mt-2.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">{item.title}</p>
+              <p class="mt-0.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">{item.hint}</p>
+              <p class="mt-1.5 font-mono text-[9.5px] text-zinc-400 dark:text-zinc-500">
+                {item.id === 'arena-podium'
+                  ? 'Bronze Top 10 · Silver Top 3 · Gold #1'
+                  : `Bronze ${item.bronzeTarget} · Silver ${item.silverTarget} · Gold ${item.goldTarget} ${item.unit}`}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  )}
+</section>
+
+<script>
+  const embedBtn = document.getElementById('copy-github-badges-snippet') as HTMLButtonElement | null;
+  embedBtn?.addEventListener('click', async () => {
+    const snippet = embedBtn.dataset.snippet;
+    if (!snippet) return;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      const span = embedBtn.querySelector('span');
+      const prev = span?.textContent || 'Embed di GitHub README';
+      if (span) span.textContent = 'Markdown Tersalin!';
+      setTimeout(() => {
+        if (span) span.textContent = prev;
+      }, 1800);
+    } catch {}
+  });
+</script>
