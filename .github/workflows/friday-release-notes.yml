@@ -8,9 +8,26 @@ on:
 
 jobs:
   announce:
-    name: Trigger Web Update Announcement
+    name: Collect Commits & Trigger Web Update Announcement
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Collect commits since last release
+        run: |
+          node scripts/collect-release-notes.mjs --out /tmp/release-payload.json
+          echo "Generated payload:"
+          cat /tmp/release-payload.json
+          echo ""
+
       - name: Call /api/cron/web-announcement
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -24,7 +41,7 @@ jobs:
             -X POST "https://karawangdev.com/api/cron/web-announcement" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json" \
-            -d '{}')
+            -d @/tmp/release-payload.json)
           echo "HTTP Status: $STATUS"
           cat "$RESPONSE_BODY"
           echo ""

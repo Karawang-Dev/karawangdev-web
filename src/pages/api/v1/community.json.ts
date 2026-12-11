@@ -151,6 +151,7 @@ export const GET: APIRoute = async ({ locals }) => {
       title: rel.title,
       summary: rel.summary,
       category: rel.category,
+      sourceCommit: rel.source_commit,
       publishedAt: rel.published_at,
       url: `${SITE_ORIGIN}/changelog#release-${encodeURIComponent(rel.version.toLowerCase().replace(/[^a-z0-9.-]+/g, '-'))}`,
     })),

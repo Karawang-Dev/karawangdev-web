@@ -1330,6 +1330,7 @@ export interface WebReleaseItem {
   cta_label: string | null;
   cta_url: string | null;
   status: WebReleaseStatus;
+  source_commit: string | null;
   published_at: string | null;
   discord_announced_at: string | null;
   created_at: string;
@@ -1346,6 +1347,7 @@ export interface AdminWebReleaseInput {
   ctaLabel: string | null;
   ctaUrl: string | null;
   status: WebReleaseStatus;
+  sourceCommit?: string | null;
 }
 
 export interface AdminDashboardData {
@@ -1453,7 +1455,7 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       .catch(() => ({ results: [] as AdminMemberRow[] })),
     db
       .prepare(
-        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, source_commit, published_at, discord_announced_at, created_at, updated_at
          FROM web_releases
          ORDER BY
            CASE status WHEN 'queued' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END,
@@ -2044,7 +2046,7 @@ export async function getPublishedWebReleases(
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const { results } = await db
       .prepare(
-        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, source_commit, published_at, discord_announced_at, created_at, updated_at
          FROM web_releases
          WHERE status = 'published'
          ORDER BY COALESCE(published_at, created_at) DESC, id DESC
@@ -2067,7 +2069,7 @@ export async function getQueuedWebReleases(db: D1Database): Promise<WebReleaseIt
   try {
     const { results } = await db
       .prepare(
-        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, source_commit, published_at, discord_announced_at, created_at, updated_at
          FROM web_releases
          WHERE status = 'queued'
          ORDER BY id ASC`
@@ -2086,7 +2088,7 @@ export async function getWebReleaseById(
   try {
     const row = await db
       .prepare(
-        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, published_at, discord_announced_at, created_at, updated_at
+        `SELECT id, version, title, summary, highlights, category, cta_label, cta_url, status, source_commit, published_at, discord_announced_at, created_at, updated_at
          FROM web_releases
          WHERE id = ?
          LIMIT 1`
@@ -2096,6 +2098,29 @@ export async function getWebReleaseById(
     return row ?? null;
   } catch {
     return null;
+  }
+}
+
+export async function hasWebReleaseForCommitOrVersion(
+  db: D1Database,
+  sourceCommit: string | null,
+  version: string
+): Promise<boolean> {
+  try {
+    if (sourceCommit) {
+      const byCommit = await db
+        .prepare('SELECT id FROM web_releases WHERE source_commit = ? OR version = ? LIMIT 1')
+        .bind(sourceCommit, version)
+        .first<{ id: number }>();
+      return Boolean(byCommit);
+    }
+    const byVersion = await db
+      .prepare('SELECT id FROM web_releases WHERE version = ? LIMIT 1')
+      .bind(version)
+      .first<{ id: number }>();
+    return Boolean(byVersion);
+  } catch {
+    return false;
   }
 }
 
@@ -2161,9 +2186,9 @@ export async function saveAdminWebRelease(
   const res = await db
     .prepare(
       `INSERT INTO web_releases (
-         version, title, summary, highlights, category, cta_label, cta_url, status, published_at
+         version, title, summary, highlights, category, cta_label, cta_url, status, source_commit, published_at
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${publishedSql})`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${publishedSql})`
     )
     .bind(
       input.version,
@@ -2173,7 +2198,8 @@ export async function saveAdminWebRelease(
       input.category,
       input.ctaLabel,
       input.ctaUrl,
-      input.status
+      input.status,
+      input.sourceCommit ?? null
     )
     .run();
 
