@@ -78,12 +78,52 @@ export default function SecretTerminal({ username = null, userId = null }: Secre
 
   useEffect(() => {
     const openTerminal = () => setOpen(true);
+    let lastBacktickAt = 0;
+    let typedBuffer = '';
+
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target.isContentEditable
+      );
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((prev) => !prev);
-      } else if (e.key === 'Escape') {
+        return;
+      }
+      if (e.key === 'Escape') {
         setOpen(false);
+        return;
+      }
+      if (isEditableTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+      if (e.key === '`') {
+        const now = Date.now();
+        if (now - lastBacktickAt < 450) {
+          e.preventDefault();
+          lastBacktickAt = 0;
+          setOpen((prev) => !prev);
+        } else {
+          lastBacktickAt = now;
+        }
+        return;
+      }
+      if (e.key.length === 1 && /^[a-z]$/i.test(e.key)) {
+        typedBuffer = (typedBuffer + e.key.toLowerCase()).slice(-4);
+        if (typedBuffer === 'sudo') {
+          typedBuffer = '';
+          setOpen(true);
+        }
+      } else {
+        typedBuffer = '';
       }
     };
 

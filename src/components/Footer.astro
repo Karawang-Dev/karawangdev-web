@@ -148,7 +148,7 @@ const partners = passedPartners ?? (db ? await getActivePartners(db) : []);
     </div>
 
     <div class="mt-48 sm:mt-64 md:mt-0 flex flex-col items-center justify-between gap-2 pt-4 font-mono text-[11px] text-zinc-600 [text-shadow:0_2px_10px_rgba(240,242,239,0.95)] dark:text-zinc-400 dark:[text-shadow:0_2px_10px_rgba(5,5,7,1)] sm:flex-row">
-      <p>© 2026 KarawangDev. Open-Source Community.</p>
+      <p id="kd-footer-copy">© 2026 KarawangDev. Open-Source Community.</p>
       <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
         <span>This web is open source</span>
         <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-600">·</span>
@@ -167,3 +167,10 @@ const partners = passedPartners ?? (db ? await getActivePartners(db) : []);
     </div>
   </div>
 </footer>
+
+<script>
+  document.getElementById('kd-footer-copy')?.addEventListener('dblclick', () => {
+    (window as Window & { __kdOpenTerminal?: boolean }).__kdOpenTerminal = true;
+    window.dispatchEvent(new CustomEvent('kd-terminal:open'));
+  });
+</script>
